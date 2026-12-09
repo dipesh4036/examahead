@@ -1,0 +1,76 @@
+import { z } from "zod";
+
+export const educationEntrySchema = z.object({
+  level: z.string().min(1, "Qualification level is required").max(80),
+  degree: z.string().min(1, "Degree or certificate is required").max(120),
+  specialization: z.string().max(120).optional().default(""),
+  passingYear: z
+    .string()
+    .regex(/^(\d{4})?$/, "Passing year must be 4 digits")
+    .optional()
+    .default(""),
+});
+
+export const workExperienceEntrySchema = z.object({
+  role: z.string().min(1, "Role is required").max(120),
+  organization: z.string().max(120).optional().default(""),
+  years: z.number().min(0).max(50).optional().nullable(),
+  isCurrent: z.boolean().optional().default(false),
+});
+
+export const certificationEntrySchema = z.object({
+  name: z.string().min(1, "Certification name is required").max(120),
+  issuer: z.string().max(120).optional().default(""),
+  year: z
+    .string()
+    .regex(/^(\d{4})?$/, "Year must be 4 digits")
+    .optional()
+    .default(""),
+});
+
+export const onboardingSchema = z.object({
+  // Step 1 — Personal
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(120),
+  dateOfBirth: z
+    .string()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Use YYYY-MM-DD format")
+    .optional()
+    .default(""),
+  gender: z
+    .enum(["male", "female", "other", "prefer_not_to_say", ""])
+    .optional()
+    .default(""),
+  reservationCategory: z
+    .enum(["General", "EWS", "SEBC", "SC", "ST"])
+    .default("General"),
+  gujaratDomicile: z.boolean().default(true),
+
+  // Step 2 — Education
+  educations: z
+    .array(educationEntrySchema)
+    .min(1, "Add at least one educational qualification"),
+
+  // Step 3 — Experience & Skills
+  workExperiences: z.array(workExperienceEntrySchema).optional().default([]),
+  computerQualification: z.string().max(200).optional().default(""),
+  languages: z.string().max(200).optional().default(""),
+  certifications: z.array(certificationEntrySchema).optional().default([]),
+
+  // Step 4 — Preferences
+  preferredAuthorities: z.array(z.string().max(40)).optional().default([]),
+  examCategories: z.array(z.string().max(60)).optional().default([]),
+  jobClasses: z.array(z.string().max(20)).optional().default([]),
+  preferredLocations: z.array(z.string().max(60)).optional().default([]),
+
+  // Step 5 — Consent
+  privacyConsent: z.literal(true, {
+    message: "Please accept the privacy notice to complete onboarding.",
+  }),
+});
+
+export type OnboardingPayload = z.infer<typeof onboardingSchema>;
+
+export const profileUpdateSchema = onboardingSchema.omit({
+  privacyConsent: true,
+});
+export type ProfileUpdatePayload = z.infer<typeof profileUpdateSchema>;

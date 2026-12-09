@@ -1,0 +1,199 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/db";
+import { isDatabaseConfigured } from "@/lib/env";
+import { sanitizeCallbackUrl } from "@/lib/security";
+import type { OnboardingPayload, ProfileUpdatePayload } from "@/features/onboarding/schema";
+
+export interface AuthenticatedSessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  image: string | null;
+  onboardingCompleted: boolean;
+}
+
+/**
+ * Safely returns the current session user or null if unauthenticated.
+ */
+export async function getOptionalSessionUser(): Promise<AuthenticatedSessionUser | null> {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) return null;
+    return {
+      id: session.user.id,
+      name: session.user.name ?? null,
+      email: session.user.email ?? null,
+      image: session.user.image ?? null,
+      onboardingCompleted: Boolean(session.user.onboardingCompleted),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Enforces server-side authentication on private routes.
+ * Redirects unauthenticated users to /login with a sanitized callbackUrl.
+ */
+export async function requireAuthenticatedUser(
+  callbackPath: string = "/dashboard"
+): Promise<AuthenticatedSessionUser> {
+  const user = await getOptionalSessionUser();
+  if (!user) {
+    const safeNext = sanitizeCallbackUrl(callbackPath, "/dashboard");
+    redirect(`/login?callbackUrl=${encodeURIComponent(safeNext)}`);
+  }
+  return user;
+}
+
+/**
+ * Enforces both authentication and completed onboarding for workspace/dashboard routes.
+ */
+export async function requireOnboardedUser(
+  callbackPath: string = "/dashboard"
+): Promise<AuthenticatedSessionUser> {
+  const user = await requireAuthenticatedUser(callbackPath);
+  if (!user.onboardingCompleted) {
+    redirect("/onboarding");
+  }
+  return user;
+}
+
+/**
+ * Fetches strictly the authenticated user's own CandidateProfile and UserPreferences.
+ * Enforces user-level data isolation via `where: { userId }`.
+ */
+export async function getCurrentCandidateProfile(userId: string) {
+  if (!isDatabaseConfigured()) return null;
+
+  return prisma.candidateProfile.findUnique({
+    where: { userId },
+    include: {
+      educations: true,
+      workExperiences: true,
+      certifications: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          image: true,
+          onboardingCompleted: true,
+          preferences: true,
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Atomically persists onboarding/profile data for the authenticated user only.
+ */
+export async function upsertCandidateProfileForUser(
+  userId: string,
+  data: OnboardingPayload | ProfileUpdatePayload
+) {
+  if (!isDatabaseConfigured()) {
+    throw new Error("DATABASE_NOT_CONFIGURED");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.candidateProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+
+    const profile = existing
+      ? await tx.candidateProfile.update({
+          where: { userId },
+          data: {
+            fullName: data.fullName,
+            dateOfBirth: data.dateOfBirth || null,
+            gender: data.gender || null,
+            reservationCategory: data.reservationCategory,
+            gujaratDomicile: data.gujaratDomicile,
+            computerQualification: data.computerQualification || null,
+            languages: data.languages || null,
+          },
+        })
+      : await tx.candidateProfile.create({
+          data: {
+            userId,
+            fullName: data.fullName,
+            dateOfBirth: data.dateOfBirth || null,
+            gender: data.gender || null,
+            reservationCategory: data.reservationCategory,
+            gujaratDomicile: data.gujaratDomicile,
+            computerQualification: data.computerQualification || null,
+            languages: data.languages || null,
+          },
+        });
+
+    await tx.education.deleteMany({ where: { profileId: profile.id } });
+    if (data.educations.length > 0) {
+      await tx.education.createMany({
+        data: data.educations.map((ed) => ({
+          profileId: profile.id,
+          level: ed.level,
+          degree: ed.degree,
+          specialization: ed.specialization || null,
+          passingYear: ed.passingYear || null,
+        })),
+      });
+    }
+
+    await tx.workExperience.deleteMany({ where: { profileId: profile.id } });
+    if (data.workExperiences.length > 0) {
+      await tx.workExperience.createMany({
+        data: data.workExperiences.map((wx) => ({
+          profileId: profile.id,
+          role: wx.role,
+          organization: wx.organization || null,
+          years: wx.years ?? null,
+          isCurrent: wx.isCurrent,
+        })),
+      });
+    }
+
+    await tx.certification.deleteMany({ where: { profileId: profile.id } });
+    if (data.certifications.length > 0) {
+      await tx.certification.createMany({
+        data: data.certifications.map((cert) => ({
+          profileId: profile.id,
+          name: cert.name,
+          issuer: cert.issuer || null,
+          year: cert.year || null,
+        })),
+      });
+    }
+
+    await tx.userPreferences.upsert({
+      where: { userId },
+      create: {
+        userId,
+        preferredAuthorities: data.preferredAuthorities,
+        examCategories: data.examCategories,
+        jobClasses: data.jobClasses,
+        preferredLocations: data.preferredLocations,
+      },
+      update: {
+        preferredAuthorities: data.preferredAuthorities,
+        examCategories: data.examCategories,
+        jobClasses: data.jobClasses,
+        preferredLocations: data.preferredLocations,
+      },
+    });
+
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        name: data.fullName,
+        onboardingCompleted: true,
+      },
+    });
+
+    return profile;
+  });
+}

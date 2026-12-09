@@ -1,0 +1,239 @@
+import type { EligibilityState } from "@/components/shared/status-badges";
+import type {
+  CandidateEligibilityInput,
+  EligibilityCriterionResult,
+  EligibilityEvaluationResult,
+  QualificationLevel,
+  RecruitmentEligibilityRules,
+} from "@/features/eligibility/types";
+
+const QUAL_RANK: Record<QualificationLevel, number> = {
+  "10th": 1,
+  "12th": 2,
+  graduate: 3,
+  postgraduate: 4,
+};
+
+function calculateAgeOnDate(dobIso: string, cutoffIso: string): number | null {
+  const dob = new Date(`${dobIso}T00:00:00Z`);
+  const cutoff = new Date(`${cutoffIso}T00:00:00Z`);
+  if (Number.isNaN(dob.getTime()) || Number.isNaN(cutoff.getTime())) return null;
+
+  let age = cutoff.getUTCFullYear() - dob.getUTCFullYear();
+  const monthDiff = cutoff.getUTCMonth() - dob.getUTCMonth();
+  if (
+    monthDiff < 0 ||
+    (monthDiff === 0 && cutoff.getUTCDate() < dob.getUTCDate())
+  ) {
+    age -= 1;
+  }
+  return age;
+}
+
+/**
+ * Deterministic eligibility evaluator.
+ * Never infers missing rules or missing candidate attributes:
+ * - Any definite unmet mandatory criterion -> "not_eligible"
+ * - Otherwise any missing/ambiguous criterion -> "needs_verification"
+ * - All criteria satisfied -> "eligible"
+ */
+export function evaluateCandidateEligibility(
+  candidate: CandidateEligibilityInput,
+  rules: RecruitmentEligibilityRules
+): EligibilityEvaluationResult {
+  const checks: EligibilityCriterionResult[] = [];
+
+  // 1. Age on official cutoff date
+  if (rules.minAge === null || rules.maxAgeGeneral === null || !rules.cutoffDateIso) {
+    checks.push({
+      criterion: "Age on cutoff date",
+      status: "needs_verification",
+      reason: "Official age cutoff or age limits are not fully specified.",
+    });
+  } else if (!candidate.dateOfBirthIso) {
+    checks.push({
+      criterion: "Age on cutoff date",
+      status: "needs_verification",
+      reason: "Add your date of birth to verify age against the official cutoff.",
+    });
+  } else {
+    const age = calculateAgeOnDate(candidate.dateOfBirthIso, rules.cutoffDateIso);
+    const isReserved =
+      candidate.reservationCategory !== null &&
+      candidate.reservationCategory !== "General";
+    const maxAllowed =
+      rules.maxAgeGeneral + (isReserved ? rules.reservedAgeRelaxationYears : 0);
+
+    if (age === null) {
+      checks.push({
+        criterion: "Age on cutoff date",
+        status: "needs_verification",
+        reason: "Invalid date of birth format.",
+      });
+    } else if (age < rules.minAge || age > maxAllowed) {
+      checks.push({
+        criterion: "Age on cutoff date",
+        status: "not_eligible",
+        reason: `Calculated age (${age} yrs on ${rules.cutoffDateIso}) is outside ${rules.minAge}–${maxAllowed} yrs.`,
+      });
+    } else {
+      checks.push({
+        criterion: "Age on cutoff date",
+        status: "eligible",
+        reason: `Age ${age} yrs on ${rules.cutoffDateIso} is within ${rules.minAge}–${maxAllowed} yrs.`,
+      });
+    }
+  }
+
+  // 2. Educational qualification
+  if (!rules.requiredQualification) {
+    checks.push({
+      criterion: "Educational qualification",
+      status: "needs_verification",
+      reason: "Minimum educational qualification not published.",
+    });
+  } else if (!candidate.highestQualification) {
+    checks.push({
+      criterion: "Educational qualification",
+      status: "needs_verification",
+      reason: "Add your highest qualification in your profile.",
+    });
+  } else if (
+    QUAL_RANK[candidate.highestQualification] <
+    QUAL_RANK[rules.requiredQualification]
+  ) {
+    checks.push({
+      criterion: "Educational qualification",
+      status: "not_eligible",
+      reason: `Requires ${rules.requiredQualification} or higher; profile shows ${candidate.highestQualification}.`,
+    });
+  } else {
+    checks.push({
+      criterion: "Educational qualification",
+      status: "eligible",
+      reason: `Meets minimum ${rules.requiredQualification} qualification requirement.`,
+    });
+  }
+
+  // 3. Degree specialization
+  if (rules.requiredSpecializations && rules.requiredSpecializations.length > 0) {
+    if (candidate.specializations.length === 0) {
+      checks.push({
+        criterion: "Degree specialization",
+        status: "needs_verification",
+        reason: `Requires specialization in ${rules.requiredSpecializations.join(" / ")}.`,
+      });
+    } else {
+      const normalizedUser = candidate.specializations.map((s) => s.toLowerCase());
+      const matches = rules.requiredSpecializations.some((req) =>
+        normalizedUser.some((u) => u.includes(req.toLowerCase()))
+      );
+      checks.push({
+        criterion: "Degree specialization",
+        status: matches ? "eligible" : "not_eligible",
+        reason: matches
+          ? "Profile specialization matches required stream."
+          : `Requires ${rules.requiredSpecializations.join(" / ")}.`,
+      });
+    }
+  }
+
+  // 4. Reservation category
+  if (rules.allowedCategories && rules.allowedCategories.length > 0) {
+    if (!candidate.reservationCategory) {
+      checks.push({
+        criterion: "Reservation category",
+        status: "needs_verification",
+        reason: "Select your category in profile to check category-specific posts.",
+      });
+    } else {
+      const ok = rules.allowedCategories.includes(candidate.reservationCategory);
+      checks.push({
+        criterion: "Reservation category",
+        status: ok ? "eligible" : "not_eligible",
+        reason: ok
+          ? `Category (${candidate.reservationCategory}) is eligible.`
+          : `Restricted to ${rules.allowedCategories.join(", ")}.`,
+      });
+    }
+  }
+
+  // 5. Experience
+  if (rules.minExperienceYears !== null && rules.minExperienceYears > 0) {
+    if (candidate.experienceYears === null) {
+      checks.push({
+        criterion: "Work experience",
+        status: "needs_verification",
+        reason: `Requires at least ${rules.minExperienceYears} years of experience.`,
+      });
+    } else if (candidate.experienceYears < rules.minExperienceYears) {
+      checks.push({
+        criterion: "Work experience",
+        status: "not_eligible",
+        reason: `Requires ${rules.minExperienceYears} yrs; profile lists ${candidate.experienceYears} yrs.`,
+      });
+    } else {
+      checks.push({
+        criterion: "Work experience",
+        status: "eligible",
+        reason: `Meets ${rules.minExperienceYears} yrs experience requirement.`,
+      });
+    }
+  }
+
+  // 6. Gujarat domicile
+  if (rules.domicileRequired) {
+    if (candidate.gujaratDomicile === null) {
+      checks.push({
+        criterion: "Gujarat domicile",
+        status: "needs_verification",
+        reason: "Confirm Gujarat domicile status in your profile.",
+      });
+    } else if (!candidate.gujaratDomicile) {
+      checks.push({
+        criterion: "Gujarat domicile",
+        status: "not_eligible",
+        reason: "Requires Gujarat domicile.",
+      });
+    } else {
+      checks.push({
+        criterion: "Gujarat domicile",
+        status: "eligible",
+        reason: "Gujarat domicile confirmed.",
+      });
+    }
+  }
+
+  // 7. Required certifications (e.g. CCC, Typing)
+  if (rules.requiredCertifications.length > 0) {
+    if (candidate.certifications.length === 0) {
+      checks.push({
+        criterion: "Required certifications",
+        status: "needs_verification",
+        reason: `Verify ${rules.requiredCertifications.join(", ")} in your profile.`,
+      });
+    } else {
+      const userCerts = candidate.certifications.map((c) => c.toLowerCase());
+      const missing = rules.requiredCertifications.filter(
+        (req) => !userCerts.some((uc) => uc.includes(req.toLowerCase()))
+      );
+      checks.push({
+        criterion: "Required certifications",
+        status: missing.length === 0 ? "eligible" : "needs_verification",
+        reason:
+          missing.length === 0
+            ? "Required certifications recorded in profile."
+            : `Verify ${missing.join(", ")} certificate equivalence against official PDF.`,
+      });
+    }
+  }
+
+  let overallStatus: EligibilityState = "eligible";
+  if (checks.some((c) => c.status === "not_eligible")) {
+    overallStatus = "not_eligible";
+  } else if (checks.some((c) => c.status === "needs_verification")) {
+    overallStatus = "needs_verification";
+  }
+
+  return { overallStatus, checks };
+}

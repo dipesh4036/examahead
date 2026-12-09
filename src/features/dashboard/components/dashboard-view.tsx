@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { SessionProvider } from "next-auth/react";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
@@ -21,33 +22,35 @@ import {
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
-    <DashboardProvider>
-      <TooltipProvider>
-        <div className="flex min-h-screen w-full bg-background text-foreground">
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            Skip to main content
-          </a>
-
-          <AppSidebar />
-
-          <div className="flex min-w-0 flex-1 flex-col">
-            <AppHeader />
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className="flex flex-1 flex-col gap-6 p-4 pb-24 outline-none md:p-5 md:pb-6 lg:p-6"
+    <SessionProvider>
+      <DashboardProvider>
+        <TooltipProvider>
+          <div className="flex min-h-screen w-full bg-background text-foreground">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             >
-              {children}
-            </main>
-          </div>
+              Skip to main content
+            </a>
 
-          <MobileNavigation />
-        </div>
-      </TooltipProvider>
-    </DashboardProvider>
+            <AppSidebar />
+
+            <div className="flex min-w-0 flex-1 flex-col">
+              <AppHeader />
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="flex flex-1 flex-col gap-6 p-4 pb-24 outline-none md:p-5 md:pb-6 lg:p-6"
+              >
+                {children}
+              </main>
+            </div>
+
+            <MobileNavigation />
+          </div>
+        </TooltipProvider>
+      </DashboardProvider>
+    </SessionProvider>
   );
 }
 

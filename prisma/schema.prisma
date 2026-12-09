@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  name                String?
+  email               String?   @unique
+  emailVerified       DateTime?
+  image               String?
+  onboardingCompleted Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  accounts         Account[]
+  sessions         Session[]
+  candidateProfile CandidateProfile?
+  preferences      UserPreferences?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model CandidateProfile {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  fullName              String
+  dateOfBirth           String?
+  gender                String?
+  reservationCategory   String   @default("General")
+  gujaratDomicile       Boolean  @default(true)
+  computerQualification String?
+  languages             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  educations      Education[]
+  workExperiences WorkExperience[]
+  certifications  Certification[]
+}
+
+model Education {
+  id             String  @id @default(cuid())
+  profileId      String
+  level          String
+  degree         String
+  specialization String?
+  passingYear    String?
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model WorkExperience {
+  id           String  @id @default(cuid())
+  profileId    String
+  role         String
+  organization String?
+  years        Float?
+  isCurrent    Boolean @default(false)
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Certification {
+  id        String  @id @default(cuid())
+  profileId String
+  name      String
+  issuer    String?
+  year      String?
+
+  profile CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model UserPreferences {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  preferredAuthorities String[]
+  examCategories       String[]
+  jobClasses           String[]
+  preferredLocations   String[]
+  language             String   @default("en")
+  theme                String   @default("system")
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

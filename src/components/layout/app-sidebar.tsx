@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ExamAheadLogo } from "@/components/brand/logo";
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/tooltip";
 import { DASHBOARD_NAV_ITEMS, type SidebarNavItem } from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_USER_PROFILE } from "@/features/dashboard/data/mock-data";
 
 export function AppSidebar() {
   const {
@@ -25,9 +25,13 @@ export function AppSidebar() {
     setActiveNavId,
     setDepartmentFilter,
     setSavedOnly,
+    profile,
   } = useDashboard();
 
   const pathname = usePathname();
+  const { data: session } = useSession();
+  const displayName = session?.user?.name ?? profile.name;
+  const displaySub = session?.user?.email ?? `${profile.qualifications[0]?.degree ?? "Aspirant"} · ${profile.category}`;
   const [openSubmenus, setOpenSubmenus] = React.useState<Record<string, boolean>>({
     "discover-jobs": true,
   });
@@ -61,7 +65,11 @@ export function AppSidebar() {
       (item.id === "discover-jobs" && pathname.startsWith("/jobs")) ||
       (item.id === "latest-updates" && pathname.startsWith("/updates")) ||
       (item.id === "exams" && pathname.startsWith("/exams")) ||
-      (item.id === "preparation" && pathname.startsWith("/preparation"));
+      (item.id === "preparation" && pathname.startsWith("/preparation")) ||
+      (item.id === "my-applications" && pathname === "/me/applications") ||
+      (item.id === "saved-jobs" && pathname === "/me/saved") ||
+      (item.id === "notifications" && pathname === "/me/notifications") ||
+      (item.id === "settings" && pathname === "/settings");
     const isActive = isRouteMatch || activeNavId === item.id;
     const hasChildren = Boolean(item.children && item.children.length > 0);
     const isExpanded = Boolean(openSubmenus[item.id]);
@@ -229,28 +237,32 @@ export function AppSidebar() {
 
       {/* User profile footer */}
       <div className="border-t border-sidebar-border p-3">
-        <div
+        <Link
+          href={session?.user ? "/me/profile" : "/login"}
           className={cn(
-            "flex items-center gap-2.5",
+            "flex items-center gap-2.5 rounded-md p-1 transition-colors hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             sidebarCollapsed && "justify-center"
           )}
         >
           <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
-            {MOCK_USER_PROFILE.initials}
+            {displayName
+              .split(" ")
+              .map((w) => w[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase() || "EA"}
           </div>
           {!sidebarCollapsed ? (
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-xs font-semibold text-sidebar-foreground">
-                {locale === "gu" ? MOCK_USER_PROFILE.nameGu : MOCK_USER_PROFILE.name}
+                {session?.user ? displayName : "Guest / Sign In"}
               </span>
               <span className="truncate text-[11px] text-muted-foreground">
-                {locale === "gu"
-                  ? MOCK_USER_PROFILE.qualificationSummaryGu
-                  : MOCK_USER_PROFILE.qualificationSummary}
+                {session?.user ? displaySub : "Public discovery mode"}
               </span>
             </div>
           ) : null}
-        </div>
+        </Link>
       </div>
     </aside>
   );

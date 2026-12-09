@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSession } from "next-auth/react";
 import { Settings } from "lucide-react";
 import { StepwellArchMotif } from "@/components/brand/stepwell-motif";
 import { Button } from "@/components/ui/button";
@@ -19,12 +20,14 @@ import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import { MOCK_USER_PROFILE } from "@/features/dashboard/data/mock-data";
 
 export function WelcomeBanner() {
-  const { locale } = useDashboard();
+  const { locale, profile } = useDashboard();
+  const { data: session } = useSession();
+  const displayName = session?.user?.name ?? profile.name;
 
   const greeting =
     locale === "gu"
-      ? `શુભ સાંજ, ${MOCK_USER_PROFILE.nameGu}`
-      : `Good evening, ${MOCK_USER_PROFILE.name}`;
+      ? `શુભ સાંજ, ${displayName}`
+      : `Good evening, ${displayName}`;
 
   const dateLabel =
     locale === "gu" ? "મંગળવાર, 08 ડિસેમ્બર 2026 · IST" : "Tuesday, 08 Dec 2026 · IST";

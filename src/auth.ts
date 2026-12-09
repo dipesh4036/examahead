@@ -1,0 +1,52 @@
+import NextAuth from "next-auth";
+import Google from "next-auth/providers/google";
+import { PrismaAdapter } from "@auth/prisma-adapter";
+import { prisma } from "@/lib/db";
+import { isDatabaseConfigured, isGoogleOAuthConfigured } from "@/lib/env";
+
+declare module "next-auth" {
+  interface Session {
+    user: {
+      id: string;
+      name?: string | null;
+      email?: string | null;
+      image?: string | null;
+      onboardingCompleted: boolean;
+    };
+  }
+
+  interface User {
+    onboardingCompleted?: boolean;
+  }
+}
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  adapter: isDatabaseConfigured() ? PrismaAdapter(prisma) : undefined,
+  session: {
+    strategy: isDatabaseConfigured() ? "database" : "jwt",
+  },
+  secret: process.env.AUTH_SECRET ?? "development-fallback-secret-do-not-use-in-prod",
+  providers: isGoogleOAuthConfigured()
+    ? [
+        Google({
+          clientId: process.env.AUTH_GOOGLE_ID!,
+          clientSecret: process.env.AUTH_GOOGLE_SECRET!,
+        }),
+      ]
+    : [],
+  pages: {
+    signIn: "/login",
+    error: "/auth/error",
+  },
+  callbacks: {
+    async session({ session, user, token }) {
+      if (session.user) {
+        session.user.id = user?.id ?? token?.sub ?? "";
+        session.user.onboardingCompleted = Boolean(
+          user?.onboardingCompleted ?? false
+        );
+      }
+      return session;
+    },
+  },
+});

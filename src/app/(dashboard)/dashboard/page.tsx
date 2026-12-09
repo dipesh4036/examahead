@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ProtectedGate } from "@/components/shared/protected-gate";
 import { DashboardContent } from "@/features/dashboard/components/dashboard-view";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function DashboardPage() {
-  return <DashboardContent />;
+  return (
+    <ProtectedGate callbackPath="/dashboard">
+      <DashboardContent />
+    </ProtectedGate>
+  );
 }

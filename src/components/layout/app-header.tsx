@@ -3,10 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
 import {
   Bell,
   ChevronRight,
   Languages,
+  LogIn,
+  LogOut,
   Search,
   Settings,
   User,
@@ -34,22 +37,22 @@ import {
 import { DASHBOARD_NAV_ITEMS } from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
-import {
-  MOCK_UPDATES,
-  MOCK_USER_PROFILE,
-} from "@/features/dashboard/data/mock-data";
+import { MOCK_UPDATES } from "@/features/dashboard/data/mock-data";
+import { NOTIFICATION_CATEGORY_META } from "@/features/workspace/data/mock-workspace";
 
 export function AppHeader() {
   const {
     locale,
     toggleLocale,
     activeNavId,
-    setActiveNavId,
     commandOpen,
     setCommandOpen,
     notifications,
     markAllNotificationsRead,
+    profile,
+    resetDemoData,
   } = useDashboard();
+  const { data: session } = useSession();
 
   const pathname = usePathname();
   const router = useRouter();
@@ -96,13 +99,37 @@ export function AppHeader() {
                       ? locale === "gu"
                         ? "તાજા અપડેટ્સ"
                         : "Latest Updates"
-                      : activeNav
+                      : pathname === "/me/applications"
                         ? locale === "gu"
-                          ? activeNav.labelGu
-                          : activeNav.label
-                        : locale === "gu"
-                          ? "ઝાંખી"
-                          : "Overview";
+                          ? "મારી અરજીઓ"
+                          : "My Applications"
+                        : pathname === "/me/saved"
+                          ? locale === "gu"
+                            ? "સાચવેલા સંસાધનો"
+                            : "Saved Resources"
+                          : pathname === "/me/notifications"
+                            ? locale === "gu"
+                              ? "સૂચનાઓ"
+                              : "Notifications"
+                            : pathname === "/me/profile"
+                              ? locale === "gu"
+                                ? "પ્રોફાઇલ"
+                                : "Profile"
+                              : pathname === "/me/documents"
+                                ? locale === "gu"
+                                  ? "દસ્તાવેજ ચેકલિસ્ટ"
+                                  : "Document Checklist"
+                                : pathname === "/settings"
+                                  ? locale === "gu"
+                                    ? "સેટિંગ્સ"
+                                    : "Settings"
+                                  : activeNav
+                                    ? locale === "gu"
+                                      ? activeNav.labelGu
+                                      : activeNav.label
+                                    : locale === "gu"
+                                      ? "ઝાંખી"
+                                      : "Overview";
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
@@ -251,7 +278,9 @@ export function AppHeader() {
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Badge variant="neutral">{item.category}</Badge>
+                      <Badge variant="neutral">
+                        {NOTIFICATION_CATEGORY_META[item.category].label}
+                      </Badge>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {item.timeAgo}
                       </span>
@@ -261,6 +290,18 @@ export function AppHeader() {
                     </p>
                   </div>
                 ))}
+              </div>
+              <div className="border-t border-border px-4 py-2.5 text-center">
+                <PopoverClose
+                  render={
+                    <Link
+                      href="/me/notifications"
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      View all notifications
+                    </Link>
+                  }
+                />
               </div>
             </PopoverContent>
           </Popover>
@@ -283,32 +324,83 @@ export function AppHeader() {
             <PopoverContent align="end" className="w-64 p-3">
               <div className="flex flex-col gap-0.5 border-b border-border pb-3">
                 <p className="text-sm font-semibold text-foreground">
-                  {locale === "gu" ? MOCK_USER_PROFILE.nameGu : MOCK_USER_PROFILE.name}
+                  {session?.user?.name ?? (session?.user ? profile.name : "Guest Aspirant")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {locale === "gu"
-                    ? MOCK_USER_PROFILE.qualificationSummaryGu
-                    : MOCK_USER_PROFILE.qualificationSummary}
+                  {session?.user?.email ?? "Sign in to sync your profile"}
                 </p>
               </div>
               <div className="mt-2 flex flex-col gap-1">
-                <PopoverClose
-                  render={
+                {session?.user ? (
+                  <>
+                    <PopoverClose
+                      render={
+                        <Link
+                          href="/me/profile"
+                          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                        >
+                          <User className="size-3.5" aria-hidden="true" />
+                          <span>Profile &amp; Eligibility</span>
+                        </Link>
+                      }
+                    />
+                    <PopoverClose
+                      render={
+                        <Link
+                          href="/me/documents"
+                          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                        >
+                          <Settings className="size-3.5" aria-hidden="true" />
+                          <span>Document Checklist</span>
+                        </Link>
+                      }
+                    />
+                    <PopoverClose
+                      render={
+                        <Link
+                          href="/settings"
+                          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                        >
+                          <Settings className="size-3.5" aria-hidden="true" />
+                          <span>Settings</span>
+                        </Link>
+                      }
+                    />
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveNavId("settings");
-                        document
-                          .querySelector("#welcome-section")
-                          ?.scrollIntoView({ behavior: "smooth" });
+                        resetDemoData();
+                        void signOut({ callbackUrl: "/login" });
                       }}
-                      className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                      className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-danger-foreground transition-colors hover:bg-danger/60"
                     >
-                      <Settings className="size-3.5" aria-hidden="true" />
-                      <span>
-                        {locale === "gu" ? "પ્રોફાઇલ સેટિંગ્સ" : "Profile & Eligibility Settings"}
-                      </span>
+                      <LogOut className="size-3.5" aria-hidden="true" />
+                      <span>Sign Out</span>
                     </button>
+                  </>
+                ) : (
+                  <PopoverClose
+                    render={
+                      <Link
+                        href="/login"
+                        className="flex min-h-9 w-full items-center gap-2 rounded-md bg-primary px-2.5 text-left text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+                      >
+                        <LogIn className="size-3.5" aria-hidden="true" />
+                        <span>Sign In with Google</span>
+                      </Link>
+                    }
+                  />
+                )}
+              </div>
+              <div className="border-t border-border px-4 py-2.5 text-center">
+                <PopoverClose
+                  render={
+                    <Link
+                      href="/me/notifications"
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      View all notifications
+                    </Link>
                   }
                 />
               </div>
