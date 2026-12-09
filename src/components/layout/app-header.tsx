@@ -64,13 +64,45 @@ export function AppHeader() {
       ? locale === "gu"
         ? "ભરતી શોધો"
         : "Discover Jobs"
-      : activeNav
+      : pathname.startsWith("/exams/calendar")
         ? locale === "gu"
-          ? activeNav.labelGu
-          : activeNav.label
-        : locale === "gu"
-          ? "ઝાંખી"
-          : "Overview";
+          ? "પરીક્ષા કેલેન્ડર"
+          : "Exam Calendar"
+        : pathname.startsWith("/exams/")
+          ? locale === "gu"
+            ? "પરીક્ષા હબ"
+            : "Exam Hub"
+          : pathname === "/exams"
+            ? locale === "gu"
+              ? "પરીક્ષાઓ"
+              : "Exams"
+            : pathname.startsWith("/preparation/syllabus")
+              ? locale === "gu"
+                ? "અભ્યાસક્રમ"
+                : "Syllabus"
+              : pathname.startsWith("/preparation/papers")
+                ? locale === "gu"
+                  ? "અગાઉના પેપરો"
+                  : "Previous Papers"
+                : pathname.startsWith("/preparation")
+                  ? locale === "gu"
+                    ? "તૈયારી"
+                    : "Preparation"
+                  : pathname.startsWith("/updates/")
+                    ? locale === "gu"
+                      ? "અપડેટ્સ"
+                      : "Updates"
+                    : pathname === "/updates"
+                      ? locale === "gu"
+                        ? "તાજા અપડેટ્સ"
+                        : "Latest Updates"
+                      : activeNav
+                        ? locale === "gu"
+                          ? activeNav.labelGu
+                          : activeNav.label
+                        : locale === "gu"
+                          ? "ઝાંખી"
+                          : "Overview";
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
@@ -94,9 +126,9 @@ export function AppHeader() {
     <>
       <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-xs md:px-5 lg:px-6">
         {/* Left: Mobile Logo + Desktop Breadcrumb */}
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 md:gap-3">
           <div className="md:hidden">
-            <ExamAheadLogo />
+            <ExamAheadLogo className="[&>span:last-child]:max-[420px]:hidden" />
           </div>
 
           <nav

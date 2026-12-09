@@ -18,6 +18,13 @@ import { DASHBOARD_NAV_ITEMS } from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import { MOCK_USER_PROFILE } from "@/features/dashboard/data/mock-data";
 
+const MOBILE_SHORT_LABELS: Record<string, { en: string; gu: string }> = {
+  overview: { en: "Home", gu: "હોમ" },
+  "discover-jobs": { en: "Jobs", gu: "ભરતી" },
+  "latest-updates": { en: "Updates", gu: "અપડેટ" },
+  exams: { en: "Exams", gu: "પરીક્ષા" },
+};
+
 export function MobileNavigation() {
   const pathname = usePathname();
   const { locale, activeNavId, setActiveNavId, setSavedOnly } = useDashboard();
@@ -49,8 +56,17 @@ export function MobileNavigation() {
           const isActive =
             (item.id === "overview" && pathname === "/dashboard") ||
             (item.id === "discover-jobs" && pathname.startsWith("/jobs")) ||
+            (item.id === "latest-updates" && pathname.startsWith("/updates")) ||
+            (item.id === "exams" && pathname.startsWith("/exams")) ||
             activeNavId === item.id;
-          const label = locale === "gu" ? item.labelGu : item.label;
+          const short = MOBILE_SHORT_LABELS[item.id];
+          const label = short
+            ? locale === "gu"
+              ? short.gu
+              : short.en
+            : locale === "gu"
+              ? item.labelGu
+              : item.label;
           const resolvedHref = item.href.startsWith("#")
             ? pathname === "/dashboard"
               ? item.href
@@ -106,7 +122,14 @@ export function MobileNavigation() {
               {overflowItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeNavId === item.id;
-                const label = locale === "gu" ? item.labelGu : item.label;
+                const short = MOBILE_SHORT_LABELS[item.id];
+          const label = short
+            ? locale === "gu"
+              ? short.gu
+              : short.en
+            : locale === "gu"
+              ? item.labelGu
+              : item.label;
                 const resolvedHref = item.href.startsWith("#")
                   ? pathname === "/dashboard"
                     ? item.href

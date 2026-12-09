@@ -58,7 +58,10 @@ export function AppSidebar() {
     const label = locale === "gu" ? item.labelGu : item.label;
     const isRouteMatch =
       (item.id === "overview" && pathname === "/dashboard") ||
-      (item.id === "discover-jobs" && pathname.startsWith("/jobs"));
+      (item.id === "discover-jobs" && pathname.startsWith("/jobs")) ||
+      (item.id === "latest-updates" && pathname.startsWith("/updates")) ||
+      (item.id === "exams" && pathname.startsWith("/exams")) ||
+      (item.id === "preparation" && pathname.startsWith("/preparation"));
     const isActive = isRouteMatch || activeNavId === item.id;
     const hasChildren = Boolean(item.children && item.children.length > 0);
     const isExpanded = Boolean(openSubmenus[item.id]);

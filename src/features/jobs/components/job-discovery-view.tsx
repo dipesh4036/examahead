@@ -232,7 +232,17 @@ export function JobDiscoveryView() {
                 }
               >
                 <SelectTrigger aria-label="Sort recruitment">
-                  <SelectValue placeholder="Sort by" />
+                  <SelectValue>
+                    {filters.sort === "latest"
+                      ? "Latest first"
+                      : filters.sort === "closing_soon"
+                        ? "Closing soon"
+                        : filters.sort === "highest_salary"
+                          ? "Highest salary"
+                          : filters.sort === "most_vacancies"
+                            ? "Most vacancies"
+                            : "Eligibility match"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="latest">Latest first</SelectItem>

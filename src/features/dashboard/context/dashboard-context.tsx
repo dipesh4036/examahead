@@ -27,6 +27,19 @@ interface DashboardContextValue {
   toggleBookmark: (id: string) => void;
   appliedIds: string[];
   toggleApplied: (id: string) => void;
+  readUpdateIds: string[];
+  markUpdateRead: (id: string) => void;
+  toggleUpdateRead: (id: string) => void;
+  bookmarkedUpdateIds: string[];
+  toggleUpdateBookmark: (id: string) => void;
+  trackedExamIds: string[];
+  toggleTrackedExam: (id: string) => void;
+  savedResourceIds: string[];
+  toggleSavedResource: (id: string) => void;
+  completedTopicIds: string[];
+  toggleCompletedTopic: (id: string) => void;
+  recentResourceIds: string[];
+  recordRecentResource: (id: string) => void;
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
   selectedJobId: string | null;
@@ -41,8 +54,20 @@ const STORAGE_LOCALE = "examahead:locale";
 const STORAGE_SIDEBAR = "examahead:sidebar-collapsed";
 const STORAGE_BOOKMARKS = "examahead:bookmarks";
 const STORAGE_APPLIED = "examahead:applied";
+const STORAGE_READ_UPDATES = "examahead:read-updates";
+const STORAGE_BOOKMARKED_UPDATES = "examahead:bookmarked-updates";
+const STORAGE_TRACKED_EXAMS = "examahead:tracked-exams";
+const STORAGE_SAVED_RESOURCES = "examahead:saved-resources";
+const STORAGE_COMPLETED_TOPICS = "examahead:completed-topics";
+const STORAGE_RECENT_RESOURCES = "examahead:recent-resources";
 const DEFAULT_BOOKMARKS = ["job-1", "job-2"];
 const DEFAULT_APPLIED = ["job-2"];
+const DEFAULT_READ_UPDATES = ["upd-4", "upd-5"];
+const DEFAULT_BOOKMARKED_UPDATES = ["upd-1"];
+const DEFAULT_TRACKED_EXAMS = ["job-1", "job-2", "job-4"];
+const DEFAULT_SAVED_RESOURCES = ["syl-1", "pap-1"];
+const DEFAULT_COMPLETED_TOPICS = ["t-sti-1", "t-sti-6"];
+const DEFAULT_RECENT_RESOURCES = ["syl-1", "pap-1", "syl-2"];
 const PREFS_EVENT = "examahead:prefs-change";
 
 function subscribePrefs(callback: () => void) {
@@ -87,6 +112,26 @@ function readAppliedRawSnapshot(): string {
   }
 }
 
+function readJsonArraySnapshot(key: string): string {
+  try {
+    return window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function parseArraySnapshot(raw: string, fallback: string[]): string[] {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === "string")
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const locale = React.useSyncExternalStore<DashboardLocale>(
     subscribePrefs,
@@ -121,17 +166,70 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     }
   }, [rawBookmarks]);
 
-  const appliedIds = React.useMemo<string[]>(() => {
-    if (!rawApplied) return DEFAULT_APPLIED;
-    try {
-      const parsed = JSON.parse(rawApplied);
-      return Array.isArray(parsed)
-        ? parsed.filter((x): x is string => typeof x === "string")
-        : DEFAULT_APPLIED;
-    } catch {
-      return DEFAULT_APPLIED;
-    }
-  }, [rawApplied]);
+  const appliedIds = React.useMemo<string[]>(
+    () => parseArraySnapshot(rawApplied, DEFAULT_APPLIED),
+    [rawApplied]
+  );
+
+  const rawReadUpdates = React.useSyncExternalStore<string>(
+    subscribePrefs,
+    () => readJsonArraySnapshot(STORAGE_READ_UPDATES),
+    () => ""
+  );
+  const readUpdateIds = React.useMemo<string[]>(
+    () => parseArraySnapshot(rawReadUpdates, DEFAULT_READ_UPDATES),
+    [rawReadUpdates]
+  );
+
+  const rawBookmarkedUpdates = React.useSyncExternalStore<string>(
+    subscribePrefs,
+    () => readJsonArraySnapshot(STORAGE_BOOKMARKED_UPDATES),
+    () => ""
+  );
+  const bookmarkedUpdateIds = React.useMemo<string[]>(
+    () => parseArraySnapshot(rawBookmarkedUpdates, DEFAULT_BOOKMARKED_UPDATES),
+    [rawBookmarkedUpdates]
+  );
+
+  const rawTrackedExams = React.useSyncExternalStore<string>(
+    subscribePrefs,
+    () => readJsonArraySnapshot(STORAGE_TRACKED_EXAMS),
+    () => ""
+  );
+  const trackedExamIds = React.useMemo<string[]>(
+    () => parseArraySnapshot(rawTrackedExams, DEFAULT_TRACKED_EXAMS),
+    [rawTrackedExams]
+  );
+
+  const rawSavedResources = React.useSyncExternalStore<string>(
+    subscribePrefs,
+    () => readJsonArraySnapshot(STORAGE_SAVED_RESOURCES),
+    () => ""
+  );
+  const savedResourceIds = React.useMemo<string[]>(
+    () => parseArraySnapshot(rawSavedResources, DEFAULT_SAVED_RESOURCES),
+    [rawSavedResources]
+  );
+
+  const rawCompletedTopics = React.useSyncExternalStore<string>(
+    subscribePrefs,
+    () => readJsonArraySnapshot(STORAGE_COMPLETED_TOPICS),
+    () => ""
+  );
+  const completedTopicIds = React.useMemo<string[]>(
+    () => parseArraySnapshot(rawCompletedTopics, DEFAULT_COMPLETED_TOPICS),
+    [rawCompletedTopics]
+  );
+
+  const rawRecentResources = React.useSyncExternalStore<string>(
+    subscribePrefs,
+    () => readJsonArraySnapshot(STORAGE_RECENT_RESOURCES),
+    () => ""
+  );
+  const recentResourceIds = React.useMemo<string[]>(
+    () => parseArraySnapshot(rawRecentResources, DEFAULT_RECENT_RESOURCES),
+    [rawRecentResources]
+  );
 
   const [activeNavId, setActiveNavId] = React.useState("overview");
   const [departmentFilter, setDepartmentFilter] =
@@ -209,6 +307,111 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     [appliedIds]
   );
 
+  const markUpdateRead = React.useCallback(
+    (id: string) => {
+      if (readUpdateIds.includes(id)) return;
+      const next = [...readUpdateIds, id];
+      try {
+        window.localStorage.setItem(STORAGE_READ_UPDATES, JSON.stringify(next));
+        window.dispatchEvent(new Event(PREFS_EVENT));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [readUpdateIds]
+  );
+
+  const toggleUpdateRead = React.useCallback(
+    (id: string) => {
+      const next = readUpdateIds.includes(id)
+        ? readUpdateIds.filter((item) => item !== id)
+        : [...readUpdateIds, id];
+      try {
+        window.localStorage.setItem(STORAGE_READ_UPDATES, JSON.stringify(next));
+        window.dispatchEvent(new Event(PREFS_EVENT));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [readUpdateIds]
+  );
+
+  const toggleUpdateBookmark = React.useCallback(
+    (id: string) => {
+      const next = bookmarkedUpdateIds.includes(id)
+        ? bookmarkedUpdateIds.filter((item) => item !== id)
+        : [...bookmarkedUpdateIds, id];
+      try {
+        window.localStorage.setItem(
+          STORAGE_BOOKMARKED_UPDATES,
+          JSON.stringify(next)
+        );
+        window.dispatchEvent(new Event(PREFS_EVENT));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [bookmarkedUpdateIds]
+  );
+
+  const toggleTrackedExam = React.useCallback(
+    (id: string) => {
+      const next = trackedExamIds.includes(id)
+        ? trackedExamIds.filter((item) => item !== id)
+        : [...trackedExamIds, id];
+      try {
+        window.localStorage.setItem(STORAGE_TRACKED_EXAMS, JSON.stringify(next));
+        window.dispatchEvent(new Event(PREFS_EVENT));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [trackedExamIds]
+  );
+
+  const toggleSavedResource = React.useCallback(
+    (id: string) => {
+      const next = savedResourceIds.includes(id)
+        ? savedResourceIds.filter((item) => item !== id)
+        : [...savedResourceIds, id];
+      try {
+        window.localStorage.setItem(STORAGE_SAVED_RESOURCES, JSON.stringify(next));
+        window.dispatchEvent(new Event(PREFS_EVENT));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [savedResourceIds]
+  );
+
+  const toggleCompletedTopic = React.useCallback(
+    (id: string) => {
+      const next = completedTopicIds.includes(id)
+        ? completedTopicIds.filter((item) => item !== id)
+        : [...completedTopicIds, id];
+      try {
+        window.localStorage.setItem(STORAGE_COMPLETED_TOPICS, JSON.stringify(next));
+        window.dispatchEvent(new Event(PREFS_EVENT));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [completedTopicIds]
+  );
+
+  const recordRecentResource = React.useCallback(
+    (id: string) => {
+      const next = [id, ...recentResourceIds.filter((item) => item !== id)].slice(0, 6);
+      try {
+        window.localStorage.setItem(STORAGE_RECENT_RESOURCES, JSON.stringify(next));
+        window.dispatchEvent(new Event(PREFS_EVENT));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [recentResourceIds]
+  );
+
   const markAllNotificationsRead = React.useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   }, []);
@@ -232,6 +435,19 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       toggleBookmark,
       appliedIds,
       toggleApplied,
+      readUpdateIds,
+      markUpdateRead,
+      toggleUpdateRead,
+      bookmarkedUpdateIds,
+      toggleUpdateBookmark,
+      trackedExamIds,
+      toggleTrackedExam,
+      savedResourceIds,
+      toggleSavedResource,
+      completedTopicIds,
+      toggleCompletedTopic,
+      recentResourceIds,
+      recordRecentResource,
       commandOpen,
       setCommandOpen,
       selectedJobId,
@@ -253,6 +469,19 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       toggleBookmark,
       appliedIds,
       toggleApplied,
+      readUpdateIds,
+      markUpdateRead,
+      toggleUpdateRead,
+      bookmarkedUpdateIds,
+      toggleUpdateBookmark,
+      trackedExamIds,
+      toggleTrackedExam,
+      savedResourceIds,
+      toggleSavedResource,
+      completedTopicIds,
+      toggleCompletedTopic,
+      recentResourceIds,
+      recordRecentResource,
       commandOpen,
       selectedJobId,
       notifications,

@@ -33,7 +33,9 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
           onValueChange={(val) => onUpdate({ authority: val ?? "all" })}
         >
           <SelectTrigger aria-label="Recruiting authority">
-            <SelectValue placeholder="All authorities" />
+            <SelectValue>
+              {filters.authority === "all" ? "All authorities" : filters.authority}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All authorities</SelectItem>
@@ -55,7 +57,15 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
           onValueChange={(val) => onUpdate({ qualification: val ?? "all" })}
         >
           <SelectTrigger aria-label="Qualification">
-            <SelectValue placeholder="All qualifications" />
+            <SelectValue>
+              {filters.qualification === "all"
+                ? "All qualifications"
+                : filters.qualification === "12th"
+                  ? "12th Pass (HSC)"
+                  : filters.qualification === "graduate"
+                    ? "Any Graduate"
+                    : "Engineering"}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All qualifications</SelectItem>
@@ -73,7 +83,9 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
           onValueChange={(val) => onUpdate({ department: val ?? "all" })}
         >
           <SelectTrigger aria-label="Department">
-            <SelectValue placeholder="All departments" />
+            <SelectValue>
+              {filters.department === "all" ? "All departments" : filters.department}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All departments</SelectItem>
@@ -95,7 +107,9 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
             onValueChange={(val) => onUpdate({ jobClass: val ?? "all" })}
           >
             <SelectTrigger aria-label="Job class">
-              <SelectValue placeholder="All" />
+              <SelectValue>
+                {filters.jobClass === "all" ? "All" : `Class ${filters.jobClass}`}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All</SelectItem>
@@ -114,7 +128,13 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
             onValueChange={(val) => onUpdate({ employmentType: val ?? "all" })}
           >
             <SelectTrigger aria-label="Employment type">
-              <SelectValue placeholder="All" />
+              <SelectValue>
+                {filters.employmentType === "all"
+                  ? "All"
+                  : filters.employmentType === "permanent"
+                    ? "Permanent"
+                    : "Contractual"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All</SelectItem>
@@ -134,7 +154,15 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
           }
         >
           <SelectTrigger aria-label="Salary band">
-            <SelectValue placeholder="Any salary" />
+            <SelectValue>
+              {filters.salaryBand === "all"
+                ? "Any salary"
+                : filters.salaryBand === "under_30k"
+                  ? "Under ₹30,000 / mo"
+                  : filters.salaryBand === "30k_50k"
+                    ? "₹30,000 – ₹50,000"
+                    : "₹50,000+ / mo"}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Any salary</SelectItem>
@@ -156,7 +184,13 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
           }
         >
           <SelectTrigger aria-label="Experience">
-            <SelectValue placeholder="Any" />
+            <SelectValue>
+              {filters.experience === "all"
+                ? "Any"
+                : filters.experience === "fresher"
+                  ? "No experience"
+                  : "Experienced"}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Any</SelectItem>
@@ -179,7 +213,15 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
           }
         >
           <SelectTrigger aria-label="Eligibility status">
-            <SelectValue placeholder="All statuses" />
+            <SelectValue>
+              {filters.eligibility === "all"
+                ? "All statuses"
+                : filters.eligibility === "eligible"
+                  ? "Eligible"
+                  : filters.eligibility === "needs_verification"
+                    ? "Needs verification"
+                    : "Not eligible"}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
@@ -203,7 +245,13 @@ export function JobFiltersPanel({ filters, onUpdate }: JobFiltersPanelProps) {
           }
         >
           <SelectTrigger aria-label="Application deadline">
-            <SelectValue placeholder="Any deadline" />
+            <SelectValue>
+              {filters.deadlineWindow === "all"
+                ? "Any deadline"
+                : filters.deadlineWindow === "7_days"
+                  ? "Within 7 days"
+                  : "Within 30 days"}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Any deadline</SelectItem>

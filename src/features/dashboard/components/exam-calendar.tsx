@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -180,12 +181,12 @@ export function ExamCalendar() {
           <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
             {selectedIso}
           </span>
-          <a
-            href="#recommended-jobs"
+          <Link
+            href="/exams/calendar"
             className="text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
           >
             {locale === "gu" ? "પૂર્ણ કેલેન્ડર" : "Full schedule"}
-          </a>
+          </Link>
         </div>
 
         {selectedEvents.length === 0 ? (
