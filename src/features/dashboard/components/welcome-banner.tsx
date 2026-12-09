@@ -17,7 +17,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_USER_PROFILE } from "@/features/dashboard/data/mock-data";
 
 export function WelcomeBanner() {
   const { locale, profile } = useDashboard();
@@ -87,13 +86,13 @@ export function WelcomeBanner() {
                   <div>
                     <span className="block text-xs text-muted-foreground">Name</span>
                     <span className="font-medium text-foreground">
-                      {MOCK_USER_PROFILE.name}
+                      {profile.name || "Aspirant"}
                     </span>
                   </div>
                   <div>
                     <span className="block text-xs text-muted-foreground">Target Boards</span>
                     <span className="font-medium text-foreground">
-                      {MOCK_USER_PROFILE.targetBoards}
+                      {profile.preferredAuthorities || "Not set"}
                     </span>
                   </div>
                   <div className="col-span-2">
@@ -101,7 +100,7 @@ export function WelcomeBanner() {
                       Education &amp; Category
                     </span>
                     <span className="font-medium text-foreground">
-                      {MOCK_USER_PROFILE.qualificationSummary}
+                      {profile.qualifications[0]?.degree ?? "Education not set"} · {profile.category}
                     </span>
                   </div>
                 </div>

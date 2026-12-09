@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { UpdatesFeedView } from "@/features/updates/components/updates-feed-view";
+import { UpdatesFeedServer } from "@/features/updates/components/updates-feed-server";
 
 export const metadata: Metadata = { title: "Admit Card Updates" };
 
 export default function AdmitCardUpdatesPage() {
-  return <UpdatesFeedView initialCategory="admit-cards" />;
+  return <UpdatesFeedServer initialCategory="admit-cards" />;
 }

@@ -1,11 +1,12 @@
+import * as React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { LoadingState } from "@/components/shared/state-panels";
 import { UpdateDetailsView } from "@/features/updates/components/update-details-view";
-import { MOCK_UPDATES_FULL } from "@/features/updates/data/mock-updates";
-
-export function generateStaticParams() {
-  return MOCK_UPDATES_FULL.map((u) => ({ slug: u.slug }));
-}
+import {
+  getFrontendRecruitmentBySlug,
+  getFrontendUpdateBySlug,
+} from "@/server/repositories/recruitment-repository";
 
 export async function generateMetadata({
   params,
@@ -13,7 +14,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const item = MOCK_UPDATES_FULL.find((u) => u.slug === slug);
+  const item = await getFrontendUpdateBySlug(slug);
   if (!item) return { title: "Update Not Found" };
   return {
     title: `${item.title} (${item.authorityShort})`,
@@ -21,17 +22,33 @@ export async function generateMetadata({
   };
 }
 
-export default async function UpdateDetailPage({
+async function UpdateDetailLoader({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const item = MOCK_UPDATES_FULL.find((u) => u.slug === slug);
+  const item = await getFrontendUpdateBySlug(slug);
 
   if (!item) {
     notFound();
   }
 
-  return <UpdateDetailsView update={item} />;
+  const relatedJob = item.recruitmentSlug
+    ? await getFrontendRecruitmentBySlug(item.recruitmentSlug)
+    : null;
+
+  return <UpdateDetailsView update={item} relatedJob={relatedJob} />;
+}
+
+export default function UpdateDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <React.Suspense fallback={<LoadingState />}>
+      <UpdateDetailLoader params={params} />
+    </React.Suspense>
+  );
 }

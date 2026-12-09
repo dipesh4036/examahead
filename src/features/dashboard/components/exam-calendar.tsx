@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_CALENDAR_EVENTS } from "@/features/dashboard/data/mock-data";
 import type { CalendarEventItem } from "@/features/dashboard/types";
 
 const MONTHS = [
@@ -45,27 +44,31 @@ function toIso(year: number, monthIndex: number, day: number) {
   return `${year}-${m}-${d}`;
 }
 
-export function ExamCalendar() {
+export function ExamCalendar({
+  events = [],
+}: {
+  events?: CalendarEventItem[];
+}) {
   const { locale } = useDashboard();
   const [monthIdx, setMonthIdx] = React.useState(0);
   const [selectedIso, setSelectedIso] = React.useState("2026-12-11");
 
   const currentMonth = MONTHS[monthIdx];
 
-  const monthEvents = MOCK_CALENDAR_EVENTS.filter((e) =>
+  const monthEvents = events.filter((e) =>
     e.dateIso.startsWith(
       `${currentMonth.year}-${String(currentMonth.monthIndex + 1).padStart(2, "0")}`
     )
   );
 
-  const selectedEvents = MOCK_CALENDAR_EVENTS.filter(
+  const selectedEvents = events.filter(
     (e) => e.dateIso === selectedIso
   );
 
   const handleMonthChange = (nextIdx: number) => {
     setMonthIdx(nextIdx);
     const targetMonth = MONTHS[nextIdx];
-    const firstEvent = MOCK_CALENDAR_EVENTS.find((e) =>
+    const firstEvent = events.find((e) =>
       e.dateIso.startsWith(
         `${targetMonth.year}-${String(targetMonth.monthIndex + 1).padStart(2, "0")}`
       )

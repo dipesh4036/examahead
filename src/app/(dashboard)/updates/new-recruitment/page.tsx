@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { UpdatesFeedView } from "@/features/updates/components/updates-feed-view";
+import { UpdatesFeedServer } from "@/features/updates/components/updates-feed-server";
 
 export const metadata: Metadata = { title: "New Recruitment Updates" };
 
 export default function NewRecruitmentUpdatesPage() {
-  return <UpdatesFeedView initialCategory="new-recruitment" />;
+  return <UpdatesFeedServer initialCategory="new-recruitment" />;
 }

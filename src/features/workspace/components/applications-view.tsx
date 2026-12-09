@@ -42,8 +42,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
-import { MOCK_EXAM_HUBS } from "@/features/preparation/data/mock-preparation";
+import type { Recruitment } from "@/features/jobs/types";
+import type { ExamHub } from "@/features/preparation/types";
 import { APPLICATION_STAGE_META } from "@/features/workspace/data/mock-workspace";
 import type {
   ApplicationStage,
@@ -65,7 +65,13 @@ const KANBAN_GROUPS: { title: string; stages: ApplicationStage[] }[] = [
   { title: "Outcomes", stages: ["selected", "not_selected", "withdrawn"] },
 ];
 
-export function ApplicationsView() {
+export function ApplicationsView({
+  jobs = [],
+  examHubs = [],
+}: {
+  jobs?: Recruitment[];
+  examHubs?: ExamHub[];
+}) {
   const {
     locale,
     applications,
@@ -257,8 +263,8 @@ export function ApplicationsView() {
           </TableHeader>
           <TableBody>
             {filtered.map((app) => {
-              const job = MOCK_RECRUITMENTS.find((r) => r.id === app.recruitmentId);
-              const hub = MOCK_EXAM_HUBS.find((h) => h.recruitmentId === app.recruitmentId);
+              const job = jobs.find((r) => r.id === app.recruitmentId);
+              const hub = examHubs.find((h) => h.recruitmentId === app.recruitmentId);
               return (
                 <TableRow key={app.id}>
                   <TableCell>

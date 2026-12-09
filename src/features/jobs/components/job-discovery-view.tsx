@@ -38,7 +38,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import { JobFiltersPanel } from "@/features/jobs/components/job-filters";
 import { JobListingCard } from "@/features/jobs/components/job-listing-card";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
+import type { Recruitment } from "@/features/jobs/types";
 import { useJobFilters } from "@/features/jobs/hooks/use-job-filters";
 import {
   filterAndSortJobs,
@@ -56,15 +56,15 @@ const JOB_TABS: { value: JobTab; label: string; labelGu: string }[] = [
   { value: "closed", label: "Closed", labelGu: "બંધ" },
 ];
 
-export function JobDiscoveryView() {
+export function JobDiscoveryView({ initialJobs = [] }: { initialJobs?: Recruitment[] }) {
   const { locale, bookmarkedIds, toggleBookmark } = useDashboard();
   const { filters, updateFilters, resetFilters, hasActiveFilters } =
     useJobFilters();
   const [desktopFiltersOpen, setDesktopFiltersOpen] = React.useState(true);
 
   const filteredJobs = React.useMemo(
-    () => filterAndSortJobs(MOCK_RECRUITMENTS, filters, bookmarkedIds),
-    [filters, bookmarkedIds]
+    () => filterAndSortJobs(initialJobs, filters, bookmarkedIds),
+    [initialJobs, filters, bookmarkedIds]
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
@@ -153,7 +153,7 @@ export function JobDiscoveryView() {
         description={
           locale === "gu"
             ? "જાહેરાત ક્રમાંક, લાયકાત, પગાર અને અંતિમ તારીખ મુજબ ભરતી શોધો (મોક ડેટા)."
-            : "Search and filter Gujarat government notifications by authority, eligibility, qualification, and deadlines (Mock data)."
+            : "Search and filter Gujarat government notifications by authority, eligibility, qualification, and deadlines."
         }
         actions={
           <Button
@@ -392,7 +392,7 @@ export function JobDiscoveryView() {
 
           <div className="flex items-center justify-between rounded-md border border-dashed border-border px-4 py-2.5 text-xs text-muted-foreground">
             <span>
-              Mock dataset for Phase 04 discovery &amp; filtering. Official applications always happen on government portals.
+              Synced from official Gujarat recruitment portals. Official applications always happen on government portals.
             </span>
             <Badge variant="outline">v0.4 Mock</Badge>
           </div>

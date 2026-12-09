@@ -1,0 +1,74 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/db";
+import { getAdminEmails, isDatabaseConfigured } from "@/lib/env";
+import { runIngestionBatch } from "@/server/ingestion/pipeline";
+import type { SourceCode } from "@/server/sources/types";
+
+const adminActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("retry_source"),
+    sourceCode: z.string().min(2).max(20),
+  }),
+  z.object({
+    action: z.literal("verify_recruitment"),
+    recruitmentId: z.string().min(1),
+  }),
+]);
+
+export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const adminEmails = getAdminEmails();
+  const isEmailAdmin =
+    session.user.email !== null &&
+    session.user.email !== undefined &&
+    adminEmails.includes(session.user.email.toLowerCase());
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Database not configured" },
+      { status: 503 }
+    );
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true },
+  });
+
+  if (dbUser?.role !== "admin" && !isEmailAdmin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = adminActionSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  }
+
+  if (parsed.data.action === "retry_source") {
+    const report = await runIngestionBatch({
+      sourceCodes: [parsed.data.sourceCode as SourceCode],
+      maxItemsPerSource: 10,
+    });
+    return NextResponse.json({ ok: true, report });
+  }
+
+  await prisma.$transaction([
+    prisma.recruitment.update({
+      where: { id: parsed.data.recruitmentId },
+      data: { verificationState: "VERIFIED" },
+    }),
+    prisma.verificationIssue.updateMany({
+      where: { recruitmentId: parsed.data.recruitmentId },
+      data: { resolved: true },
+    }),
+  ]);
+
+  return NextResponse.json({ ok: true });
+}

@@ -2,10 +2,40 @@
 
 import * as React from "react";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_APPLICATIONS } from "@/features/dashboard/data/mock-data";
+
+const APPLICATION_STAGES = [
+  {
+    stage: "applied",
+    label: "Applied",
+    labelGu: "અરજી કરેલ",
+    note: "Submitted on portal",
+    noteGu: "પોર્ટલ પર સબમિટ",
+  },
+  {
+    stage: "exam_upcoming",
+    label: "Upcoming Exam",
+    labelGu: "આગામી પરીક્ષા",
+    note: "Scheduled exam stage",
+    noteGu: "આયોજિત પરીક્ષા",
+  },
+  {
+    stage: "exam_completed",
+    label: "Completed",
+    labelGu: "પૂર્ણ",
+    note: "Written stage done",
+    noteGu: "લેખિત પરીક્ષા પૂર્ણ",
+  },
+  {
+    stage: "awaiting_result",
+    label: "Awaiting Result",
+    labelGu: "પરિણામ બાકી",
+    note: "Pending merit list",
+    noteGu: "મેરિટ લિસ્ટ બાકી",
+  },
+] as const;
 
 export function ApplicationsOverview() {
-  const { locale, appliedIds } = useDashboard();
+  const { locale, applications, appliedIds } = useDashboard();
 
   return (
     <section
@@ -30,9 +60,14 @@ export function ApplicationsOverview() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {MOCK_APPLICATIONS.map((item) => {
+        {APPLICATION_STAGES.map((item) => {
           const displayCount =
-            item.stage === "applied" ? appliedIds.length : item.count;
+            item.stage === "applied"
+              ? Math.max(
+                  appliedIds.length,
+                  applications.filter((a) => a.stage === "applied").length,
+                )
+              : applications.filter((a) => a.stage === item.stage).length;
           return (
             <div
               key={item.stage}

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { UpdatesFeedView } from "@/features/updates/components/updates-feed-view";
+import { UpdatesFeedServer } from "@/features/updates/components/updates-feed-server";
 
 export const metadata: Metadata = { title: "Answer Key Updates" };
 
 export default function AnswerKeyUpdatesPage() {
-  return <UpdatesFeedView initialCategory="answer-keys" />;
+  return <UpdatesFeedServer initialCategory="answer-keys" />;
 }

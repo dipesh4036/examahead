@@ -30,28 +30,29 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
-import {
-  MOCK_PAPERS,
-  MOCK_SYLLABI,
-} from "@/features/preparation/data/mock-preparation";
-import type { ExamHub } from "@/features/preparation/types";
-import { MOCK_UPDATES_FULL } from "@/features/updates/data/mock-updates";
+import type { Recruitment } from "@/features/jobs/types";
+import type {
+  ExamHub,
+  ExamSyllabus,
+  QuestionPaper,
+} from "@/features/preparation/types";
+import type { RecruitmentUpdate } from "@/features/updates/types";
 
-export function ExamHubView({ hub }: { hub: ExamHub }) {
+export function ExamHubView({
+  hub,
+  recruitment = null,
+  syllabus = null,
+  papers = [],
+  updates = [],
+}: {
+  hub: ExamHub;
+  recruitment?: Recruitment | null;
+  syllabus?: ExamSyllabus | null;
+  papers?: QuestionPaper[];
+  updates?: RecruitmentUpdate[];
+}) {
   const { locale, trackedExamIds, toggleTrackedExam } = useDashboard();
   const isTracked = trackedExamIds.includes(hub.recruitmentId);
-
-  const recruitment = MOCK_RECRUITMENTS.find(
-    (r) => r.id === hub.recruitmentId
-  );
-  const syllabus = MOCK_SYLLABI.find((s) => s.slug === hub.syllabusSlug);
-  const papers = MOCK_PAPERS.filter(
-    (p) => p.recruitmentId === hub.recruitmentId
-  );
-  const updates = MOCK_UPDATES_FULL.filter(
-    (u) => u.recruitmentId === hub.recruitmentId
-  );
 
   const timelineEvents: TimelineEvent[] = updates.map((u) => ({
     id: u.id,

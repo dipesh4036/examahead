@@ -24,9 +24,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_PAPERS } from "@/features/preparation/data/mock-preparation";
+import type { QuestionPaper } from "@/features/preparation/types";
 
-export function PapersLibraryView() {
+export function PapersLibraryView({
+  initialPapers = [],
+}: {
+  initialPapers?: QuestionPaper[];
+}) {
   const { locale, savedResourceIds, toggleSavedResource, recordRecentResource } =
     useDashboard();
   const [query, setQuery] = React.useState("");
@@ -35,7 +39,7 @@ export function PapersLibraryView() {
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return MOCK_PAPERS.filter((pap) => {
+    return initialPapers.filter((pap) => {
       if (authority !== "all" && pap.authorityShort !== authority) return false;
       if (year !== "all" && String(pap.year) !== year) return false;
       if (q) {
@@ -52,7 +56,7 @@ export function PapersLibraryView() {
       }
       return true;
     }).sort((a, b) => b.year - a.year);
-  }, [authority, query, year]);
+  }, [initialPapers, authority, query, year]);
 
   return (
     <PageContainer lang={locale} className="flex flex-col gap-6">

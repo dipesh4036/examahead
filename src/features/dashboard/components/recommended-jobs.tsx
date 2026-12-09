@@ -18,8 +18,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_JOBS } from "@/features/dashboard/data/mock-data";
-import type { DepartmentCode } from "@/features/dashboard/types";
+import type {
+  DepartmentCode,
+  RecruitmentJobItem,
+} from "@/features/dashboard/types";
 
 const DEPARTMENTS: { value: DepartmentCode; label: string }[] = [
   { value: "ALL", label: "All" },
@@ -29,7 +31,11 @@ const DEPARTMENTS: { value: DepartmentCode; label: string }[] = [
   { value: "OTHER", label: "Other" },
 ];
 
-export function RecommendedJobs() {
+export function RecommendedJobs({
+  jobs = [],
+}: {
+  jobs?: RecruitmentJobItem[];
+}) {
   const {
     locale,
     departmentFilter,
@@ -44,7 +50,7 @@ export function RecommendedJobs() {
     setSelectedJobId,
   } = useDashboard();
 
-  const filteredJobs = MOCK_JOBS.filter((job) => {
+  const filteredJobs = jobs.filter((job) => {
     if (departmentFilter !== "ALL" && job.department !== departmentFilter) {
       return false;
     }
@@ -57,7 +63,7 @@ export function RecommendedJobs() {
     return true;
   });
 
-  const activeJob = MOCK_JOBS.find((j) => j.id === selectedJobId) ?? null;
+  const activeJob = jobs.find((j) => j.id === selectedJobId) ?? null;
 
   return (
     <section
@@ -73,7 +79,7 @@ export function RecommendedJobs() {
           <p className="text-xs text-muted-foreground">
             {locale === "gu"
               ? "તમારી પ્રોફાઇલ અને પસંદગીના બોર્ડ મુજબ (નમૂનારૂપ ડેટા)"
-              : "Matched to your profile and followed Gujarat boards (Mock data)"}
+              : "Matched to your profile and followed Gujarat boards"}
           </p>
         </div>
 

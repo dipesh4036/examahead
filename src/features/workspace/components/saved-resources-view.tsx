@@ -10,15 +10,27 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
-import {
-  MOCK_EXAM_HUBS,
-  MOCK_PAPERS,
-  MOCK_SYLLABI,
-} from "@/features/preparation/data/mock-preparation";
-import { MOCK_UPDATES_FULL } from "@/features/updates/data/mock-updates";
+import type { Recruitment } from "@/features/jobs/types";
+import type {
+  ExamHub,
+  ExamSyllabus,
+  QuestionPaper,
+} from "@/features/preparation/types";
+import type { RecruitmentUpdate } from "@/features/updates/types";
 
-export function SavedResourcesView() {
+export function SavedResourcesView({
+  jobs = [],
+  examHubs = [],
+  updates = [],
+  syllabi = [],
+  papers = [],
+}: {
+  jobs?: Recruitment[];
+  examHubs?: ExamHub[];
+  updates?: RecruitmentUpdate[];
+  syllabi?: ExamSyllabus[];
+  papers?: QuestionPaper[];
+}) {
   const {
     locale,
     bookmarkedIds,
@@ -34,31 +46,31 @@ export function SavedResourcesView() {
   const [query, setQuery] = React.useState("");
   const q = query.trim().toLowerCase();
 
-  const savedJobs = MOCK_RECRUITMENTS.filter(
+  const savedJobs = jobs.filter(
     (j) =>
       bookmarkedIds.includes(j.id) &&
       (!q || j.title.toLowerCase().includes(q) || j.authorityShort.toLowerCase().includes(q))
   );
 
-  const trackedExams = MOCK_EXAM_HUBS.filter(
+  const trackedExams = examHubs.filter(
     (h) =>
       trackedExamIds.includes(h.recruitmentId) &&
       (!q || h.title.toLowerCase().includes(q) || h.authorityShort.toLowerCase().includes(q))
   );
 
-  const savedUpdates = MOCK_UPDATES_FULL.filter(
+  const savedUpdates = updates.filter(
     (u) =>
       bookmarkedUpdateIds.includes(u.id) &&
       (!q || u.title.toLowerCase().includes(q) || u.authorityShort.toLowerCase().includes(q))
   );
 
-  const savedSyllabi = MOCK_SYLLABI.filter(
+  const savedSyllabi = syllabi.filter(
     (s) =>
       savedResourceIds.includes(s.id) &&
       (!q || s.examTitle.toLowerCase().includes(q))
   );
 
-  const savedPapers = MOCK_PAPERS.filter(
+  const savedPapers = papers.filter(
     (p) =>
       savedResourceIds.includes(p.id) &&
       (!q || p.examName.toLowerCase().includes(q))

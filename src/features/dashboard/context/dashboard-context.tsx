@@ -1,20 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { useSession } from "next-auth/react";
 import type { EligibilityState } from "@/components/shared/status-badges";
 import type {
   DashboardLocale,
   DepartmentCode,
 } from "@/features/dashboard/types";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
-import {
-  DEFAULT_APPLICATIONS,
-  DEFAULT_DASHBOARD_PREFS,
-  DEFAULT_DOCUMENTS_CHECKLIST,
-  DEFAULT_NOTIFICATION_PREFS,
-  DEFAULT_PROFILE,
-  DEFAULT_WORKSPACE_NOTIFICATIONS,
-} from "@/features/workspace/data/mock-workspace";
 import type {
   ApplicationStage,
   AspirantProfile,
@@ -86,28 +78,39 @@ const DashboardContext = React.createContext<DashboardContextValue | null>(null)
 
 const STORAGE_LOCALE = "examahead:locale";
 const STORAGE_SIDEBAR = "examahead:sidebar-collapsed";
-const STORAGE_BOOKMARKS = "examahead:bookmarks";
-const STORAGE_READ_UPDATES = "examahead:read-updates";
-const STORAGE_BOOKMARKED_UPDATES = "examahead:bookmarked-updates";
-const STORAGE_TRACKED_EXAMS = "examahead:tracked-exams";
-const STORAGE_SAVED_RESOURCES = "examahead:saved-resources";
-const STORAGE_COMPLETED_TOPICS = "examahead:completed-topics";
-const STORAGE_RECENT_RESOURCES = "examahead:recent-resources";
-const STORAGE_APPLICATIONS_V1 = "examahead:applications:v1";
-const STORAGE_NOTIFICATIONS_V1 = "examahead:notifications:v1";
-const STORAGE_PROFILE_V1 = "examahead:profile:v1";
-const STORAGE_DOCUMENTS_V1 = "examahead:documents:v1";
-const STORAGE_NOTIF_PREFS_V1 = "examahead:notif-prefs:v1";
-const STORAGE_DASH_PREFS_V1 = "examahead:dash-prefs:v1";
-
-const DEFAULT_BOOKMARKS = ["job-1", "job-2"];
-const DEFAULT_READ_UPDATES = ["upd-4", "upd-5"];
-const DEFAULT_BOOKMARKED_UPDATES = ["upd-1"];
-const DEFAULT_TRACKED_EXAMS = ["job-1", "job-2", "job-4"];
-const DEFAULT_SAVED_RESOURCES = ["syl-1", "pap-1"];
-const DEFAULT_COMPLETED_TOPICS = ["t-sti-1", "t-sti-6"];
-const DEFAULT_RECENT_RESOURCES = ["syl-1", "pap-1", "syl-2"];
 const PREFS_EVENT = "examahead:prefs-change";
+
+const EMPTY_PROFILE: AspirantProfile = {
+  name: "",
+  dob: "",
+  gender: "prefer_not_to_say",
+  category: "General",
+  gujaratDomicile: true,
+  qualifications: [],
+  certifications: "",
+  workExperience: "",
+  computerQualification: "",
+  languages: "Gujarati, English",
+  preferredExams: "",
+  preferredAuthorities: "",
+  preferredJobClasses: "",
+  preferredLocations: "",
+};
+
+const EMPTY_NOTIFICATION_PREFS: NotificationPreferences = {
+  appDeadlines: true,
+  feeDeadlines: true,
+  admitCards: true,
+  results: true,
+  corrigenda: true,
+  examSchedules: true,
+};
+
+const EMPTY_DASHBOARD_PREFS: DashboardPreferences = {
+  defaultJobView: "list",
+  showHeritageMotif: true,
+  compactTables: false,
+};
 
 function subscribePrefs(callback: () => void) {
   window.addEventListener(PREFS_EVENT, callback);
@@ -126,25 +129,9 @@ function readRawKey(key: string): string {
   }
 }
 
-function parseJson<T>(raw: string, fallback: T): T {
-  if (!raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(key: string, value: unknown) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-    window.dispatchEvent(new Event(PREFS_EVENT));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 export function DashboardProvider({ children }: { children: React.ReactNode }) {
+  const { status: sessionStatus } = useSession();
+  // Harmless UI-only preferences in localStorage
   const rawLocale = React.useSyncExternalStore(
     subscribePrefs,
     () => readRawKey(STORAGE_LOCALE),
@@ -159,25 +146,29 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   );
   const sidebarCollapsed = rawSidebar === "true";
 
-  const rawBookmarks = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_BOOKMARKS),
-    () => ""
-  );
-  const bookmarkedIds = React.useMemo(
-    () => parseJson<string[]>(rawBookmarks, DEFAULT_BOOKMARKS),
-    [rawBookmarks]
-  );
+  // Authenticated DB-backed workspace state (never persisted in localStorage)
+  const [bookmarkedIds, setBookmarkedIds] = React.useState<string[]>([]);
+  const [applications, setApplications] = React.useState<PersonalApplication[]>([]);
+  const [readUpdateIds, setReadUpdateIds] = React.useState<string[]>([]);
+  const [bookmarkedUpdateIds, setBookmarkedUpdateIds] = React.useState<string[]>([]);
+  const [trackedExamIds, setTrackedExamIds] = React.useState<string[]>([]);
+  const [savedResourceIds, setSavedResourceIds] = React.useState<string[]>([]);
+  const [completedTopicIds, setCompletedTopicIds] = React.useState<string[]>([]);
+  const [recentResourceIds, setRecentResourceIds] = React.useState<string[]>([]);
+  const [notifications, setNotifications] = React.useState<WorkspaceNotification[]>([]);
+  const [profile, setProfile] = React.useState<AspirantProfile>(EMPTY_PROFILE);
+  const [documents, setDocuments] = React.useState<ChecklistDocumentItem[]>([]);
+  const [notificationPrefs, setNotificationPrefs] =
+    React.useState<NotificationPreferences>(EMPTY_NOTIFICATION_PREFS);
+  const [dashboardPrefs, setDashboardPrefs] =
+    React.useState<DashboardPreferences>(EMPTY_DASHBOARD_PREFS);
 
-  const rawApplications = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_APPLICATIONS_V1),
-    () => ""
-  );
-  const applications = React.useMemo(
-    () => parseJson<PersonalApplication[]>(rawApplications, DEFAULT_APPLICATIONS),
-    [rawApplications]
-  );
+  const [activeNavId, setActiveNavId] = React.useState("overview");
+  const [departmentFilter, setDepartmentFilter] = React.useState<DepartmentCode>("ALL");
+  const [eligibilityFilter, setEligibilityFilter] = React.useState<EligibilityState | "ALL">("ALL");
+  const [savedOnly, setSavedOnly] = React.useState(false);
+  const [commandOpen, setCommandOpen] = React.useState(false);
+  const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
 
   const appliedIds = React.useMemo(
     () =>
@@ -187,137 +178,229 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     [applications]
   );
 
-  const rawReadUpdates = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_READ_UPDATES),
-    () => ""
-  );
-  const readUpdateIds = React.useMemo(
-    () => parseJson<string[]>(rawReadUpdates, DEFAULT_READ_UPDATES),
-    [rawReadUpdates]
-  );
+  // Hydrate authenticated user's workspace from Prisma-backed APIs
+  React.useEffect(() => {
+    if (sessionStatus !== "authenticated") return;
+    let cancelled = false;
+    async function hydrate() {
+      try {
+        const [
+          profileRes,
+          appsRes,
+          bookmarksRes,
+          notifRes,
+          progressRes,
+          docsRes,
+        ] = await Promise.all([
+          fetch("/api/profile"),
+          fetch("/api/workspace/applications"),
+          fetch("/api/workspace/bookmarks"),
+          fetch("/api/workspace/notifications"),
+          fetch("/api/workspace/progress"),
+          fetch("/api/workspace/documents"),
+        ]);
 
-  const rawBookmarkedUpdates = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_BOOKMARKED_UPDATES),
-    () => ""
-  );
-  const bookmarkedUpdateIds = React.useMemo(
-    () => parseJson<string[]>(rawBookmarkedUpdates, DEFAULT_BOOKMARKED_UPDATES),
-    [rawBookmarkedUpdates]
-  );
+        if (cancelled) return;
 
-  const rawTrackedExams = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_TRACKED_EXAMS),
-    () => ""
-  );
-  const trackedExamIds = React.useMemo(
-    () => parseJson<string[]>(rawTrackedExams, DEFAULT_TRACKED_EXAMS),
-    [rawTrackedExams]
-  );
+        if (profileRes.ok) {
+          const data = (await profileRes.json()) as {
+            profile?: {
+              fullName?: string | null;
+              dobIso?: string | null;
+              gender?: string | null;
+              category?: string | null;
+              domicileGujarat?: boolean;
+              experienceSummary?: string | null;
+              computerQualification?: string | null;
+              languages?: string[];
+              educations?: Array<{
+                id: string;
+                level: string;
+                degree: string;
+                specialization?: string | null;
+                passingYear?: string | null;
+              }>;
+              certifications?: Array<{ name: string }>;
+            };
+            preferences?: {
+              preferredAuthorities?: string[];
+              examCategories?: string[];
+              jobClasses?: string[];
+              preferredLocations?: string[];
+            };
+          };
+          if (data.profile) {
+            setProfile({
+              name: data.profile.fullName ?? "",
+              dob: data.profile.dobIso ?? "",
+              gender:
+                (data.profile.gender as AspirantProfile["gender"]) ??
+                "prefer_not_to_say",
+              category:
+                (data.profile.category as AspirantProfile["category"]) ??
+                "General",
+              gujaratDomicile: data.profile.domicileGujarat ?? true,
+              qualifications: (data.profile.educations ?? []).map((e) => ({
+                id: e.id,
+                level: e.level,
+                degree: e.degree,
+                specialization: e.specialization ?? "",
+                passingYear: e.passingYear ?? "",
+              })),
+              workExperience: data.profile.experienceSummary ?? "",
+              computerQualification: data.profile.computerQualification ?? "",
+              languages: (data.profile.languages ?? []).join(", "),
+              certifications: (data.profile.certifications ?? [])
+                .map((c) => c.name)
+                .join(", "),
+              preferredAuthorities: (
+                data.preferences?.preferredAuthorities ?? []
+              ).join(", "),
+              preferredExams: (data.preferences?.examCategories ?? []).join(", "),
+              preferredJobClasses: (data.preferences?.jobClasses ?? []).join(", "),
+              preferredLocations: (
+                data.preferences?.preferredLocations ?? []
+              ).join(", "),
+            });
+          }
+        }
 
-  const rawSavedResources = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_SAVED_RESOURCES),
-    () => ""
-  );
-  const savedResourceIds = React.useMemo(
-    () => parseJson<string[]>(rawSavedResources, DEFAULT_SAVED_RESOURCES),
-    [rawSavedResources]
-  );
+        if (appsRes.ok) {
+          const data = (await appsRes.json()) as {
+            items?: Array<{
+              id: string;
+              recruitmentId: string;
+              stage: ApplicationStage;
+              appliedDateIso?: string | null;
+              notes?: string | null;
+              history?: Array<{
+                id: string;
+                stage: ApplicationStage;
+                dateIso: string;
+                note: string;
+              }>;
+            }>;
+          };
+          if (Array.isArray(data.items)) {
+            setApplications(
+              data.items.map((a) => ({
+                id: a.id,
+                recruitmentId: a.recruitmentId,
+                recruitmentSlug: a.recruitmentId,
+                title: a.recruitmentId,
+                titleGu: a.recruitmentId,
+                authorityShort: "GPSC",
+                adNumber: "",
+                stage: a.stage,
+                appliedDateIso: a.appliedDateIso ?? null,
+                notes: a.notes ?? "",
+                history: a.history ?? [],
+              }))
+            );
+          }
+        }
 
-  const rawCompletedTopics = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_COMPLETED_TOPICS),
-    () => ""
-  );
-  const completedTopicIds = React.useMemo(
-    () => parseJson<string[]>(rawCompletedTopics, DEFAULT_COMPLETED_TOPICS),
-    [rawCompletedTopics]
-  );
+        if (bookmarksRes.ok) {
+          const data = (await bookmarksRes.json()) as {
+            jobIds?: string[];
+            updateIds?: string[];
+            resourceIds?: string[];
+            trackedExamIds?: string[];
+          };
+          setBookmarkedIds(data.jobIds ?? []);
+          setBookmarkedUpdateIds(data.updateIds ?? []);
+          setSavedResourceIds(data.resourceIds ?? []);
+          setTrackedExamIds(data.trackedExamIds ?? []);
+        }
 
-  const rawRecentResources = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_RECENT_RESOURCES),
-    () => ""
-  );
-  const recentResourceIds = React.useMemo(
-    () => parseJson<string[]>(rawRecentResources, DEFAULT_RECENT_RESOURCES),
-    [rawRecentResources]
-  );
+        if (notifRes.ok) {
+          const data = (await notifRes.json()) as {
+            notifications?: Array<{
+              id: string;
+              category: WorkspaceNotification["category"];
+              title: string;
+              titleGu?: string | null;
+              recruitmentSlug?: string | null;
+              unread: boolean;
+              createdAt: string;
+            }>;
+            preferences?: {
+              appDeadlines?: boolean;
+              feeDeadlines?: boolean;
+              admitCards?: boolean;
+              results?: boolean;
+              corrigenda?: boolean;
+              examSchedules?: boolean;
+            } | null;
+          };
+          if (Array.isArray(data.notifications)) {
+            setNotifications(
+              data.notifications.map((n) => ({
+                id: n.id,
+                category: n.category,
+                title: n.title,
+                titleGu: n.titleGu ?? n.title,
+                timeAgo: new Date(n.createdAt).toLocaleDateString("en-IN"),
+                unread: n.unread,
+                recruitmentSlug: n.recruitmentSlug ?? undefined,
+              }))
+            );
+          }
+          if (data.preferences) {
+            setNotificationPrefs((prev) => ({
+              ...prev,
+              appDeadlines: data.preferences?.appDeadlines ?? prev.appDeadlines,
+              feeDeadlines: data.preferences?.feeDeadlines ?? prev.feeDeadlines,
+              admitCards: data.preferences?.admitCards ?? prev.admitCards,
+              results: data.preferences?.results ?? prev.results,
+              corrigenda: data.preferences?.corrigenda ?? prev.corrigenda,
+              examSchedules:
+                data.preferences?.examSchedules ?? prev.examSchedules,
+            }));
+          }
+        }
 
-  const rawNotifications = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_NOTIFICATIONS_V1),
-    () => ""
-  );
-  const notifications = React.useMemo(
-    () =>
-      parseJson<WorkspaceNotification[]>(
-        rawNotifications,
-        DEFAULT_WORKSPACE_NOTIFICATIONS
-      ),
-    [rawNotifications]
-  );
+        if (progressRes.ok) {
+          const data = (await progressRes.json()) as {
+            completedTopicIds?: string[];
+          };
+          setCompletedTopicIds(data.completedTopicIds ?? []);
+        }
 
-  const rawProfile = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_PROFILE_V1),
-    () => ""
-  );
-  const profile = React.useMemo(
-    () => parseJson<AspirantProfile>(rawProfile, DEFAULT_PROFILE),
-    [rawProfile]
-  );
-
-  const rawDocuments = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_DOCUMENTS_V1),
-    () => ""
-  );
-  const documents = React.useMemo(
-    () =>
-      parseJson<ChecklistDocumentItem[]>(
-        rawDocuments,
-        DEFAULT_DOCUMENTS_CHECKLIST
-      ),
-    [rawDocuments]
-  );
-
-  const rawNotifPrefs = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_NOTIF_PREFS_V1),
-    () => ""
-  );
-  const notificationPrefs = React.useMemo(
-    () =>
-      parseJson<NotificationPreferences>(
-        rawNotifPrefs,
-        DEFAULT_NOTIFICATION_PREFS
-      ),
-    [rawNotifPrefs]
-  );
-
-  const rawDashPrefs = React.useSyncExternalStore(
-    subscribePrefs,
-    () => readRawKey(STORAGE_DASH_PREFS_V1),
-    () => ""
-  );
-  const dashboardPrefs = React.useMemo(
-    () => parseJson<DashboardPreferences>(rawDashPrefs, DEFAULT_DASHBOARD_PREFS),
-    [rawDashPrefs]
-  );
-
-  const [activeNavId, setActiveNavId] = React.useState("overview");
-  const [departmentFilter, setDepartmentFilter] =
-    React.useState<DepartmentCode>("ALL");
-  const [eligibilityFilter, setEligibilityFilter] = React.useState<
-    EligibilityState | "ALL"
-  >("ALL");
-  const [savedOnly, setSavedOnly] = React.useState(false);
-  const [commandOpen, setCommandOpen] = React.useState(false);
-  const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
+        if (docsRes.ok) {
+          const data = (await docsRes.json()) as {
+            items?: Array<{
+              id: string;
+              category: ChecklistDocumentItem["category"];
+              title: string;
+              status: DocumentChecklistStatus;
+              expiryDateIso?: string | null;
+              note?: string | null;
+            }>;
+          };
+          if (Array.isArray(data.items)) {
+            setDocuments(
+              data.items.map((d) => ({
+                id: d.id,
+                category: d.category,
+                title: d.title,
+                titleGu: d.title,
+                status: d.status,
+                expiryDateIso: d.expiryDateIso ?? null,
+                note: d.note ?? "",
+              }))
+            );
+          }
+        }
+      } catch {
+        // Unauthenticated or network error — keep empty workspace state
+      }
+    }
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionStatus]);
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -352,211 +435,241 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const toggleBookmark = React.useCallback(
-    (id: string) => {
-      const next = bookmarkedIds.includes(id)
-        ? bookmarkedIds.filter((item) => item !== id)
-        : [...bookmarkedIds, id];
-      writeJson(STORAGE_BOOKMARKS, next);
-    },
-    [bookmarkedIds]
-  );
+  const toggleBookmark = React.useCallback((id: string) => {
+    setBookmarkedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    void fetch("/api/workspace/bookmarks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resourceType: "job", resourceId: id }),
+    });
+  }, []);
 
   const toggleApplied = React.useCallback(
     (recruitmentId: string) => {
       const existing = applications.find(
         (a) => a.recruitmentId === recruitmentId
       );
-      if (existing) {
-        const nextStage: ApplicationStage =
-          existing.stage === "interested" || existing.stage === "withdrawn"
-            ? "applied"
-            : "withdrawn";
-        const updated = applications.map((a) =>
-          a.id === existing.id
-            ? {
-                ...a,
-                stage: nextStage,
-                appliedDateIso:
-                  nextStage === "applied"
-                    ? a.appliedDateIso ?? "2026-12-09"
-                    : a.appliedDateIso,
-                history: [
-                  ...a.history,
-                  {
-                    id: `h-${Date.now()}`,
-                    stage: nextStage,
-                    dateIso: "2026-12-09",
-                    note: "Updated from recruitment details",
-                  },
-                ],
-              }
-            : a
-        );
-        writeJson(STORAGE_APPLICATIONS_V1, updated);
-        return;
-      }
+      const nextStage: ApplicationStage =
+        existing &&
+        existing.stage !== "interested" &&
+        existing.stage !== "withdrawn"
+          ? "withdrawn"
+          : "applied";
+      const todayIso = new Date().toISOString().slice(0, 10);
 
-      const job = MOCK_RECRUITMENTS.find((r) => r.id === recruitmentId);
-      if (!job) return;
-      const created: PersonalApplication = {
-        id: `app-${Date.now()}`,
-        recruitmentId: job.id,
-        recruitmentSlug: job.slug,
-        title: job.title,
-        titleGu: job.titleGu,
-        authorityShort: job.authorityShort,
-        adNumber: job.adNumber,
-        stage: "applied",
-        appliedDateIso: "2026-12-09",
-        notes: "",
-        history: [
+      setApplications((prev) => {
+        const found = prev.find((a) => a.recruitmentId === recruitmentId);
+        if (found) {
+          return prev.map((a) =>
+            a.id === found.id
+              ? {
+                  ...a,
+                  stage: nextStage,
+                  appliedDateIso:
+                    nextStage === "applied"
+                      ? a.appliedDateIso ?? todayIso
+                      : a.appliedDateIso,
+                }
+              : a
+          );
+        }
+        return [
+          ...prev,
           {
-            id: `h-${Date.now()}`,
+            id: `app-${Date.now()}`,
+            recruitmentId,
+            recruitmentSlug: recruitmentId,
+            title: recruitmentId,
+            titleGu: recruitmentId,
+            authorityShort: "GPSC",
+            adNumber: "",
             stage: "applied",
-            dateIso: "2026-12-09",
-            note: "Marked as applied",
+            appliedDateIso: todayIso,
+            notes: "",
+            history: [
+              {
+                id: `h-${Date.now()}`,
+                stage: "applied",
+                dateIso: todayIso,
+                note: "Marked as applied",
+              },
+            ],
           },
-        ],
-      };
-      writeJson(STORAGE_APPLICATIONS_V1, [created, ...applications]);
+        ];
+      });
+
+      void fetch("/api/workspace/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recruitmentId,
+          stage: nextStage,
+          appliedDateIso: nextStage === "applied" ? todayIso : undefined,
+        }),
+      });
     },
     [applications]
   );
 
   const updateApplicationStage = React.useCallback(
     (id: string, stage: ApplicationStage, note?: string) => {
-      const updated = applications.map((a) =>
-        a.id === id
-          ? {
-              ...a,
-              stage,
-              appliedDateIso:
-                stage === "applied" && !a.appliedDateIso
-                  ? "2026-12-09"
-                  : a.appliedDateIso,
-              history: [
-                ...a.history,
-                {
-                  id: `h-${Date.now()}`,
-                  stage,
-                  dateIso: "2026-12-09",
-                  note: note ?? `Stage updated to ${stage.replace("_", " ")}`,
-                },
-              ],
-            }
-          : a
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const target = applications.find((a) => a.id === id);
+      setApplications((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                stage,
+                appliedDateIso:
+                  stage === "applied"
+                    ? a.appliedDateIso ?? todayIso
+                    : a.appliedDateIso,
+                history: [
+                  ...a.history,
+                  {
+                    id: `h-${Date.now()}`,
+                    stage,
+                    dateIso: todayIso,
+                    note: note ?? `Moved to ${stage.replace(/_/g, " ")}`,
+                  },
+                ],
+              }
+            : a
+        )
       );
-      writeJson(STORAGE_APPLICATIONS_V1, updated);
+      if (target) {
+        void fetch("/api/workspace/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recruitmentId: target.recruitmentId,
+            stage,
+            notes: target.notes,
+          }),
+        });
+      }
     },
     [applications]
   );
 
   const updateApplicationNotes = React.useCallback(
     (id: string, notes: string) => {
-      const updated = applications.map((a) =>
-        a.id === id ? { ...a, notes } : a
+      const target = applications.find((a) => a.id === id);
+      setApplications((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, notes } : a))
       );
-      writeJson(STORAGE_APPLICATIONS_V1, updated);
+      if (target) {
+        void fetch("/api/workspace/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recruitmentId: target.recruitmentId,
+            stage: target.stage,
+            notes,
+          }),
+        });
+      }
     },
     [applications]
   );
 
-  const removeApplication = React.useCallback(
-    (id: string) => {
-      writeJson(
-        STORAGE_APPLICATIONS_V1,
-        applications.filter((a) => a.id !== id)
-      );
-    },
-    [applications]
-  );
+  const removeApplication = React.useCallback((id: string) => {
+    setApplications((prev) => prev.filter((a) => a.id !== id));
+    void fetch(`/api/workspace/applications?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }, []);
 
-  const markUpdateRead = React.useCallback(
-    (id: string) => {
-      if (readUpdateIds.includes(id)) return;
-      writeJson(STORAGE_READ_UPDATES, [...readUpdateIds, id]);
-    },
-    [readUpdateIds]
-  );
+  const markUpdateRead = React.useCallback((id: string) => {
+    setReadUpdateIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
 
-  const toggleUpdateRead = React.useCallback(
-    (id: string) => {
-      const next = readUpdateIds.includes(id)
-        ? readUpdateIds.filter((item) => item !== id)
-        : [...readUpdateIds, id];
-      writeJson(STORAGE_READ_UPDATES, next);
-    },
-    [readUpdateIds]
-  );
+  const toggleUpdateRead = React.useCallback((id: string) => {
+    setReadUpdateIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }, []);
 
-  const toggleUpdateBookmark = React.useCallback(
-    (id: string) => {
-      const next = bookmarkedUpdateIds.includes(id)
-        ? bookmarkedUpdateIds.filter((item) => item !== id)
-        : [...bookmarkedUpdateIds, id];
-      writeJson(STORAGE_BOOKMARKED_UPDATES, next);
-    },
-    [bookmarkedUpdateIds]
-  );
+  const toggleUpdateBookmark = React.useCallback((id: string) => {
+    setBookmarkedUpdateIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    void fetch("/api/workspace/bookmarks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resourceType: "update", resourceId: id }),
+    });
+  }, []);
 
-  const toggleTrackedExam = React.useCallback(
-    (id: string) => {
-      const next = trackedExamIds.includes(id)
-        ? trackedExamIds.filter((item) => item !== id)
-        : [...trackedExamIds, id];
-      writeJson(STORAGE_TRACKED_EXAMS, next);
-    },
-    [trackedExamIds]
-  );
+  const toggleTrackedExam = React.useCallback((id: string) => {
+    setTrackedExamIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    void fetch("/api/workspace/bookmarks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resourceType: "tracked_exam", resourceId: id }),
+    });
+  }, []);
 
-  const toggleSavedResource = React.useCallback(
-    (id: string) => {
-      const next = savedResourceIds.includes(id)
-        ? savedResourceIds.filter((item) => item !== id)
-        : [...savedResourceIds, id];
-      writeJson(STORAGE_SAVED_RESOURCES, next);
-    },
-    [savedResourceIds]
-  );
+  const toggleSavedResource = React.useCallback((id: string) => {
+    setSavedResourceIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    void fetch("/api/workspace/bookmarks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resourceType: "syllabus", resourceId: id }),
+    });
+  }, []);
 
-  const toggleCompletedTopic = React.useCallback(
-    (id: string) => {
-      const next = completedTopicIds.includes(id)
-        ? completedTopicIds.filter((item) => item !== id)
-        : [...completedTopicIds, id];
-      writeJson(STORAGE_COMPLETED_TOPICS, next);
-    },
-    [completedTopicIds]
-  );
+  const toggleCompletedTopic = React.useCallback((id: string) => {
+    setCompletedTopicIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    void fetch("/api/workspace/progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topicId: id }),
+    });
+  }, []);
 
-  const recordRecentResource = React.useCallback(
-    (id: string) => {
-      const next = [id, ...recentResourceIds.filter((item) => item !== id)].slice(0, 6);
-      writeJson(STORAGE_RECENT_RESOURCES, next);
-    },
-    [recentResourceIds]
-  );
+  const recordRecentResource = React.useCallback((id: string) => {
+    setRecentResourceIds((prev) =>
+      [id, ...prev.filter((item) => item !== id)].slice(0, 6)
+    );
+  }, []);
 
-  const toggleNotificationRead = React.useCallback(
-    (id: string) => {
-      const updated = notifications.map((n) =>
-        n.id === id ? { ...n, unread: !n.unread } : n
-      );
-      writeJson(STORAGE_NOTIFICATIONS_V1, updated);
-    },
-    [notifications]
-  );
+  const toggleNotificationRead = React.useCallback((id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, unread: !n.unread } : n))
+    );
+    void fetch("/api/workspace/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "mark_read", id }),
+    });
+  }, []);
 
   const markAllNotificationsRead = React.useCallback(() => {
-    writeJson(
-      STORAGE_NOTIFICATIONS_V1,
-      notifications.map((n) => ({ ...n, unread: false }))
-    );
-  }, [notifications]);
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    void fetch("/api/workspace/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "mark_all_read" }),
+    });
+  }, []);
 
   const updateProfile = React.useCallback((next: AspirantProfile) => {
-    writeJson(STORAGE_PROFILE_V1, next);
+    setProfile(next);
+    void fetch("/api/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(next),
+    });
   }, []);
 
   const updateDocumentItem = React.useCallback(
@@ -568,50 +681,57 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
         note?: string;
       }
     ) => {
-      const updated = documents.map((d) =>
-        d.id === id ? { ...d, ...patch } : d
+      const target = documents.find((d) => d.id === id);
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === id ? { ...d, ...patch } : d))
       );
-      writeJson(STORAGE_DOCUMENTS_V1, updated);
+      if (target) {
+        void fetch("/api/workspace/documents", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: target.id,
+            category: target.category,
+            title: target.title,
+            status: patch.status ?? target.status,
+            expiryDateIso:
+              patch.expiryDateIso !== undefined
+                ? patch.expiryDateIso
+                : target.expiryDateIso,
+            note: patch.note !== undefined ? patch.note : target.note,
+          }),
+        });
+      }
     },
     [documents]
   );
 
   const updateNotificationPrefs = React.useCallback(
     (patch: Partial<NotificationPreferences>) => {
-      writeJson(STORAGE_NOTIF_PREFS_V1, { ...notificationPrefs, ...patch });
+      setNotificationPrefs((prev) => ({ ...prev, ...patch }));
+      void fetch("/api/workspace/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_prefs",
+          prefs: patch,
+        }),
+      });
     },
-    [notificationPrefs]
+    []
   );
 
   const updateDashboardPrefs = React.useCallback(
     (patch: Partial<DashboardPreferences>) => {
-      writeJson(STORAGE_DASH_PREFS_V1, { ...dashboardPrefs, ...patch });
+      setDashboardPrefs((prev) => ({ ...prev, ...patch }));
     },
-    [dashboardPrefs]
+    []
   );
 
   const resetDemoData = React.useCallback(() => {
-    const keys = [
-      STORAGE_LOCALE,
-      STORAGE_SIDEBAR,
-      STORAGE_BOOKMARKS,
-      STORAGE_READ_UPDATES,
-      STORAGE_BOOKMARKED_UPDATES,
-      STORAGE_TRACKED_EXAMS,
-      STORAGE_SAVED_RESOURCES,
-      STORAGE_COMPLETED_TOPICS,
-      STORAGE_RECENT_RESOURCES,
-      STORAGE_APPLICATIONS_V1,
-      STORAGE_NOTIFICATIONS_V1,
-      STORAGE_PROFILE_V1,
-      STORAGE_DOCUMENTS_V1,
-      STORAGE_NOTIF_PREFS_V1,
-      STORAGE_DASH_PREFS_V1,
-    ];
     try {
-      for (const key of keys) {
-        window.localStorage.removeItem(key);
-      }
+      window.localStorage.removeItem(STORAGE_LOCALE);
+      window.localStorage.removeItem(STORAGE_SIDEBAR);
       window.dispatchEvent(new Event(PREFS_EVENT));
     } catch {
       // Ignore storage errors
@@ -729,7 +849,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
 export function useDashboard() {
   const ctx = React.useContext(DashboardContext);
   if (!ctx) {
-    throw new Error("useDashboard must be used within a DashboardProvider");
+    throw new Error("useDashboard must be used within DashboardProvider");
   }
   return ctx;
 }

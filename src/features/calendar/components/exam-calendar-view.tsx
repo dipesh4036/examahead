@@ -28,7 +28,6 @@ import {
   STATUS_BADGE,
   TYPE_LABELS,
 } from "@/features/calendar/components/event-detail-drawer";
-import { MOCK_CALENDAR_FULL } from "@/features/calendar/data/mock-calendar";
 import type {
   CalendarEventType,
   ExamCalendarEvent,
@@ -94,7 +93,11 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((to - from) / (1000 * 60 * 60 * 24));
 }
 
-export function ExamCalendarView() {
+export function ExamCalendarView({
+  initialEvents = [],
+}: {
+  initialEvents?: ExamCalendarEvent[];
+}) {
   const { locale, trackedExamIds, toggleTrackedExam } = useDashboard();
   const [view, setView] = React.useState<CalendarViewMode>("month");
   const [monthIdx, setMonthIdx] = React.useState(0);
@@ -105,13 +108,13 @@ export function ExamCalendarView() {
   const [selectedEvent, setSelectedEvent] = React.useState<ExamCalendarEvent | null>(null);
 
   const filteredEvents = React.useMemo(() => {
-    return MOCK_CALENDAR_FULL.filter((ev) => {
+    return initialEvents.filter((ev) => {
       if (authority !== "all" && ev.authorityShort !== authority) return false;
       if (eventType !== "all" && ev.type !== eventType) return false;
       if (trackedOnly && !trackedExamIds.includes(ev.recruitmentId)) return false;
       return true;
     }).sort((a, b) => a.dateIso.localeCompare(b.dateIso));
-  }, [authority, eventType, trackedOnly, trackedExamIds]);
+  }, [initialEvents, authority, eventType, trackedOnly, trackedExamIds]);
 
   const clashingIds = React.useMemo(
     () => detectExamClashes(filteredEvents),

@@ -1,11 +1,11 @@
+import * as React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { LoadingState } from "@/components/shared/state-panels";
+import { toCandidateEligibilityInput } from "@/features/eligibility/engine";
 import { JobDetailsView } from "@/features/jobs/components/job-details-view";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
-
-export function generateStaticParams() {
-  return MOCK_RECRUITMENTS.map((job) => ({ slug: job.slug }));
-}
+import { getCurrentCandidateProfile, getOptionalSessionUser } from "@/lib/dal";
+import { getFrontendRecruitmentBySlug } from "@/server/repositories/recruitment-repository";
 
 export async function generateMetadata({
   params,
@@ -13,7 +13,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const job = MOCK_RECRUITMENTS.find((item) => item.slug === slug);
+  const job = await getFrontendRecruitmentBySlug(slug);
   if (!job) {
     return { title: "Recruitment Not Found" };
   }
@@ -23,17 +23,28 @@ export async function generateMetadata({
   };
 }
 
-export default async function JobDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+async function JobDetailLoader({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const job = MOCK_RECRUITMENTS.find((item) => item.slug === slug);
+  const user = await getOptionalSessionUser();
+  const profile = user ? await getCurrentCandidateProfile(user.id) : null;
+  const candidateInput = profile ? toCandidateEligibilityInput(profile) : null;
+  const job = await getFrontendRecruitmentBySlug(slug, candidateInput);
 
   if (!job) {
     notFound();
   }
 
   return <JobDetailsView job={job} />;
+}
+
+export default function JobDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <React.Suspense fallback={<LoadingState />}>
+      <JobDetailLoader params={params} />
+    </React.Suspense>
+  );
 }

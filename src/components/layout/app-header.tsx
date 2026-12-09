@@ -36,8 +36,6 @@ import {
 } from "@/components/ui/popover";
 import { DASHBOARD_NAV_ITEMS } from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
-import { MOCK_UPDATES } from "@/features/dashboard/data/mock-data";
 import { NOTIFICATION_CATEGORY_META } from "@/features/workspace/data/mock-workspace";
 
 export function AppHeader() {
@@ -133,21 +131,34 @@ export function AppHeader() {
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
-  const trimmed = query.trim().toLowerCase();
-  const matchingJobs = MOCK_RECRUITMENTS.filter(
-    (job) =>
-      !trimmed ||
-      job.title.toLowerCase().includes(trimmed) ||
-      job.authorityShort.toLowerCase().includes(trimmed) ||
-      job.adNumber.toLowerCase().includes(trimmed)
-  ).slice(0, 4);
-
-  const matchingUpdates = MOCK_UPDATES.filter(
-    (u) =>
-      !trimmed ||
-      u.title.toLowerCase().includes(trimmed) ||
-      u.authority.toLowerCase().includes(trimmed)
-  ).slice(0, 3);
+  const trimmed = query.trim();
+  const quickLinks = [
+    {
+      label: trimmed ? `Search "${trimmed}" in Discover Jobs` : "Browse All Discover Jobs",
+      href: trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs",
+      tag: "Jobs",
+    },
+    {
+      label: "Latest Updates & Corrigenda",
+      href: "/updates",
+      tag: "Updates",
+    },
+    {
+      label: "Interactive Exam Calendar",
+      href: "/exams/calendar",
+      tag: "Calendar",
+    },
+    {
+      label: "Preparation Hub & Previous Papers",
+      href: "/preparation",
+      tag: "Prep",
+    },
+    {
+      label: "My Applications Tracker",
+      href: "/me/applications",
+      tag: "Workspace",
+    },
+  ];
 
   return (
     <>
@@ -419,11 +430,18 @@ export function AppHeader() {
             <DialogDescription>
               {locale === "gu"
                 ? "જાહેરાત ક્રમાંક, બોર્ડ અથવા પરીક્ષાના નામથી શોધો."
-                : "Filter mock recruitment posts, boards, and updates."}
+                : "Search recruitment posts, authorities, updates, and preparation resources."}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
-            <div className="relative">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setCommandOpen(false);
+                router.push(trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs");
+              }}
+              className="relative"
+            >
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -435,62 +453,28 @@ export function AppHeader() {
                 placeholder="GPSC, GSSSB, Clerk, 212/2026-27..."
                 className="pl-9"
               />
-            </div>
+            </form>
 
             <div className="flex flex-col gap-2">
               <p className="text-xs font-semibold text-muted-foreground">
-                Recruitment ({matchingJobs.length})
-              </p>
-              {matchingJobs.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No matching recruitment items.
-                </p>
-              ) : (
-                <div className="flex flex-col divide-y divide-border-subtle rounded-md border border-border">
-                  {matchingJobs.map((job) => (
-                    <button
-                      key={job.id}
-                      type="button"
-                      onClick={() => {
-                        setCommandOpen(false);
-                        router.push(`/jobs/${job.slug}`);
-                      }}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5 text-left text-xs transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="truncate font-semibold text-foreground">
-                          {locale === "gu" ? job.titleGu : job.title}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {job.authorityShort}
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
-                        {job.adNumber}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-semibold text-muted-foreground">
-                Updates ({matchingUpdates.length})
+                Quick Navigation
               </p>
               <div className="flex flex-col divide-y divide-border-subtle rounded-md border border-border">
-                {matchingUpdates.map((upd) => (
-                  <a
-                    key={upd.id}
-                    href="#latest-updates"
-                    onClick={() => setCommandOpen(false)}
-                    className="flex items-center justify-between gap-3 px-3 py-2 text-xs transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                {quickLinks.map((item) => (
+                  <button
+                    key={item.href}
+                    type="button"
+                    onClick={() => {
+                      setCommandOpen(false);
+                      router.push(item.href);
+                    }}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 text-left text-xs transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="truncate font-medium text-foreground">
-                      {locale === "gu" ? upd.titleGu : upd.title}
+                    <span className="truncate font-semibold text-foreground">
+                      {item.label}
                     </span>
-                    <Badge variant="neutral">{upd.authority}</Badge>
-                  </a>
+                    <Badge variant="neutral">{item.tag}</Badge>
+                  </button>
                 ))}
               </div>
             </div>

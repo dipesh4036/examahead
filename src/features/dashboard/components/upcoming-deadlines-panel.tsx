@@ -4,14 +4,18 @@ import * as React from "react";
 import { ArrowUpRight, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_DEADLINES } from "@/features/dashboard/data/mock-data";
+import type { DeadlineItem } from "@/features/dashboard/types";
 
 const KIND_LABELS = {
   en: { application: "Application", fee: "Fee", exam: "Exam" },
   gu: { application: "અરજી", fee: "ફી", exam: "પરીક્ષા" },
 } as const;
 
-export function UpcomingDeadlinesPanel() {
+export function UpcomingDeadlinesPanel({
+  deadlines = [],
+}: {
+  deadlines?: DeadlineItem[];
+}) {
   const { locale, setSelectedJobId } = useDashboard();
 
   return (
@@ -40,7 +44,14 @@ export function UpcomingDeadlinesPanel() {
       </div>
 
       <div className="mt-3.5 flex flex-col divide-y divide-[#F5F3E8]/12">
-        {MOCK_DEADLINES.map((item) => (
+        {deadlines.length === 0 ? (
+          <p className="py-4 text-xs text-[#D4D9CC]">
+            {locale === "gu"
+              ? "હાલમાં કોઈ તાત્કાલિક અંતિમ તારીખ ઉપલબ્ધ નથી."
+              : "No upcoming deadlines recorded yet."}
+          </p>
+        ) : (
+        deadlines.map((item) => (
           <div
             key={item.id}
             className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
@@ -92,7 +103,8 @@ export function UpcomingDeadlinesPanel() {
               </span>
             </div>
           </div>
-        ))}
+        ))
+        )}
       </div>
     </section>
   );

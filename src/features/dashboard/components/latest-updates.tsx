@@ -5,8 +5,7 @@ import { Bell, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_UPDATES } from "@/features/dashboard/data/mock-data";
-import type { UpdateCategory } from "@/features/dashboard/types";
+import type { UpdateCategory, UpdateItem } from "@/features/dashboard/types";
 
 const UPDATE_TABS: { value: UpdateCategory; label: string; labelGu: string }[] = [
   { value: "all", label: "All Updates", labelGu: "બધા અપડેટ્સ" },
@@ -16,14 +15,18 @@ const UPDATE_TABS: { value: UpdateCategory; label: string; labelGu: string }[] =
   { value: "corrigendum", label: "Corrigendum", labelGu: "સુધારા" },
 ];
 
-export function LatestUpdates() {
+export function LatestUpdates({
+  updates = [],
+}: {
+  updates?: UpdateItem[];
+}) {
   const { locale } = useDashboard();
   const [tab, setTab] = React.useState<UpdateCategory>("all");
 
   const items =
     tab === "all"
-      ? MOCK_UPDATES
-      : MOCK_UPDATES.filter((u) => u.category === tab);
+      ? updates
+      : updates.filter((u) => u.category === tab);
 
   return (
     <section

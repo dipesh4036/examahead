@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { UpdatesFeedView } from "@/features/updates/components/updates-feed-view";
+import { UpdatesFeedServer } from "@/features/updates/components/updates-feed-server";
 
 export const metadata: Metadata = {
   title: "Latest Updates",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function UpdatesPage() {
-  return <UpdatesFeedView initialCategory="all" />;
+  return <UpdatesFeedServer initialCategory="all" />;
 }

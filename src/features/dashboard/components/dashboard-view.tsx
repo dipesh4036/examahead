@@ -19,6 +19,14 @@ import {
   DashboardProvider,
   useDashboard,
 } from "@/features/dashboard/context/dashboard-context";
+import type {
+  CalendarEventItem,
+  DeadlineItem,
+  EligibilitySummaryItem,
+  FollowedExamItem,
+  RecruitmentJobItem,
+  UpdateItem,
+} from "@/features/dashboard/types";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
@@ -33,10 +41,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               Skip to main content
             </a>
 
-            <AppSidebar />
+            <React.Suspense fallback={<div className="hidden w-60 shrink-0 border-r border-border bg-card lg:block" />}>
+              <AppSidebar />
+            </React.Suspense>
 
             <div className="flex min-w-0 flex-1 flex-col">
-              <AppHeader />
+              <React.Suspense fallback={<div className="h-16 border-b border-border bg-card" />}>
+                <AppHeader />
+              </React.Suspense>
               <main
                 id="main-content"
                 tabIndex={-1}
@@ -46,7 +58,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </main>
             </div>
 
-            <MobileNavigation />
+            <React.Suspense fallback={null}>
+              <MobileNavigation />
+            </React.Suspense>
           </div>
         </TooltipProvider>
       </DashboardProvider>
@@ -54,7 +68,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function DashboardContent() {
+export interface DashboardInitialData {
+  deadlines?: DeadlineItem[];
+  eligibilitySummary?: EligibilitySummaryItem[];
+  jobs?: RecruitmentJobItem[];
+  events?: CalendarEventItem[];
+  updates?: UpdateItem[];
+  followedExams?: FollowedExamItem[];
+}
+
+export function DashboardContent({
+  initialData,
+}: {
+  initialData?: DashboardInitialData;
+}) {
   const { locale } = useDashboard();
 
   return (
@@ -63,29 +90,29 @@ export function DashboardContent() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <UpcomingDeadlinesPanel />
+          <UpcomingDeadlinesPanel deadlines={initialData?.deadlines} />
         </div>
         <div className="lg:col-span-5">
-          <EligibilityOverview />
+          <EligibilityOverview summary={initialData?.eligibilitySummary} />
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <RecommendedJobs />
+          <RecommendedJobs jobs={initialData?.jobs} />
         </div>
         <div className="lg:col-span-5">
-          <ExamCalendar />
+          <ExamCalendar events={initialData?.events} />
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <LatestUpdates />
+          <LatestUpdates updates={initialData?.updates} />
         </div>
         <div className="flex flex-col gap-6 lg:col-span-5">
           <ApplicationsOverview />
-          <PreparationOverview />
+          <PreparationOverview exams={initialData?.followedExams} />
         </div>
       </div>
     </PageContainer>

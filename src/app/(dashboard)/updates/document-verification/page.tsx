@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { UpdatesFeedView } from "@/features/updates/components/updates-feed-view";
+import { UpdatesFeedServer } from "@/features/updates/components/updates-feed-server";
 
 export const metadata: Metadata = { title: "Document Verification Updates" };
 
-export default function DocVerificationUpdatesPage() {
-  return <UpdatesFeedView initialCategory="document-verification" />;
+export default function DocumentVerificationUpdatesPage() {
+  return <UpdatesFeedServer initialCategory="document-verification" />;
 }

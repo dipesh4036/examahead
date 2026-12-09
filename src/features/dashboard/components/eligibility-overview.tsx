@@ -5,7 +5,34 @@ import { ArrowRight, CheckCircle2, HelpCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { EligibilityState } from "@/components/shared/status-badges";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_ELIGIBILITY_SUMMARY } from "@/features/dashboard/data/mock-data";
+import type { EligibilitySummaryItem } from "@/features/dashboard/types";
+
+const DEFAULT_SUMMARY: EligibilitySummaryItem[] = [
+  {
+    state: "eligible",
+    label: "Eligible",
+    labelGu: "પાત્ર",
+    count: 0,
+    note: "Known mandatory criteria satisfied",
+    noteGu: "જાણીતી ફરજિયાત શરતો પૂર્ણ",
+  },
+  {
+    state: "needs_verification",
+    label: "Needs Verification",
+    labelGu: "ચકાસણી જરૂરી",
+    count: 0,
+    note: "Complete profile or verify official PDF",
+    noteGu: "પ્રોફાઇલ પૂર્ણ કરો અથવા સત્તાવાર PDF તપાસો",
+  },
+  {
+    state: "not_eligible",
+    label: "Not Eligible",
+    labelGu: "અપાત્ર",
+    count: 0,
+    note: "Unmet mandatory age or degree rule",
+    noteGu: "વય અથવા ડિગ્રીની શરત પૂર્ણ નથી",
+  },
+];
 
 const STATE_STYLES: Record<
   EligibilityState,
@@ -25,7 +52,11 @@ const STATE_STYLES: Record<
   },
 };
 
-export function EligibilityOverview() {
+export function EligibilityOverview({
+  summary = DEFAULT_SUMMARY,
+}: {
+  summary?: EligibilitySummaryItem[];
+}) {
   const { locale, eligibilityFilter, setEligibilityFilter, setSavedOnly } =
     useDashboard();
 
@@ -57,7 +88,7 @@ export function EligibilityOverview() {
       </div>
 
       <div className="mt-3.5 flex flex-col divide-y divide-border-subtle">
-        {MOCK_ELIGIBILITY_SUMMARY.map((item) => {
+        {summary.map((item) => {
           const style = STATE_STYLES[item.state];
           const isSelected = eligibilityFilter === item.state;
           return (

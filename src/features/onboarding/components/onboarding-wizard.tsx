@@ -55,7 +55,6 @@ interface OnboardingDraft {
   privacyConsent: boolean;
 }
 
-const SESSION_KEY = "examahead:onboarding-draft:v1";
 
 const STEPS = [
   "Personal",
@@ -106,24 +105,8 @@ export function OnboardingWizard({
       preferredLocations: ["Ahmedabad", "Gandhinagar"],
       privacyConsent: false,
     };
-    if (typeof window !== "undefined") {
-      try {
-        const raw = window.sessionStorage.getItem(SESSION_KEY);
-        if (raw) return { ...base, ...JSON.parse(raw) };
-      } catch {
-        // Ignore sessionStorage read errors
-      }
-    }
     return base;
   });
-
-  React.useEffect(() => {
-    try {
-      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(draft));
-    } catch {
-      // Ignore sessionStorage write errors
-    }
-  }, [draft]);
 
   const toggleArrayValue = (
     key: "preferredAuthorities" | "jobClasses" | "preferredLocations",
@@ -184,7 +167,6 @@ export function OnboardingWizard({
         setSubmitting(false);
         return;
       }
-      window.sessionStorage.removeItem(SESSION_KEY);
       router.push("/dashboard");
       router.refresh();
     } catch {

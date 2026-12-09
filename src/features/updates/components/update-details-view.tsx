@@ -25,10 +25,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_RECRUITMENTS } from "@/features/jobs/data/mock-jobs";
+import type { Recruitment } from "@/features/jobs/types";
 import type { RecruitmentUpdate } from "@/features/updates/types";
 
-export function UpdateDetailsView({ update }: { update: RecruitmentUpdate }) {
+export function UpdateDetailsView({
+  update,
+  relatedJob = null,
+}: {
+  update: RecruitmentUpdate;
+  relatedJob?: Recruitment | null;
+}) {
   const {
     locale,
     readUpdateIds,
@@ -44,9 +50,6 @@ export function UpdateDetailsView({ update }: { update: RecruitmentUpdate }) {
 
   const isRead = readUpdateIds.includes(update.id);
   const isBookmarked = bookmarkedUpdateIds.includes(update.id);
-  const relatedJob = MOCK_RECRUITMENTS.find(
-    (j) => j.id === update.recruitmentId
-  );
 
   return (
     <PageContainer lang={locale} className="flex flex-col gap-6">

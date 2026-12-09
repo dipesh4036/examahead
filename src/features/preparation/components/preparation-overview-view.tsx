@@ -13,13 +13,21 @@ import {
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
 import { Badge } from "@/components/ui/badge";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import {
-  MOCK_EXAM_HUBS,
-  MOCK_PAPERS,
-  MOCK_SYLLABI,
-} from "@/features/preparation/data/mock-preparation";
+import type {
+  ExamHub,
+  ExamSyllabus,
+  QuestionPaper,
+} from "@/features/preparation/types";
 
-export function PreparationOverviewView() {
+export function PreparationOverviewView({
+  initialHubs = [],
+  initialSyllabi = [],
+  initialPapers = [],
+}: {
+  initialHubs?: ExamHub[];
+  initialSyllabi?: ExamSyllabus[];
+  initialPapers?: QuestionPaper[];
+}) {
   const {
     locale,
     trackedExamIds,
@@ -29,7 +37,7 @@ export function PreparationOverviewView() {
   } = useDashboard();
 
   const prioritizedHubs = React.useMemo(() => {
-    return [...MOCK_EXAM_HUBS].sort((a, b) => {
+    return [...initialHubs].sort((a, b) => {
       const aScore =
         (appliedIds.includes(a.recruitmentId) ? 2 : 0) +
         (trackedExamIds.includes(a.recruitmentId) ? 1 : 0);
@@ -38,12 +46,12 @@ export function PreparationOverviewView() {
         (trackedExamIds.includes(b.recruitmentId) ? 1 : 0);
       return bScore - aScore;
     });
-  }, [appliedIds, trackedExamIds]);
+  }, [initialHubs, appliedIds, trackedExamIds]);
 
-  const recentSyllabi = MOCK_SYLLABI.filter((s) =>
+  const recentSyllabi = initialSyllabi.filter((s) =>
     recentResourceIds.includes(s.id)
   );
-  const recentPapers = MOCK_PAPERS.filter((p) =>
+  const recentPapers = initialPapers.filter((p) =>
     recentResourceIds.includes(p.id)
   );
 
@@ -210,7 +218,12 @@ export function PreparationOverviewView() {
           </div>
 
           <div className="flex flex-col divide-y divide-border-subtle">
-            {MOCK_PAPERS.slice(0, 3).map((pap) => (
+            {initialPapers.length === 0 ? (
+              <p className="py-3 text-xs text-muted-foreground">
+                No previous question papers published in the database yet.
+              </p>
+            ) : (
+              initialPapers.slice(0, 3).map((pap) => (
               <div
                 key={pap.id}
                 className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
@@ -234,7 +247,8 @@ export function PreparationOverviewView() {
                   <ExternalLink className="size-3.5" aria-hidden="true" />
                 </a>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
       </div>

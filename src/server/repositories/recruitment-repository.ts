@@ -1,0 +1,793 @@
+import "server-only";
+import { prisma } from "@/lib/db";
+import { isDatabaseConfigured } from "@/lib/env";
+
+export async function listVerifiedRecruitments(params?: {
+  authorityCode?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  if (!isDatabaseConfigured()) {
+  return {
+      configured: false,
+      items: [],
+      total: 0,
+    };
+  }
+
+  const page = Math.max(1, params?.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, params?.pageSize ?? 20));
+
+  const where = {
+    verificationState: { in: ["VERIFIED" as const, "NEEDS_REVIEW" as const] },
+    ...(params?.authorityCode && params.authorityCode !== "all"
+      ? { authority: { code: params.authorityCode } }
+      : {}),
+    ...(params?.search
+      ? {
+          OR: [
+            { title: { contains: params.search, mode: "insensitive" as const } },
+            { adNumber: { contains: params.search, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.recruitment.findMany({
+      where,
+      include: {
+        authority: true,
+        vacancy: true,
+        salary: true,
+        eligibilityRule: true,
+        importantDates: true,
+      },
+      orderBy: { updatedAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.recruitment.count({ where }),
+  ]);
+
+  return { configured: true, items, total };
+}
+
+export async function getDataHealthSnapshot() {
+  if (!isDatabaseConfigured()) {
+  return {
+      configured: false,
+      sources: [],
+      recentRuns: [],
+      pendingVerification: [],
+      failedExtractions: [],
+      openIssues: [],
+    };
+  }
+
+  const [
+    sources,
+    recentRuns,
+    pendingVerification,
+    failedExtractions,
+    openIssues,
+  ] = await Promise.all([
+    prisma.dataSource.findMany({ orderBy: [{ priority: "asc" }, { code: "asc" }] }),
+    prisma.scrapeRun.findMany({
+      include: { source: { select: { code: true, name: true } } },
+      orderBy: { startedAt: "desc" },
+      take: 15,
+    }),
+    prisma.recruitment.findMany({
+      where: {
+        verificationState: { in: ["PENDING", "NEEDS_REVIEW"] },
+      },
+      include: { authority: { select: { code: true } } },
+      orderBy: { updatedAt: "desc" },
+      take: 20,
+    }),
+    prisma.extractionJob.findMany({
+      where: { status: "failed" },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    prisma.verificationIssue.findMany({
+      where: { resolved: false },
+      include: { recruitment: { select: { title: true, adNumber: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
+  ]);
+
+  return {
+    configured: true,
+    sources,
+    recentRuns,
+    pendingVerification,
+    failedExtractions,
+    openIssues,
+  };
+}
+
+import { evaluateCandidateEligibility } from "@/features/eligibility/engine";
+import type {
+  CandidateEligibilityInput,
+  QualificationLevel,
+} from "@/features/eligibility/types";
+import type {
+  DateCertainty,
+  DatedMilestone,
+  EmploymentType,
+  JobClass,
+  Recruitment as FrontendRecruitment,
+  VerificationStatus,
+} from "@/features/jobs/types";
+import type {
+  CorrigendumDiff,
+  RecruitmentUpdate as FrontendUpdate,
+  UpdateCategorySlug,
+} from "@/features/updates/types";
+import type {
+  CalendarEventStatus,
+  CalendarEventType,
+  ExamCalendarEvent as FrontendCalendarEvent,
+} from "@/features/calendar/types";
+import type {
+  ExamHub as FrontendExamHub,
+  ExamSyllabus as FrontendSyllabus,
+  QuestionPaper as FrontendQuestionPaper,
+} from "@/features/preparation/types";
+import type { RecruitmentStatus } from "@/components/shared/status-badges";
+
+type AuthorityShort = "GPSC" | "GSSSB" | "GPSSB" | "GHC" | "GPRB";
+
+function toAuthorityShort(code: string): AuthorityShort {
+  const upper = code.toUpperCase();
+  if (upper.startsWith("GPSC")) return "GPSC";
+  if (upper === "GSSSB") return "GSSSB";
+  if (upper === "GPSSB") return "GPSSB";
+  if (upper === "GHC") return "GHC";
+  if (upper === "GPRB") return "GPRB";
+  return "GSSSB";
+}
+
+function toVerificationStatus(state: string): VerificationStatus {
+  if (state === "VERIFIED") return "verified";
+  if (state === "NEEDS_REVIEW") return "needs_review";
+  return "extracted";
+}
+
+function toRecruitmentStatus(status: string): RecruitmentStatus {
+  const allowed: RecruitmentStatus[] = [
+    "upcoming",
+    "open",
+    "closing_soon",
+    "closed",
+    "postponed",
+    "cancelled",
+  ];
+  return allowed.includes(status as RecruitmentStatus)
+    ? (status as RecruitmentStatus)
+    : "open";
+}
+
+function toDateCertainty(c?: string | null): DateCertainty {
+  if (c === "confirmed" || c === "tentative" || c === "unannounced") return c;
+  return "unannounced";
+}
+
+function computeDaysRemaining(dateIso: string | null | undefined): number | null {
+  if (!dateIso) return null;
+  const target = new Date(dateIso);
+  if (Number.isNaN(target.getTime())) return null;
+  const now = new Date();
+  const diffMs = target.getTime() - now.getTime();
+  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+}
+
+function formatDateLabel(iso: Date | string | null | undefined): string {
+  if (!iso) return "Not announced";
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function mapQualificationCategory(
+  summary: string | undefined,
+): FrontendRecruitment["qualificationCategory"] {
+  const lower = (summary ?? "").toLowerCase();
+  if (lower.includes("engineer") || lower.includes("b.e") || lower.includes("b.tech")) {
+    return "engineering";
+  }
+  if (lower.includes("master") || lower.includes("post") || lower.includes("m.sc")) {
+    return "postgraduate";
+  }
+  if (lower.includes("12th") || lower.includes("hsc") || lower.includes("10th")) {
+    return "12th";
+  }
+  return "graduate";
+}
+
+function mapDbRecruitmentToFrontend(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  row: any,
+  candidateInput?: CandidateEligibilityInput | null,
+): FrontendRecruitment {
+  const authorityShort = toAuthorityShort(row.authority?.code ?? "GSSSB");
+  const verificationStatus = toVerificationStatus(row.verificationState ?? "PENDING");
+  const findDate = (kind: string): DatedMilestone & { dateIso?: string | null } => {
+    const match = (row.importantDates ?? []).find(
+      (d: { kind: string }) => d.kind === kind,
+    );
+    if (!match) return { label: null, certainty: "unannounced", dateIso: null };
+  return {
+      label: match.dateLabel ?? (match.dateIso ? formatDateLabel(match.dateIso) : null),
+      certainty: toDateCertainty(match.certainty),
+      dateIso: match.dateIso ?? null,
+    };
+  };
+
+  const appStart = findDate("application_start");
+  const appClose = findDate("application_close");
+  const feeDate = findDate("fee_deadline");
+  const admitDate = findDate("admit_card");
+  const examDate = findDate("exam");
+  const resultDate = findDate("result");
+
+  const deadlineIso = appClose.dateIso ?? row.updatedAt?.toISOString().slice(0, 10) ?? "";
+  const daysRemaining = appClose.dateIso ? computeDaysRemaining(appClose.dateIso) : null;
+
+  const jobClassNum = [1, 2, 3, 4].includes(row.jobClass)
+    ? (row.jobClass as JobClass)
+    : 3;
+  const employmentType: EmploymentType =
+    row.employmentType === "contractual" ? "contractual" : "permanent";
+
+  const eduSummary =
+    row.eligibilityRule?.educationSummary ?? "Verify official notification PDF";
+
+  const evaluated = candidateInput
+    ? evaluateCandidateEligibility(candidateInput, {
+        cutoffDateIso:
+          row.eligibilityRule?.cutoffDateIso ?? (appClose.dateIso || null),
+        minAge: row.eligibilityRule?.minAge ?? null,
+        maxAgeGeneral: row.eligibilityRule?.maxAgeGeneral ?? null,
+        reservedAgeRelaxationYears:
+          row.eligibilityRule?.reservedRelaxation ?? 5,
+        requiredQualification: (["10th", "12th", "graduate", "postgraduate"].includes(
+          row.eligibilityRule?.requiredLevel ?? "",
+        )
+          ? row.eligibilityRule.requiredLevel
+          : mapQualificationCategory(eduSummary) === "12th"
+            ? "12th"
+            : mapQualificationCategory(eduSummary) === "postgraduate"
+              ? "postgraduate"
+              : "graduate") as QualificationLevel,
+        requiredSpecializations: row.eligibilityRule?.requiredSpecializations ?? [],
+        minExperienceYears: row.eligibilityRule?.minExperienceYears ?? null,
+        domicileRequired: row.eligibilityRule?.domicileRequired ?? true,
+        requiredCertifications: row.eligibilityRule?.requiredCertifications ?? [],
+      })
+    : null;
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    titleGu: row.titleGu ?? row.title,
+    authority: row.authority?.name ?? authorityShort,
+    authorityShort,
+    department: row.department ?? row.authority?.name ?? "Government of Gujarat",
+    departmentGu: row.departmentGu ?? row.department ?? "ગુજરાત સરકાર",
+    adNumber: row.adNumber,
+    jobClass: jobClassNum,
+    employmentType,
+    status: toRecruitmentStatus(row.status),
+    verificationStatus,
+    sourceUrl: row.sourceUrl,
+    pdfPageEvidence: row.pdfPageEvidence ?? null,
+    publishedIso: (row.createdAt ?? new Date()).toISOString().slice(0, 10),
+    description:
+      row.description ??
+      `Official recruitment notice (${row.adNumber}) published by ${row.authority?.name ?? authorityShort}.`,
+    descriptionGu:
+      row.titleGu ??
+      row.description ??
+      `${authorityShort} દ્વારા પ્રસિદ્ધ કરાયેલ સત્તાવાર ભરતી જાહેરાત (${row.adNumber}).`,
+    qualificationShort: eduSummary,
+    qualificationShortGu: eduSummary,
+    qualificationCategory: mapQualificationCategory(eduSummary),
+    experienceRequiredFlag: (row.eligibilityRule?.minExperienceYears ?? 0) > 0,
+    vacancies: {
+      total: row.vacancy?.total ?? 0,
+      general: row.vacancy?.general ?? null,
+      ews: row.vacancy?.ews ?? null,
+      sebc: row.vacancy?.sebc ?? null,
+      sc: row.vacancy?.sc ?? null,
+      st: row.vacancy?.st ?? null,
+      womenReservationNote: row.vacancy?.womenNote ?? null,
+      pwdReservationNote: row.vacancy?.pwdNote ?? null,
+      exServicemenNote: row.vacancy?.exServicemenNote ?? null,
+    },
+    salary: {
+      displayLabel: row.salary?.displayLabel ?? "As per official notification",
+      monthlyNumericMin: row.salary?.monthlyMin ?? 0,
+      fixedPayPeriod: row.salary?.fixedPayPeriod ?? null,
+      regularPayScale: row.salary?.regularPayScale ?? null,
+    },
+    fees: {
+      generalFee: row.applicationFee?.generalFee ?? "Refer official notification",
+      reservedFee: row.applicationFee?.reservedFee ?? "Refer official notification",
+      refundPolicy: row.applicationFee?.refundPolicy ?? "As per authority rules",
+    },
+    eligibility: {
+      overallStatus: evaluated?.overallStatus ?? "needs_verification",
+      educationSummary: eduSummary,
+      educationSummaryGu: eduSummary,
+      ageMin: row.eligibilityRule?.minAge ?? 18,
+      ageMaxGeneral: row.eligibilityRule?.maxAgeGeneral ?? 35,
+      ageRelaxationNote: row.eligibilityRule?.reservedRelaxation
+        ? `+${row.eligibilityRule.reservedRelaxation} years relaxation as per Gujarat Govt rules`
+        : "As per official notification",
+      ageRelaxationNoteGu: "સત્તાવાર જાહેરાત મુજબ વય મર્યાદામાં છૂટછાટ",
+      experienceRequired: row.eligibilityRule?.minExperienceYears
+        ? `${row.eligibilityRule.minExperienceYears} year(s)`
+        : null,
+      computerLanguageReq: row.eligibilityRule?.computerLanguageReq ?? null,
+      physicalMedicalReq: row.eligibilityRule?.physicalMedicalReq ?? null,
+      checks: (evaluated?.checks ?? []).map((c, idx) => ({
+        id: `chk-${idx}`,
+        criterion: c.criterion,
+        criterionGu: c.criterion,
+        requirement: eduSummary,
+        requirementGu: eduSummary,
+        userValue: null,
+        status: c.status,
+        reason: c.reason,
+        reasonGu: c.reason,
+        pdfPageRef: row.pdfPageEvidence ?? null,
+      })),
+    },
+    dates: {
+      applicationStart: { label: appStart.label, certainty: appStart.certainty },
+      applicationDeadline: { label: appClose.label, certainty: appClose.certainty },
+      applicationDeadlineIso: deadlineIso,
+      daysRemaining,
+      feeDeadline: { label: feeDate.label, certainty: feeDate.certainty },
+      admitCardDate: { label: admitDate.label, certainty: admitDate.certainty },
+      examDate: { label: examDate.label, certainty: examDate.certainty },
+      resultDate: { label: resultDate.label, certainty: resultDate.certainty },
+    },
+    selectionStages: [],
+    examPattern: [],
+    syllabusTopics: [],
+    pyqReference: null,
+    requiredChecklist: [],
+    documents: (row.documents ?? []).map(
+      (doc: {
+        id: string;
+        kind: string;
+        title: string;
+        publishedDate: string | null;
+        pageRef: string | null;
+        url: string;
+        verificationState: string;
+      }) => ({
+        id: doc.id,
+        kind:
+          doc.kind === "corrigendum" || doc.kind === "syllabus" || doc.kind === "portal"
+            ? doc.kind
+            : "notification",
+        title: doc.title,
+        titleGu: doc.title,
+        authority: authorityShort,
+        publishedDate: doc.publishedDate,
+        pageRef: doc.pageRef,
+        url: doc.url,
+        verificationStatus: toVerificationStatus(doc.verificationState),
+      }),
+    ),
+    updates: (row.updates ?? []).map(
+      (upd: {
+        id: string;
+        publishedAt: Date;
+        category: string;
+        title: string;
+        titleGu: string | null;
+      }) => ({
+        id: upd.id,
+        date: formatDateLabel(upd.publishedAt),
+        type:
+          upd.category === "corrigendum"
+            ? "Corrigendum"
+            : upd.category === "admit-cards"
+              ? "Admit Card"
+              : upd.category === "answer-keys"
+                ? "Answer Key"
+                : upd.category === "results"
+                  ? "Result"
+                  : "Notification",
+        title: upd.title,
+        titleGu: upd.titleGu ?? upd.title,
+        pdfPageRef: null,
+      }),
+    ),
+  };
+}
+
+export async function listFrontendRecruitments(
+  candidateInput?: CandidateEligibilityInput | null,
+): Promise<FrontendRecruitment[]> {
+  if (!isDatabaseConfigured()) return [];
+  const rows = await prisma.recruitment.findMany({
+    where: {
+      verificationState: { in: ["VERIFIED", "NEEDS_REVIEW", "PENDING"] },
+    },
+    include: {
+      authority: true,
+      vacancy: true,
+      salary: true,
+      applicationFee: true,
+      eligibilityRule: true,
+      importantDates: true,
+      documents: true,
+      updates: { orderBy: { publishedAt: "desc" }, take: 5 },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 100,
+  });
+  return rows.map((row) => mapDbRecruitmentToFrontend(row, candidateInput));
+}
+
+export async function getFrontendRecruitmentBySlug(
+  slug: string,
+  candidateInput?: CandidateEligibilityInput | null,
+): Promise<FrontendRecruitment | null> {
+  if (!isDatabaseConfigured()) return null;
+  const row = await prisma.recruitment.findUnique({
+    where: { slug },
+    include: {
+      authority: true,
+      vacancy: true,
+      salary: true,
+      applicationFee: true,
+      eligibilityRule: true,
+      importantDates: true,
+      documents: true,
+      updates: { orderBy: { publishedAt: "desc" } },
+    },
+  });
+  if (!row) return null;
+  return mapDbRecruitmentToFrontend(row, candidateInput);
+}
+
+function toUpdateCategorySlug(cat: string): UpdateCategorySlug {
+  const valid: UpdateCategorySlug[] = [
+    "new-recruitment",
+    "admit-cards",
+    "results",
+    "answer-keys",
+    "corrigendum",
+    "exam-schedule",
+    "document-verification",
+  ];
+  return valid.includes(cat as UpdateCategorySlug)
+    ? (cat as UpdateCategorySlug)
+    : "new-recruitment";
+}
+
+const UPDATE_TYPE_LABELS: Record<UpdateCategorySlug, { en: string; gu: string }> = {
+  "new-recruitment": { en: "New Recruitment", gu: "નવી ભરતી" },
+  "admit-cards": { en: "Admit Card", gu: "કોલ લેટર" },
+  results: { en: "Result", gu: "પરિણામ" },
+  "answer-keys": { en: "Answer Key", gu: "આન્સર કી" },
+  corrigendum: { en: "Corrigendum", gu: "સુધારો" },
+  "exam-schedule": { en: "Exam Schedule", gu: "પરીક્ષા કાર્યક્રમ" },
+  "document-verification": { en: "Doc Verification", gu: "ડોક્યુમેન્ટ ચકાસણી" },
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbUpdateToFrontend(row: any): FrontendUpdate {
+  const category = toUpdateCategorySlug(row.category);
+  const labels = UPDATE_TYPE_LABELS[category];
+  const authorityShort = toAuthorityShort(row.authority?.code ?? "GSSSB");
+  return {
+    id: row.id,
+    slug: row.slug,
+    category,
+    typeLabel: labels.en,
+    typeLabelGu: labels.gu,
+    title: row.title,
+    titleGu: row.titleGu ?? row.title,
+    shortDescription: row.shortDescription,
+    shortDescriptionGu: row.shortDescription,
+    fullDetails: row.fullDetails ?? row.shortDescription,
+    fullDetailsGu: row.fullDetails ?? row.shortDescription,
+    authorityShort,
+    authorityFull: row.authority?.name ?? authorityShort,
+    adNumber: row.recruitment?.adNumber ?? "N/A",
+    recruitmentId: row.recruitmentId ?? "",
+    recruitmentSlug: row.recruitment?.slug ?? "",
+    recruitmentTitle: row.recruitment?.title ?? row.title,
+    publishedIso: row.publishedAt.toISOString().slice(0, 10),
+    publishedLabel: formatDateLabel(row.publishedAt),
+    officialPdfUrl: row.officialPdfUrl,
+    sourceUrl: row.sourceUrl,
+    pdfPageRef: null,
+    verificationStatus: toVerificationStatus(row.verificationState),
+    corrigendumChanges: Array.isArray(row.corrigendumDiffJson)
+      ? (row.corrigendumDiffJson as CorrigendumDiff[])
+      : undefined,
+  };
+}
+
+export async function listFrontendUpdates(
+  category?: string,
+): Promise<FrontendUpdate[]> {
+  if (!isDatabaseConfigured()) return [];
+  const rows = await prisma.recruitmentUpdate.findMany({
+    where: category && category !== "all" ? { category } : undefined,
+    include: {
+      authority: true,
+      recruitment: { select: { slug: true, adNumber: true, title: true } },
+    },
+    orderBy: { publishedAt: "desc" },
+    take: 100,
+  });
+  return rows.map(mapDbUpdateToFrontend);
+}
+
+export async function getFrontendUpdateBySlug(
+  slug: string,
+): Promise<FrontendUpdate | null> {
+  if (!isDatabaseConfigured()) return null;
+  const row = await prisma.recruitmentUpdate.findUnique({
+    where: { slug },
+    include: {
+      authority: true,
+      recruitment: { select: { slug: true, adNumber: true, title: true } },
+    },
+  });
+  if (!row) return null;
+  return mapDbUpdateToFrontend(row);
+}
+
+export async function listFrontendCalendarEvents(): Promise<FrontendCalendarEvent[]> {
+  if (!isDatabaseConfigured()) return [];
+  const rows = await prisma.calendarEvent.findMany({
+    include: {
+      exam: { include: { authority: true } },
+      recruitment: { include: { authority: true } },
+    },
+    orderBy: { dateIso: "asc" },
+    take: 200,
+  });
+
+  return rows.map((row) => {
+    const authCode =
+      row.recruitment?.authority?.code ?? row.exam?.authority?.code ?? "GSSSB";
+    const validType: CalendarEventType[] = [
+      "application_start",
+      "application_close",
+      "fee_deadline",
+      "admit_card",
+      "exam",
+      "doc_verification",
+      "result",
+    ];
+    const validStatus: CalendarEventStatus[] = [
+      "confirmed",
+      "tentative",
+      "postponed",
+      "cancelled",
+    ];
+  return {
+      id: row.id,
+      recruitmentId: row.recruitmentId ?? "",
+      recruitmentSlug: row.recruitment?.slug ?? "",
+      title: row.title,
+      titleGu: row.titleGu ?? row.title,
+      authorityShort: toAuthorityShort(authCode),
+      adNumber: row.recruitment?.adNumber ?? "N/A",
+      dateIso: row.dateIso,
+      startTimeIst: row.startTimeIst,
+      endTimeIst: row.endTimeIst,
+      type: validType.includes(row.eventType as CalendarEventType)
+        ? (row.eventType as CalendarEventType)
+        : "exam",
+      status: validStatus.includes(row.status as CalendarEventStatus)
+        ? (row.status as CalendarEventStatus)
+        : "confirmed",
+      summary: row.title,
+      summaryGu: row.titleGu ?? row.title,
+      officialUrl: row.officialUrl,
+      verificationStatus: toVerificationStatus(row.verificationState),
+    };
+  });
+}
+
+export async function listFrontendExamHubs(): Promise<FrontendExamHub[]> {
+  if (!isDatabaseConfigured()) return [];
+  const rows = await prisma.exam.findMany({
+    include: {
+      authority: true,
+      recruitment: true,
+      syllabi: { select: { slug: true }, take: 1 },
+      calendarEvents: { orderBy: { dateIso: "asc" }, take: 1 },
+      historicalCutoffs: { orderBy: { year: "desc" } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+
+  return rows.map((row) => {
+    const nextEvent = row.calendarEvents[0];
+  return {
+      id: row.id,
+      slug: row.slug,
+      recruitmentId: row.recruitmentId ?? "",
+      recruitmentSlug: row.recruitment?.slug ?? "",
+      syllabusSlug: row.syllabi[0]?.slug ?? "",
+      title: row.title,
+      titleGu: row.titleGu ?? row.title,
+      authorityShort: toAuthorityShort(row.authority.code),
+      authorityFull: row.authority.name,
+      overview: row.overview ?? `${row.title} conducted by ${row.authority.name}.`,
+      overviewGu: row.titleGu ?? row.title,
+      nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
+      daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
+      historicalCutoffs: row.historicalCutoffs.map((c) => ({
+        year: c.year,
+        stage: c.stage,
+        generalMarks: c.generalMarks,
+        ewsMarks: c.ewsMarks,
+        sebcMarks: c.sebcMarks,
+        scMarks: c.scMarks,
+        stMarks: c.stMarks,
+        totalMarks: c.totalMarks,
+        verified: c.verified,
+        sourceNote: c.sourceNote ?? "Official record",
+      })),
+    };
+  });
+}
+
+export async function getFrontendExamHubBySlug(
+  slug: string,
+): Promise<FrontendExamHub | null> {
+  if (!isDatabaseConfigured()) return null;
+  const row = await prisma.exam.findUnique({
+    where: { slug },
+    include: {
+      authority: true,
+      recruitment: true,
+      syllabi: { select: { slug: true }, take: 1 },
+      calendarEvents: { orderBy: { dateIso: "asc" }, take: 1 },
+      historicalCutoffs: { orderBy: { year: "desc" } },
+    },
+  });
+  if (!row) return null;
+  const nextEvent = row.calendarEvents[0];
+  return {
+    id: row.id,
+    slug: row.slug,
+    recruitmentId: row.recruitmentId ?? "",
+    recruitmentSlug: row.recruitment?.slug ?? "",
+    syllabusSlug: row.syllabi[0]?.slug ?? "",
+    title: row.title,
+    titleGu: row.titleGu ?? row.title,
+    authorityShort: toAuthorityShort(row.authority.code),
+    authorityFull: row.authority.name,
+    overview: row.overview ?? `${row.title} conducted by ${row.authority.name}.`,
+    overviewGu: row.titleGu ?? row.title,
+    nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
+    daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
+    historicalCutoffs: row.historicalCutoffs.map((c) => ({
+      year: c.year,
+      stage: c.stage,
+      generalMarks: c.generalMarks,
+      ewsMarks: c.ewsMarks,
+      sebcMarks: c.sebcMarks,
+      scMarks: c.scMarks,
+      stMarks: c.stMarks,
+      totalMarks: c.totalMarks,
+      verified: c.verified,
+      sourceNote: c.sourceNote ?? "Official record",
+    })),
+  };
+}
+
+export async function listFrontendSyllabi(): Promise<FrontendSyllabus[]> {
+  if (!isDatabaseConfigured()) return [];
+  const rows = await prisma.syllabus.findMany({
+    include: {
+      exam: {
+        include: {
+          authority: true,
+          recruitment: { select: { id: true, adNumber: true } },
+          stages: true,
+        },
+      },
+      subjects: {
+        include: { topics: true },
+      },
+    },
+    orderBy: { lastUpdatedAt: "desc" },
+    take: 50,
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    recruitmentId: row.exam.recruitmentId ?? "",
+    examTitle: row.title,
+    examTitleGu: row.exam.titleGu ?? row.title,
+    authorityShort: toAuthorityShort(row.exam.authority.code),
+    adNumber: row.exam.recruitment?.adNumber ?? "N/A",
+    officialPdfUrl: row.officialPdfUrl,
+    lastUpdatedLabel: formatDateLabel(row.lastUpdatedAt),
+    verificationStatus: toVerificationStatus(row.verificationState),
+    stages: [
+      {
+        id: row.exam.stages[0]?.id ?? `${row.id}-stage`,
+        stageName: row.exam.stages[0]?.name ?? "Written Examination",
+        stageNameGu: row.exam.stages[0]?.name ?? "લેખિત પરીક્ષા",
+        totalMarks: row.exam.stages[0]?.totalMarks ?? null,
+        duration: row.exam.stages[0]?.duration ?? null,
+        negativeMarking: row.exam.stages[0]?.negativeMarking ?? null,
+        subjects: row.subjects.map((sub) => ({
+          id: sub.id,
+          name: sub.name,
+          nameGu: sub.name,
+          marksWeight: sub.marksWeight,
+          topics: sub.topics.map((t) => ({
+            id: t.id,
+            title: t.title,
+            titleGu: t.titleGu ?? t.title,
+          })),
+        })),
+      },
+    ],
+  }));
+}
+
+export async function getFrontendSyllabusBySlug(
+  slug: string,
+): Promise<FrontendSyllabus | null> {
+  const all = await listFrontendSyllabi();
+  return all.find((s) => s.slug === slug) ?? null;
+}
+
+export async function listFrontendQuestionPapers(): Promise<FrontendQuestionPaper[]> {
+  if (!isDatabaseConfigured()) return [];
+  const rows = await prisma.questionPaper.findMany({
+    include: {
+      exam: {
+        include: { authority: true },
+      },
+    },
+    orderBy: { year: "desc" },
+    take: 100,
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    recruitmentId: row.exam.recruitmentId ?? "",
+    examName: row.exam.title,
+    examNameGu: row.exam.titleGu ?? row.exam.title,
+    authorityShort: toAuthorityShort(row.exam.authority.code),
+    year: row.year,
+    subject: row.subject,
+    stage: row.stage,
+    officialPaperUrl: row.officialPaperUrl,
+    answerKeyUrl: row.answerKeyUrl,
+    answerKeyStatus: row.answerKeyUrl ? "Available" : "Not published",
+    verificationStatus: toVerificationStatus(row.verificationState),
+  }));
+}

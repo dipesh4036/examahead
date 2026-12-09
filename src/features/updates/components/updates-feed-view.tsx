@@ -27,18 +27,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import {
-  MOCK_UPDATES_FULL,
-  UPDATE_CATEGORIES,
-} from "@/features/updates/data/mock-updates";
-import type { UpdateCategorySlug } from "@/features/updates/types";
+import { UPDATE_CATEGORIES } from "@/features/updates/data/mock-updates";
+import type {
+  RecruitmentUpdate,
+  UpdateCategorySlug,
+} from "@/features/updates/types";
 
 const PAGE_SIZE = 5;
 
 export function UpdatesFeedView({
   initialCategory = "all",
+  initialUpdates = [],
 }: {
   initialCategory?: UpdateCategorySlug | "all";
+  initialUpdates?: RecruitmentUpdate[];
 }) {
   const {
     locale,
@@ -57,7 +59,7 @@ export function UpdatesFeedView({
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = MOCK_UPDATES_FULL.filter((item) => {
+    const list = initialUpdates.filter((item) => {
       if (initialCategory !== "all" && item.category !== initialCategory) {
         return false;
       }
@@ -92,6 +94,7 @@ export function UpdatesFeedView({
       return b.publishedIso.localeCompare(a.publishedIso);
     });
   }, [
+    initialUpdates,
     initialCategory,
     authority,
     personalizedOnly,
@@ -127,7 +130,7 @@ export function UpdatesFeedView({
         description={
           locale === "gu"
             ? "સત્તાવાર નોટિફિકેશન, કોલ લેટર, પરિણામ, આન્સર કી અને સુધારા જાહેરાતો."
-            : "Centralized Gujarat government recruitment notices, admit cards, results, answer keys, and corrigenda (Mock data)."
+            : "Centralized Gujarat government recruitment notices, admit cards, results, answer keys, and corrigenda."
         }
       />
 

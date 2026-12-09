@@ -5,12 +5,17 @@ import Link from "next/link";
 import { ArrowRight, Bookmark, Calendar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
+import { EmptyState } from "@/components/shared/state-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_EXAM_HUBS } from "@/features/preparation/data/mock-preparation";
+import type { ExamHub } from "@/features/preparation/types";
 
-export function ExamsDirectoryView() {
+export function ExamsDirectoryView({
+  initialHubs = [],
+}: {
+  initialHubs?: ExamHub[];
+}) {
   const { locale, trackedExamIds, toggleTrackedExam } = useDashboard();
 
   return (
@@ -33,8 +38,14 @@ export function ExamsDirectoryView() {
         }
       />
 
+      {initialHubs.length === 0 ? (
+        <EmptyState
+          title="No examination hubs published yet"
+          description="Synchronize official recruitment sources or check back once exam schedules are ingested."
+        />
+      ) : (
       <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
-        {MOCK_EXAM_HUBS.map((hub) => {
+        {initialHubs.map((hub) => {
           const isTracked = trackedExamIds.includes(hub.recruitmentId);
           return (
             <article
@@ -90,6 +101,7 @@ export function ExamsDirectoryView() {
           );
         })}
       </div>
+      )}
     </PageContainer>
   );
 }

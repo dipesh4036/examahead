@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/providers/theme-provider";
 import { RotateCcw } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
 import { Button } from "@/components/ui/button";
@@ -134,10 +134,10 @@ export function SettingsView() {
       <section className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-5 sm:flex-row sm:items-center">
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold text-foreground">
-            Privacy &amp; Local Demo Data
+            Privacy &amp; UI Preferences
           </h2>
           <p className="max-w-[65ch] text-xs leading-relaxed text-muted-foreground">
-            All workspace preferences, bookmarks, applications, and checklist statuses are stored strictly in your browser&apos;s localStorage. Resetting restores the initial mock dataset.
+            Your profile, applications, bookmarks, and checklist are stored in your authenticated account database. Only harmless UI preferences (language and sidebar state) are stored in browser localStorage.
           </p>
         </div>
 

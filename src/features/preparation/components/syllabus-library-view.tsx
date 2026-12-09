@@ -17,9 +17,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_SYLLABI } from "@/features/preparation/data/mock-preparation";
+import type { ExamSyllabus } from "@/features/preparation/types";
 
-export function SyllabusLibraryView() {
+export function SyllabusLibraryView({
+  initialSyllabi = [],
+}: {
+  initialSyllabi?: ExamSyllabus[];
+}) {
   const { locale, savedResourceIds, toggleSavedResource, recordRecentResource } =
     useDashboard();
   const [query, setQuery] = React.useState("");
@@ -28,7 +32,7 @@ export function SyllabusLibraryView() {
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return MOCK_SYLLABI.filter((s) => {
+    return initialSyllabi.filter((s) => {
       if (authority !== "all" && s.authorityShort !== authority) return false;
       if (q) {
         const hay = [
@@ -47,7 +51,7 @@ export function SyllabusLibraryView() {
         ? a.examTitle.localeCompare(b.examTitle)
         : b.lastUpdatedLabel.localeCompare(a.lastUpdatedLabel)
     );
-  }, [authority, query, sort]);
+  }, [initialSyllabi, authority, query, sort]);
 
   return (
     <PageContainer lang={locale} className="flex flex-col gap-6">

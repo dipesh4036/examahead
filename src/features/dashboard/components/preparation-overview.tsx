@@ -5,9 +5,13 @@ import { BookOpen, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_FOLLOWED_EXAMS } from "@/features/dashboard/data/mock-data";
+import type { FollowedExamItem } from "@/features/dashboard/types";
 
-export function PreparationOverview() {
+export function PreparationOverview({
+  exams = [],
+}: {
+  exams?: FollowedExamItem[];
+}) {
   const { locale } = useDashboard();
 
   return (
@@ -28,7 +32,14 @@ export function PreparationOverview() {
       </div>
 
       <div className="flex flex-col divide-y divide-border-subtle">
-        {MOCK_FOLLOWED_EXAMS.map((exam) => (
+        {exams.length === 0 ? (
+          <p className="py-3 text-xs text-muted-foreground">
+            {locale === "gu"
+              ? "હજુ સુધી કોઈ પરીક્ષા અનુસરવામાં આવી નથી."
+              : "No tracked examinations yet. Visit Exams to follow an exam."}
+          </p>
+        ) : (
+        exams.map((exam) => (
           <div
             key={exam.id}
             className="flex flex-col justify-between gap-3 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center"
@@ -56,7 +67,8 @@ export function PreparationOverview() {
               </Button>
             </div>
           </div>
-        ))}
+        ))
+        )}
       </div>
     </section>
   );

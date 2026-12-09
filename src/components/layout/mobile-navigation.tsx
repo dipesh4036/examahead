@@ -14,9 +14,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useSession } from "next-auth/react";
 import { DASHBOARD_NAV_ITEMS } from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { MOCK_USER_PROFILE } from "@/features/dashboard/data/mock-data";
 
 const MOBILE_SHORT_LABELS: Record<string, { en: string; gu: string }> = {
   overview: { en: "Home", gu: "હોમ" },
@@ -27,7 +27,8 @@ const MOBILE_SHORT_LABELS: Record<string, { en: string; gu: string }> = {
 
 export function MobileNavigation() {
   const pathname = usePathname();
-  const { locale, activeNavId, setActiveNavId, setSavedOnly } = useDashboard();
+  const { locale, activeNavId, setActiveNavId, setSavedOnly, profile } = useDashboard();
+  const { data: session } = useSession();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
   const primaryItems = DASHBOARD_NAV_ITEMS.filter((i) => i.mobilePrimary).slice(0, 4);
@@ -110,12 +111,14 @@ export function MobileNavigation() {
           <SheetContent side="bottom" closeLabel="Close navigation drawer">
             <SheetHeader>
               <SheetTitle>
-                {locale === "gu" ? MOCK_USER_PROFILE.nameGu : MOCK_USER_PROFILE.name}
+                {session?.user?.name || profile.name || (locale === "gu" ? "ઉમેદવાર" : "Aspirant")}
               </SheetTitle>
               <SheetDescription>
-                {locale === "gu"
-                  ? MOCK_USER_PROFILE.qualificationSummaryGu
-                  : MOCK_USER_PROFILE.qualificationSummary}
+                {profile.qualifications[0]?.degree
+                  ? `${profile.qualifications[0].degree} · ${profile.category}`
+                  : locale === "gu"
+                    ? "વ્યક્તિગત ભરતી કાર્યસ્થળ"
+                    : "Personal recruitment workspace"}
               </SheetDescription>
             </SheetHeader>
             <SheetBody className="flex flex-col gap-1">

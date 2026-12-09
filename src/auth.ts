@@ -21,6 +21,7 @@ declare module "next-auth" {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   adapter: isDatabaseConfigured() ? PrismaAdapter(prisma) : undefined,
   session: {
     strategy: isDatabaseConfigured() ? "database" : "jwt",

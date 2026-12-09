@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { isDatabaseConfigured } from "@/lib/env";
+import { isDatabaseConfigured, getAdminEmails } from "@/lib/env";
 import { sanitizeCallbackUrl } from "@/lib/security";
 import type { OnboardingPayload, ProfileUpdatePayload } from "@/features/onboarding/schema";
 
@@ -58,6 +58,32 @@ export async function requireOnboardedUser(
   if (!user.onboardingCompleted) {
     redirect("/onboarding");
   }
+  return user;
+}
+
+/**
+ * Enforces admin-only access for internal monitoring routes.
+ */
+export async function requireAdminUser(
+  callbackPath: string = "/admin/data-health"
+): Promise<AuthenticatedSessionUser> {
+  const user = await requireAuthenticatedUser(callbackPath);
+  const adminEmails = getAdminEmails();
+  const isEmailAdmin =
+    user.email !== null && adminEmails.includes(user.email.toLowerCase());
+
+  if (isDatabaseConfigured()) {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { role: true },
+    });
+    if (dbUser?.role !== "admin" && !isEmailAdmin) {
+      redirect("/dashboard");
+    }
+  } else if (!isEmailAdmin) {
+    redirect("/dashboard");
+  }
+
   return user;
 }
 

@@ -237,3 +237,53 @@ export function evaluateCandidateEligibility(
 
   return { overallStatus, checks };
 }
+
+export function toCandidateEligibilityInput(profile: {
+  dateOfBirth?: string | null;
+  reservationCategory?: string | null;
+  gujaratDomicile?: boolean | null;
+  computerQualification?: string | null;
+  educations?: { level: string; degree: string; specialization?: string | null }[];
+  workExperiences?: { years?: number | null }[];
+  certifications?: { name: string }[];
+}): CandidateEligibilityInput {
+  const rankOrder: Record<string, QualificationLevel> = {
+    "10th": "10th",
+    "12th": "12th",
+    graduate: "graduate",
+    postgraduate: "postgraduate",
+  };
+  let highestQualification: QualificationLevel | null = null;
+  for (const ed of profile.educations ?? []) {
+    const mapped = rankOrder[ed.level.toLowerCase()];
+    if (mapped && (!highestQualification || QUAL_RANK[mapped] > QUAL_RANK[highestQualification])) {
+      highestQualification = mapped;
+    }
+  }
+  const specializations = (profile.educations ?? [])
+    .map((e) => e.specialization || e.degree)
+    .filter(Boolean) as string[];
+  const certs = [
+    ...(profile.certifications ?? []).map((c) => c.name),
+    ...(profile.computerQualification ? [profile.computerQualification] : []),
+  ];
+  const validCat = ["General", "EWS", "SEBC", "SC", "ST"].includes(
+    profile.reservationCategory ?? "",
+  )
+    ? (profile.reservationCategory as CandidateEligibilityInput["reservationCategory"])
+    : null;
+  const totalExp = (profile.workExperiences ?? []).reduce(
+    (sum, w) => sum + (w.years ?? 0),
+    0,
+  );
+
+  return {
+    dateOfBirthIso: profile.dateOfBirth ?? null,
+    highestQualification,
+    specializations,
+    reservationCategory: validCat,
+    experienceYears: totalExp,
+    gujaratDomicile: profile.gujaratDomicile ?? null,
+    certifications: certs,
+  };
+}

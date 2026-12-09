@@ -8,20 +8,32 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+// ============================================================================
+// Authentication & Candidate Profile (Phase 08)
+// ============================================================================
+
 model User {
   id                  String    @id @default(cuid())
   name                String?
   email               String?   @unique
   emailVerified       DateTime?
   image               String?
+  role                String    @default("user")
   onboardingCompleted Boolean   @default(false)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  accounts         Account[]
-  sessions         Session[]
-  candidateProfile CandidateProfile?
-  preferences      UserPreferences?
+  accounts               Account[]
+  sessions               Session[]
+  candidateProfile       CandidateProfile?
+  preferences            UserPreferences?
+  applications           UserApplication[]
+  savedResources         SavedResource[]
+  trackedExams           TrackedExam[]
+  notifications          UserNotification[]
+  notificationPreference NotificationPreference?
+  topicProgress          TopicProgress[]
+  documentChecklists     DocumentChecklist[]
 }
 
 model Account {
@@ -132,4 +144,527 @@ model UserPreferences {
   updatedAt            DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================================
+// Recruitment Data (Phase 09)
+// ============================================================================
+
+enum RecordVerificationState {
+  PENDING
+  VERIFIED
+  NEEDS_REVIEW
+  FAILED
+  ARCHIVED
+}
+
+model RecruitingAuthority {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  nameGu    String?
+  portalUrl String
+  createdAt DateTime @default(now())
+
+  recruitments Recruitment[]
+  updates      RecruitmentUpdate[]
+  exams        Exam[]
+}
+
+model Recruitment {
+  id                String                  @id @default(cuid())
+  slug              String                  @unique
+  authorityId       String
+  adNumber          String
+  title             String
+  titleGu           String?
+  department        String
+  departmentGu      String?
+  jobClass          Int                     @default(3)
+  employmentType    String                  @default("permanent")
+  status            String                  @default("open")
+  verificationState RecordVerificationState @default(PENDING)
+  sourceUrl         String
+  pdfPageEvidence   String?
+  description       String?                 @db.Text
+  lastSyncedAt      DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  authority          RecruitingAuthority   @relation(fields: [authorityId], references: [id])
+  eligibilityRule    EligibilityRule?
+  vacancy            Vacancy?
+  salary             Salary?
+  applicationFee     ApplicationFee?
+  importantDates     ImportantDate[]
+  documents          RecruitmentDocument[]
+  updates            RecruitmentUpdate[]
+  exams              Exam[]
+  calendarEvents     CalendarEvent[]
+  answerKeys         AnswerKey[]
+  results            Result[]
+  userApplications   UserApplication[]
+  trackedBy          TrackedExam[]
+  extractionJobs     ExtractionJob[]
+  verificationIssues VerificationIssue[]
+
+  @@unique([authorityId, adNumber])
+  @@index([status, verificationState])
+}
+
+model EligibilityRule {
+  id                      String   @id @default(cuid())
+  recruitmentId           String   @unique
+  cutoffDateIso           String?
+  minAge                  Int?
+  maxAgeGeneral           Int?
+  reservedRelaxation      Int      @default(5)
+  educationSummary        String
+  requiredLevel           String?
+  requiredSpecializations String[]
+  minExperienceYears      Int?
+  domicileRequired        Boolean  @default(true)
+  requiredCertifications  String[]
+  computerLanguageReq     String?
+  physicalMedicalReq      String?
+
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+}
+
+model Vacancy {
+  id               String  @id @default(cuid())
+  recruitmentId    String  @unique
+  total            Int
+  general          Int?
+  ews              Int?
+  sebc             Int?
+  sc               Int?
+  st               Int?
+  womenNote        String?
+  pwdNote          String?
+  exServicemenNote String?
+
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+}
+
+model Salary {
+  id              String  @id @default(cuid())
+  recruitmentId   String  @unique
+  displayLabel    String
+  monthlyMin      Int?
+  fixedPayPeriod  String?
+  regularPayScale String?
+
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+}
+
+model ApplicationFee {
+  id            String  @id @default(cuid())
+  recruitmentId String  @unique
+  generalFee    String
+  reservedFee   String?
+  refundPolicy  String?
+
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+}
+
+model ImportantDate {
+  id            String  @id @default(cuid())
+  recruitmentId String
+  kind          String
+  dateLabel     String?
+  dateIso       String?
+  certainty     String  @default("unannounced")
+
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+
+  @@index([recruitmentId])
+}
+
+model RecruitmentDocument {
+  id                String                  @id @default(cuid())
+  recruitmentId     String
+  kind              String
+  title             String
+  url               String
+  publishedDate     String?
+  pageRef           String?
+  verificationState RecordVerificationState @default(PENDING)
+
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+
+  @@index([recruitmentId])
+}
+
+model RecruitmentUpdate {
+  id                  String                  @id @default(cuid())
+  slug                String                  @unique
+  recruitmentId       String?
+  authorityId         String
+  category            String
+  title               String
+  titleGu             String?
+  shortDescription    String
+  fullDetails         String?                 @db.Text
+  publishedAt         DateTime                @default(now())
+  officialPdfUrl      String
+  sourceUrl           String
+  verificationState   RecordVerificationState @default(PENDING)
+  corrigendumDiffJson Json?
+
+  recruitment Recruitment?        @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
+  authority   RecruitingAuthority @relation(fields: [authorityId], references: [id])
+
+  @@index([category, publishedAt])
+}
+
+// ============================================================================
+// Examination Data (Phase 09)
+// ============================================================================
+
+model Exam {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  authorityId   String
+  recruitmentId String?
+  title         String
+  titleGu       String?
+  overview      String?  @db.Text
+  createdAt     DateTime @default(now())
+
+  authority         RecruitingAuthority @relation(fields: [authorityId], references: [id])
+  recruitment       Recruitment?        @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
+  stages            ExamStage[]
+  calendarEvents    CalendarEvent[]
+  syllabi           Syllabus[]
+  questionPapers    QuestionPaper[]
+  answerKeys        AnswerKey[]
+  results           Result[]
+  historicalCutoffs HistoricalCutoff[]
+
+  @@index([authorityId])
+}
+
+model ExamStage {
+  id              String  @id @default(cuid())
+  examId          String
+  name            String
+  totalMarks      Int?
+  duration        String?
+  negativeMarking String?
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId])
+}
+
+model CalendarEvent {
+  id                String                  @id @default(cuid())
+  examId            String?
+  recruitmentId     String?
+  title             String
+  titleGu           String?
+  dateIso           String
+  startTimeIst      String?
+  endTimeIst        String?
+  eventType         String
+  status            String                  @default("confirmed")
+  officialUrl       String
+  verificationState RecordVerificationState @default(PENDING)
+
+  exam        Exam?        @relation(fields: [examId], references: [id], onDelete: SetNull)
+  recruitment Recruitment? @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
+
+  @@index([dateIso, eventType])
+}
+
+model Syllabus {
+  id                String                  @id @default(cuid())
+  slug              String                  @unique
+  examId            String
+  title             String
+  officialPdfUrl    String
+  lastUpdatedAt     DateTime                @default(now())
+  verificationState RecordVerificationState @default(PENDING)
+
+  exam     Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subjects Subject[]
+}
+
+model Subject {
+  id          String  @id @default(cuid())
+  syllabusId  String
+  name        String
+  marksWeight Int?
+
+  syllabus Syllabus @relation(fields: [syllabusId], references: [id], onDelete: Cascade)
+  topics   Topic[]
+
+  @@index([syllabusId])
+}
+
+model Topic {
+  id        String  @id @default(cuid())
+  subjectId String
+  title     String
+  titleGu   String?
+
+  subject  Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  progress TopicProgress[]
+
+  @@index([subjectId])
+}
+
+model QuestionPaper {
+  id                String                  @id @default(cuid())
+  examId            String
+  year              Int
+  stage             String
+  subject           String
+  officialPaperUrl  String
+  answerKeyUrl      String?
+  verificationState RecordVerificationState @default(PENDING)
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, year])
+}
+
+model AnswerKey {
+  id                String                  @id @default(cuid())
+  examId            String?
+  recruitmentId     String?
+  title             String
+  publishedAt       DateTime                @default(now())
+  officialUrl       String
+  verificationState RecordVerificationState @default(PENDING)
+
+  exam        Exam?        @relation(fields: [examId], references: [id], onDelete: SetNull)
+  recruitment Recruitment? @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
+}
+
+model Result {
+  id                String                  @id @default(cuid())
+  examId            String?
+  recruitmentId     String?
+  title             String
+  publishedAt       DateTime                @default(now())
+  officialUrl       String
+  verificationState RecordVerificationState @default(PENDING)
+
+  exam        Exam?        @relation(fields: [examId], references: [id], onDelete: SetNull)
+  recruitment Recruitment? @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
+}
+
+model HistoricalCutoff {
+  id           String  @id @default(cuid())
+  examId       String
+  year         Int
+  stage        String
+  generalMarks Float?
+  ewsMarks     Float?
+  sebcMarks    Float?
+  scMarks      Float?
+  stMarks      Float?
+  totalMarks   Int?
+  verified     Boolean @default(false)
+  sourceNote   String
+
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, year])
+}
+
+// ============================================================================
+// Personal Workspace Persistence (Phase 09)
+// ============================================================================
+
+model UserApplication {
+  id             String   @id @default(cuid())
+  userId         String
+  recruitmentId  String
+  stage          String   @default("interested")
+  appliedDateIso String?
+  notes          String   @default("")
+  updatedAt      DateTime @updatedAt
+
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recruitment Recruitment          @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+  history     ApplicationHistory[]
+
+  @@unique([userId, recruitmentId])
+  @@index([userId])
+}
+
+model ApplicationHistory {
+  id            String   @id @default(cuid())
+  applicationId String
+  stage         String
+  dateIso       String
+  note          String
+  createdAt     DateTime @default(now())
+
+  application UserApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+model SavedResource {
+  id           String   @id @default(cuid())
+  userId       String
+  resourceType String
+  resourceId   String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceType, resourceId])
+  @@index([userId])
+}
+
+model TrackedExam {
+  id            String   @id @default(cuid())
+  userId        String
+  recruitmentId String
+  createdAt     DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, recruitmentId])
+  @@index([userId])
+}
+
+model UserNotification {
+  id              String   @id @default(cuid())
+  userId          String
+  category        String
+  title           String
+  titleGu         String?
+  recruitmentSlug String?
+  unread          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, unread])
+}
+
+model NotificationPreference {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  appDeadlines  Boolean @default(true)
+  feeDeadlines  Boolean @default(true)
+  admitCards    Boolean @default(true)
+  results       Boolean @default(true)
+  corrigenda    Boolean @default(true)
+  examSchedules Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TopicProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  topicId   String
+  completed Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+}
+
+model DocumentChecklist {
+  id            String   @id @default(cuid())
+  userId        String
+  category      String
+  title         String
+  status        String   @default("missing")
+  expiryDateIso String?
+  note          String?
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ============================================================================
+// Data Infrastructure & Monitoring (Phase 09)
+// ============================================================================
+
+model DataSource {
+  id                  String    @id @default(cuid())
+  code                String    @unique
+  name                String
+  priority            Int       @default(1)
+  baseUrl             String
+  enabled             Boolean   @default(true)
+  lastSuccessAt       DateTime?
+  lastStatus          String    @default("idle")
+  consecutiveFailures Int       @default(0)
+
+  scrapeRuns ScrapeRun[]
+  documents  SourceDocument[]
+}
+
+model ScrapeRun {
+  id                String    @id @default(cuid())
+  sourceId          String
+  startedAt         DateTime  @default(now())
+  finishedAt        DateTime?
+  status            String    @default("running")
+  recordsDiscovered Int       @default(0)
+  recordsPublished  Int       @default(0)
+  errorSummary      String?
+
+  source DataSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, startedAt])
+}
+
+model SourceDocument {
+  id        String   @id @default(cuid())
+  sourceId  String
+  url       String
+  sha256    String   @unique
+  fetchedAt DateTime @default(now())
+  rawText   String?  @db.Text
+
+  source         DataSource      @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  extractionJobs ExtractionJob[]
+
+  @@index([sourceId])
+}
+
+model ExtractionJob {
+  id               String   @id @default(cuid())
+  sourceDocumentId String
+  recruitmentId    String?
+  model            String
+  status           String   @default("pending")
+  extractedJson    Json?
+  confidenceNote   String?
+  createdAt        DateTime @default(now())
+
+  sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id], onDelete: Cascade)
+  recruitment    Recruitment?   @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+}
+
+model VerificationIssue {
+  id            String   @id @default(cuid())
+  recruitmentId String
+  field         String
+  severity      String   @default("warning")
+  message       String
+  resolved      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+
+  @@index([resolved])
 }
