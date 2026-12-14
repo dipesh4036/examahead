@@ -180,9 +180,10 @@ model Recruitment {
   titleGu           String?
   department        String
   departmentGu      String?
-  jobClass          Int                     @default(3)
-  employmentType    String                  @default("permanent")
-  status            String                  @default("open")
+  jobClass          Int?
+  employmentType    String?
+  status            String?
+  publishedAtIso    String?
   verificationState RecordVerificationState @default(PENDING)
   sourceUrl         String
   pdfPageEvidence   String?
@@ -210,6 +211,7 @@ model Recruitment {
 
   @@unique([authorityId, adNumber])
   @@index([status, verificationState])
+  @@index([verificationState, updatedAt])
 }
 
 model EligibilityRule {
@@ -218,12 +220,15 @@ model EligibilityRule {
   cutoffDateIso           String?
   minAge                  Int?
   maxAgeGeneral           Int?
-  reservedRelaxation      Int      @default(5)
-  educationSummary        String
+  reservedRelaxation      Int?
+  categoryRelaxationJson  Json?
+  maxAgeCap               Int?
+  allowedGenders          String[]
+  educationSummary        String?
   requiredLevel           String?
   requiredSpecializations String[]
   minExperienceYears      Int?
-  domicileRequired        Boolean  @default(true)
+  domicileRequired        Boolean?
   requiredCertifications  String[]
   computerLanguageReq     String?
   physicalMedicalReq      String?
@@ -640,19 +645,29 @@ model SourceDocument {
 }
 
 model ExtractionJob {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   sourceDocumentId String
   recruitmentId    String?
   model            String
-  status           String   @default("pending")
+  status           String    @default("pending")
+  attempts         Int       @default(0)
+  nextRetryAt      DateTime?
+  errorMessage     String?
   extractedJson    Json?
   confidenceNote   String?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime  @default(now())
 
   sourceDocument SourceDocument @relation(fields: [sourceDocumentId], references: [id], onDelete: Cascade)
   recruitment    Recruitment?   @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
 
-  @@index([status])
+  @@index([status, nextRetryAt])
+}
+
+model IngestionLock {
+  id         String   @id
+  owner      String
+  acquiredAt DateTime @default(now())
+  expiresAt  DateTime
 }
 
 model VerificationIssue {

@@ -463,7 +463,8 @@ const gsssbAdapter: SourceAdapter = {
             authorityCode: "GSSSB",
             listingUrl: this.baseUrl,
             pdfUrl: null,
-            htmlDeadlineText: r.publishDate
+            htmlDeadlineText: null,
+            publishedAtIso: r.publishDate
               ? parseDdMmYyyyToIso(r.publishDate)
               : null,
             kind:

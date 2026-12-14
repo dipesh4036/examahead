@@ -115,6 +115,7 @@ import { evaluateCandidateEligibility } from "@/features/eligibility/engine";
 import type {
   CandidateEligibilityInput,
   QualificationLevel,
+  ReservationCategory,
 } from "@/features/eligibility/types";
 import type {
   DateCertainty,
@@ -159,7 +160,7 @@ function toVerificationStatus(state: string): VerificationStatus {
   return "extracted";
 }
 
-function toRecruitmentStatus(status: string): RecruitmentStatus {
+function toRecruitmentStatus(status: string | null | undefined): RecruitmentStatus {
   const allowed: RecruitmentStatus[] = [
     "upcoming",
     "open",
@@ -168,7 +169,7 @@ function toRecruitmentStatus(status: string): RecruitmentStatus {
     "postponed",
     "cancelled",
   ];
-  return allowed.includes(status as RecruitmentStatus)
+  return status && allowed.includes(status as RecruitmentStatus)
     ? (status as RecruitmentStatus)
     : "open";
 }
@@ -260,9 +261,10 @@ function mapDbRecruitmentToFrontend(
   const deadlineIso = appClose.dateIso ?? null;
   const daysRemaining = appClose.dateIso ? computeDaysRemaining(appClose.dateIso) : null;
 
-  const jobClassNum = [1, 2, 3, 4].includes(row.jobClass)
-    ? (row.jobClass as JobClass)
-    : null;
+  const jobClassNum =
+    row.jobClass !== null && [1, 2, 3, 4].includes(row.jobClass)
+      ? (row.jobClass as JobClass)
+      : null;
   const employmentType: EmploymentType | null =
     row.employmentType === "contractual" || row.employmentType === "permanent"
       ? row.employmentType
@@ -279,6 +281,15 @@ function mapDbRecruitmentToFrontend(
         maxAgeGeneral: row.eligibilityRule?.maxAgeGeneral ?? null,
         reservedAgeRelaxationYears:
           row.eligibilityRule?.reservedRelaxation ?? null,
+        categoryRelaxationYears:
+          (row.eligibilityRule?.categoryRelaxationJson as Partial<
+            Record<ReservationCategory, number | null>
+          > | null) ?? undefined,
+        maxAgeCap: row.eligibilityRule?.maxAgeCap ?? null,
+        allowedGenders:
+          (row.eligibilityRule?.allowedGenders ?? []).filter((g): g is "male" | "female" | "other" =>
+            ["male", "female", "other"].includes(g),
+          ),
         requiredQualification: (["10th", "12th", "graduate", "postgraduate"].includes(
           row.eligibilityRule?.requiredLevel ?? "",
         )
@@ -288,6 +299,7 @@ function mapDbRecruitmentToFrontend(
         minExperienceYears: row.eligibilityRule?.minExperienceYears ?? null,
         domicileRequired: row.eligibilityRule?.domicileRequired ?? null,
         requiredCertifications: row.eligibilityRule?.requiredCertifications ?? [],
+        physicalMedicalReq: row.eligibilityRule?.physicalMedicalReq ?? null,
       })
     : null;
 
@@ -307,7 +319,9 @@ function mapDbRecruitmentToFrontend(
     verificationStatus,
     sourceUrl: row.sourceUrl,
     pdfPageEvidence: row.pdfPageEvidence ?? null,
-    publishedIso: (row.createdAt ?? new Date()).toISOString().slice(0, 10),
+    publishedIso:
+      row.publishedAtIso ??
+      (row.createdAt ?? new Date()).toISOString().slice(0, 10),
     description:
       row.description ??
       `Official recruitment notice (${row.adNumber}) published by ${row.authority?.name ?? authorityShort}.`,
@@ -436,28 +450,72 @@ function mapDbRecruitmentToFrontend(
   };
 }
 
+export async function listFrontendRecruitmentsPaginated(options?: {
+  candidateInput?: CandidateEligibilityInput | null;
+  authorityCode?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{ items: FrontendRecruitment[]; total: number; page: number; pageSize: number }> {
+  const page = Math.max(1, options?.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? 20));
+  if (!isDatabaseConfigured()) {
+    return { items: [], total: 0, page, pageSize };
+  }
+
+  const where: Prisma.RecruitmentWhereInput = {
+    verificationState: { in: ["VERIFIED", "NEEDS_REVIEW", "PENDING"] },
+    ...(options?.authorityCode && options.authorityCode !== "all"
+      ? { authority: { code: options.authorityCode } }
+      : {}),
+    ...(options?.search
+      ? {
+          OR: [
+            { title: { contains: options.search, mode: "insensitive" } },
+            { adNumber: { contains: options.search, mode: "insensitive" } },
+            { department: { contains: options.search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const [rows, total] = await Promise.all([
+    prisma.recruitment.findMany({
+      where,
+      include: {
+        authority: true,
+        vacancy: true,
+        salary: true,
+        applicationFee: true,
+        eligibilityRule: true,
+        importantDates: true,
+        documents: true,
+        updates: { orderBy: { publishedAt: "desc" }, take: 5 },
+      },
+      orderBy: { updatedAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.recruitment.count({ where }),
+  ]);
+
+  return {
+    items: rows.map((row) => mapDbRecruitmentToFrontend(row, options?.candidateInput)),
+    total,
+    page,
+    pageSize,
+  };
+}
+
 export async function listFrontendRecruitments(
   candidateInput?: CandidateEligibilityInput | null,
 ): Promise<FrontendRecruitment[]> {
-  if (!isDatabaseConfigured()) return [];
-  const rows = await prisma.recruitment.findMany({
-    where: {
-      verificationState: { in: ["VERIFIED", "NEEDS_REVIEW", "PENDING"] },
-    },
-    include: {
-      authority: true,
-      vacancy: true,
-      salary: true,
-      applicationFee: true,
-      eligibilityRule: true,
-      importantDates: true,
-      documents: true,
-      updates: { orderBy: { publishedAt: "desc" }, take: 5 },
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 100,
+  const res = await listFrontendRecruitmentsPaginated({
+    candidateInput,
+    page: 1,
+    pageSize: 100,
   });
-  return rows.map((row) => mapDbRecruitmentToFrontend(row, candidateInput));
+  return res.items;
 }
 
 export async function getFrontendRecruitmentBySlug(

@@ -7,6 +7,11 @@ import type {
   DashboardLocale,
   DepartmentCode,
 } from "@/features/dashboard/types";
+import {
+  EMPTY_NOTIFICATION_PREFS,
+  EMPTY_PROFILE,
+  fetchAuthenticatedWorkspace,
+} from "@/features/dashboard/context/workspace-api";
 import type {
   ApplicationStage,
   AspirantProfile,
@@ -71,6 +76,8 @@ interface DashboardContextValue {
   updateNotificationPrefs: (patch: Partial<NotificationPreferences>) => void;
   dashboardPrefs: DashboardPreferences;
   updateDashboardPrefs: (patch: Partial<DashboardPreferences>) => void;
+  workspaceError: string | null;
+  clearWorkspaceError: () => void;
   resetDemoData: () => void;
 }
 
@@ -79,32 +86,6 @@ const DashboardContext = React.createContext<DashboardContextValue | null>(null)
 const STORAGE_LOCALE = "examahead:locale";
 const STORAGE_SIDEBAR = "examahead:sidebar-collapsed";
 const PREFS_EVENT = "examahead:prefs-change";
-
-const EMPTY_PROFILE: AspirantProfile = {
-  name: "",
-  dob: "",
-  gender: "prefer_not_to_say",
-  category: "General",
-  gujaratDomicile: true,
-  qualifications: [],
-  certifications: "",
-  workExperience: "",
-  computerQualification: "",
-  languages: "Gujarati, English",
-  preferredExams: "",
-  preferredAuthorities: "",
-  preferredJobClasses: "",
-  preferredLocations: "",
-};
-
-const EMPTY_NOTIFICATION_PREFS: NotificationPreferences = {
-  appDeadlines: true,
-  feeDeadlines: true,
-  admitCards: true,
-  results: true,
-  corrigenda: true,
-  examSchedules: true,
-};
 
 const EMPTY_DASHBOARD_PREFS: DashboardPreferences = {
   defaultJobView: "list",
@@ -169,6 +150,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const [savedOnly, setSavedOnly] = React.useState(false);
   const [commandOpen, setCommandOpen] = React.useState(false);
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = React.useState<string | null>(null);
+  const clearWorkspaceError = React.useCallback(() => setWorkspaceError(null), []);
 
   const appliedIds = React.useMemo(
     () =>
@@ -204,228 +187,20 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     async function hydrate() {
       try {
-        const [
-          profileRes,
-          appsRes,
-          bookmarksRes,
-          notifRes,
-          progressRes,
-          docsRes,
-        ] = await Promise.all([
-          fetch("/api/profile", { signal: controller.signal }),
-          fetch("/api/workspace/applications", { signal: controller.signal }),
-          fetch("/api/workspace/bookmarks", { signal: controller.signal }),
-          fetch("/api/workspace/notifications", { signal: controller.signal }),
-          fetch("/api/workspace/progress", { signal: controller.signal }),
-          fetch("/api/workspace/documents", { signal: controller.signal }),
-        ]);
-
+        const data = await fetchAuthenticatedWorkspace(controller.signal);
         if (cancelled) return;
-
-        if (profileRes.ok) {
-          const data = (await profileRes.json()) as {
-            profile?: {
-              fullName?: string | null;
-              dobIso?: string | null;
-              gender?: string | null;
-              category?: string | null;
-              domicileGujarat?: boolean;
-              experienceSummary?: string | null;
-              computerQualification?: string | null;
-              languages?: string[];
-              educations?: Array<{
-                id: string;
-                level: string;
-                degree: string;
-                specialization?: string | null;
-                passingYear?: string | null;
-              }>;
-              certifications?: Array<{ name: string }>;
-            };
-            preferences?: {
-              preferredAuthorities?: string[];
-              examCategories?: string[];
-              jobClasses?: string[];
-              preferredLocations?: string[];
-            };
-          };
-          if (data.profile) {
-            setProfile({
-              name: data.profile.fullName ?? "",
-              dob: data.profile.dobIso ?? "",
-              gender:
-                (data.profile.gender as AspirantProfile["gender"]) ??
-                "prefer_not_to_say",
-              category:
-                (data.profile.category as AspirantProfile["category"]) ??
-                "General",
-              gujaratDomicile: data.profile.domicileGujarat ?? true,
-              qualifications: (data.profile.educations ?? []).map((e) => ({
-                id: e.id,
-                level: e.level,
-                degree: e.degree,
-                specialization: e.specialization ?? "",
-                passingYear: e.passingYear ?? "",
-              })),
-              workExperience: data.profile.experienceSummary ?? "",
-              computerQualification: data.profile.computerQualification ?? "",
-              languages: (data.profile.languages ?? []).join(", "),
-              certifications: (data.profile.certifications ?? [])
-                .map((c) => c.name)
-                .join(", "),
-              preferredAuthorities: (
-                data.preferences?.preferredAuthorities ?? []
-              ).join(", "),
-              preferredExams: (data.preferences?.examCategories ?? []).join(", "),
-              preferredJobClasses: (data.preferences?.jobClasses ?? []).join(", "),
-              preferredLocations: (
-                data.preferences?.preferredLocations ?? []
-              ).join(", "),
-            });
-          }
-        }
-
-        if (appsRes.ok) {
-          const data = (await appsRes.json()) as {
-            items?: Array<{
-              id: string;
-              recruitmentId: string;
-              stage: ApplicationStage;
-              appliedDateIso?: string | null;
-              notes?: string | null;
-              recruitment?: {
-                slug: string;
-                title: string;
-                titleGu?: string | null;
-                adNumber: string;
-                authority?: { code: string } | null;
-              } | null;
-              history?: Array<{
-                id: string;
-                stage: ApplicationStage;
-                dateIso: string;
-                note: string;
-              }>;
-            }>;
-          };
-          if (Array.isArray(data.items)) {
-            setApplications(
-              data.items.map((a) => ({
-                id: a.id,
-                recruitmentId: a.recruitmentId,
-                recruitmentSlug: a.recruitment?.slug ?? a.recruitmentId,
-                title: a.recruitment?.title ?? "Tracked Recruitment",
-                titleGu: a.recruitment?.titleGu ?? a.recruitment?.title ?? "ભરતી",
-                authorityShort:
-                  (["GPSC", "GSSSB", "GPSSB", "GHC", "GPRB"].includes(
-                    a.recruitment?.authority?.code ?? ""
-                  )
-                    ? a.recruitment!.authority!.code
-                    : "GSSSB") as PersonalApplication["authorityShort"],
-                adNumber: a.recruitment?.adNumber ?? "",
-                stage: a.stage,
-                appliedDateIso: a.appliedDateIso ?? null,
-                notes: a.notes ?? "",
-                history: a.history ?? [],
-              }))
-            );
-          }
-        }
-
-        if (bookmarksRes.ok) {
-          const data = (await bookmarksRes.json()) as {
-            jobIds?: string[];
-            updateIds?: string[];
-            resourceIds?: string[];
-            trackedExamIds?: string[];
-          };
-          setBookmarkedIds(data.jobIds ?? []);
-          setBookmarkedUpdateIds(data.updateIds ?? []);
-          setSavedResourceIds(data.resourceIds ?? []);
-          setTrackedExamIds(data.trackedExamIds ?? []);
-        }
-
-        if (notifRes.ok) {
-          const data = (await notifRes.json()) as {
-            notifications?: Array<{
-              id: string;
-              category: WorkspaceNotification["category"];
-              title: string;
-              titleGu?: string | null;
-              recruitmentSlug?: string | null;
-              unread: boolean;
-              createdAt: string;
-            }>;
-            preferences?: {
-              appDeadlines?: boolean;
-              feeDeadlines?: boolean;
-              admitCards?: boolean;
-              results?: boolean;
-              corrigenda?: boolean;
-              examSchedules?: boolean;
-            } | null;
-          };
-          if (Array.isArray(data.notifications)) {
-            setNotifications(
-              data.notifications.map((n) => ({
-                id: n.id,
-                category: n.category,
-                title: n.title,
-                titleGu: n.titleGu ?? n.title,
-                timeAgo: new Date(n.createdAt).toLocaleDateString("en-IN"),
-                unread: n.unread,
-                recruitmentSlug: n.recruitmentSlug ?? undefined,
-              }))
-            );
-          }
-          if (data.preferences) {
-            setNotificationPrefs((prev) => ({
-              ...prev,
-              appDeadlines: data.preferences?.appDeadlines ?? prev.appDeadlines,
-              feeDeadlines: data.preferences?.feeDeadlines ?? prev.feeDeadlines,
-              admitCards: data.preferences?.admitCards ?? prev.admitCards,
-              results: data.preferences?.results ?? prev.results,
-              corrigenda: data.preferences?.corrigenda ?? prev.corrigenda,
-              examSchedules:
-                data.preferences?.examSchedules ?? prev.examSchedules,
-            }));
-          }
-        }
-
-        if (progressRes.ok) {
-          const data = (await progressRes.json()) as {
-            completedTopicIds?: string[];
-          };
-          setCompletedTopicIds(data.completedTopicIds ?? []);
-        }
-
-        if (docsRes.ok) {
-          const data = (await docsRes.json()) as {
-            items?: Array<{
-              id: string;
-              category: ChecklistDocumentItem["category"];
-              title: string;
-              status: DocumentChecklistStatus;
-              expiryDateIso?: string | null;
-              note?: string | null;
-            }>;
-          };
-          if (Array.isArray(data.items)) {
-            setDocuments(
-              data.items.map((d) => ({
-                id: d.id,
-                category: d.category,
-                title: d.title,
-                titleGu: d.title,
-                status: d.status,
-                expiryDateIso: d.expiryDateIso ?? null,
-                note: d.note ?? "",
-              }))
-            );
-          }
-        }
+        if (data.profile) setProfile(data.profile);
+        if (data.applications) setApplications(data.applications);
+        if (data.bookmarkedIds) setBookmarkedIds(data.bookmarkedIds);
+        if (data.bookmarkedUpdateIds) setBookmarkedUpdateIds(data.bookmarkedUpdateIds);
+        if (data.savedResourceIds) setSavedResourceIds(data.savedResourceIds);
+        if (data.trackedExamIds) setTrackedExamIds(data.trackedExamIds);
+        if (data.notifications) setNotifications(data.notifications);
+        if (data.notificationPrefs) setNotificationPrefs(data.notificationPrefs);
+        if (data.completedTopicIds) setCompletedTopicIds(data.completedTopicIds);
+        if (data.documents) setDocuments(data.documents);
       } catch {
-        // Unauthenticated or network error — keep empty workspace state
+        // Unauthenticated, aborted, or network error — keep empty workspace state
       }
     }
     hydrate();
@@ -489,6 +264,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           if (!res.ok) throw new Error("Bookmark failed");
         })
         .catch(() => {
+          setWorkspaceError("Unable to update bookmark. Restored previous state.");
           setBookmarkedIds((prev) =>
             wasSaved
               ? prev.includes(id)
@@ -584,6 +360,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           }
         })
         .catch(() => {
+          setWorkspaceError("Unable to save application change. Restored previous state.");
           setApplications(previous);
         });
     },
@@ -665,6 +442,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           if (!res.ok) throw new Error("Delete failed");
         })
         .catch(() => {
+          setWorkspaceError("Unable to save application change. Restored previous state.");
           setApplications(previous);
         });
     },
@@ -1040,6 +818,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       updateNotificationPrefs,
       dashboardPrefs,
       updateDashboardPrefs,
+      workspaceError,
+      clearWorkspaceError,
       resetDemoData,
     }),
     [
@@ -1086,12 +866,29 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       updateNotificationPrefs,
       dashboardPrefs,
       updateDashboardPrefs,
+      workspaceError,
+      clearWorkspaceError,
       resetDemoData,
     ]
   );
 
   return (
     <DashboardContext.Provider value={value}>
+      {workspaceError ? (
+        <div
+          role="alert"
+          className="fixed right-4 bottom-20 z-50 flex max-w-sm items-center justify-between gap-3 rounded-md border border-danger-foreground/30 bg-danger px-3.5 py-2.5 text-xs font-medium text-danger-foreground shadow-sm md:bottom-4"
+        >
+          <span>{workspaceError}</span>
+          <button
+            type="button"
+            onClick={clearWorkspaceError}
+            className="shrink-0 underline hover:no-underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
       {children}
     </DashboardContext.Provider>
   );

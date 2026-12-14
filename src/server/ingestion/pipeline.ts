@@ -105,7 +105,35 @@ export function deduplicateDiscoveredItems(
   return Array.from(map.values());
 }
 
-const INGESTION_LOCK_KEY = 948271;
+const INGESTION_LEASE_ID = "sync-sources";
+
+async function acquireIngestionLease(
+  owner: string,
+  ttlMs = 8 * 60 * 1000,
+): Promise<boolean> {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ttlMs);
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.ingestionLock.findUnique({
+      where: { id: INGESTION_LEASE_ID },
+    });
+    if (existing && existing.expiresAt > now) {
+      return false;
+    }
+    await tx.ingestionLock.upsert({
+      where: { id: INGESTION_LEASE_ID },
+      create: { id: INGESTION_LEASE_ID, owner, acquiredAt: now, expiresAt },
+      update: { owner, acquiredAt: now, expiresAt },
+    });
+    return true;
+  });
+}
+
+async function releaseIngestionLease(owner: string): Promise<void> {
+  await prisma.ingestionLock.deleteMany({
+    where: { id: INGESTION_LEASE_ID, owner },
+  });
+}
 
 /**
  * Bounded, idempotent ingestion pipeline:
@@ -138,11 +166,8 @@ export async function runIngestionBatch(options?: {
     };
   }
 
-  // Atomic distributed lock using PostgreSQL advisory lock
-  const lockRows = await prisma.$queryRaw<{ locked: boolean }[]>`
-    SELECT pg_try_advisory_lock(${INGESTION_LOCK_KEY}) AS locked
-  `;
-  const gotLock = Boolean(lockRows[0]?.locked);
+  const leaseOwner = `worker-${startedAt.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
+  const gotLock = await acquireIngestionLease(leaseOwner);
   if (!gotLock) {
     return {
       runStartedAt: startedAt.toISOString(),
@@ -329,11 +354,13 @@ export async function runIngestionBatch(options?: {
                 adNumber: adNo,
                 title: item.title,
                 department: itemAuthCode,
+                publishedAtIso: item.publishedAtIso ?? null,
                 sourceUrl: item.pdfUrl ?? item.listingUrl,
                 verificationState: "PENDING",
                 lastSyncedAt: new Date(),
               },
               update: {
+                publishedAtIso: item.publishedAtIso ?? undefined,
                 lastSyncedAt: new Date(),
               },
             });
@@ -349,6 +376,22 @@ export async function runIngestionBatch(options?: {
                     kind: "application_close",
                     dateIso: htmlDeadlineIso,
                     certainty: "confirmed",
+                  },
+                });
+              }
+              const existingCal = await tx.calendarEvent.findFirst({
+                where: { recruitmentId: rec.id, eventType: "application_close" },
+              });
+              if (!existingCal) {
+                await tx.calendarEvent.create({
+                  data: {
+                    recruitmentId: rec.id,
+                    title: `${item.title.slice(0, 120)} — Application Deadline`,
+                    dateIso: htmlDeadlineIso,
+                    eventType: "application_close",
+                    status: "confirmed",
+                    officialUrl: item.pdfUrl ?? item.listingUrl,
+                    verificationState: "PENDING",
                   },
                 });
               }
@@ -573,6 +616,6 @@ export async function runIngestionBatch(options?: {
       errors,
     };
   } finally {
-    await prisma.$queryRaw`SELECT pg_advisory_unlock(${INGESTION_LOCK_KEY})`;
+    await releaseIngestionLease(leaseOwner);
   }
 }

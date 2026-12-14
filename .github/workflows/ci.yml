@@ -24,6 +24,9 @@ jobs:
       - name: Generate Prisma client
         run: bunx prisma generate
 
+      - name: Generate Next.js route types
+        run: bunx next typegen
+
       - name: Run unit and integration tests
         run: bun test
 

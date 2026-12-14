@@ -18,6 +18,7 @@ export interface RawDiscoveredItem {
   listingUrl: string;
   pdfUrl: string | null;
   htmlDeadlineText: string | null;
+  publishedAtIso?: string | null;
   kind: "recruitment" | "update" | "corrigendum";
   discoveredAtIso: string;
 }

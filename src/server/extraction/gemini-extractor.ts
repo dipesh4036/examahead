@@ -92,6 +92,23 @@ async function runGeminiRequest(
     };
   }
 
+  if (isDatabaseConfigured()) {
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const dailyCount = await prisma.extractionJob.count({
+      where: { createdAt: { gte: oneDayAgo } },
+    });
+    if (dailyCount >= 200) {
+      return {
+        cached: false,
+        sha256,
+        model,
+        data: null,
+        needsReview: true,
+        error: "Daily Gemini free-tier extraction budget reached",
+      };
+    }
+  }
+
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
   let lastError = "Extraction error";
@@ -192,6 +209,19 @@ async function runGeminiRequest(
       lastError = err instanceof Error ? err.message : "Extraction error";
       if (attempt < 2) continue;
     }
+  }
+
+  if (isDatabaseConfigured() && sourceDocumentId) {
+    await prisma.extractionJob.create({
+      data: {
+        sourceDocumentId,
+        model,
+        status: "failed",
+        attempts: 1,
+        nextRetryAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
+        errorMessage: lastError.slice(0, 300),
+      },
+    });
   }
 
   return {

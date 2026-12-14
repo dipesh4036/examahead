@@ -1,3 +1,4 @@
+import { lookup } from "node:dns/promises";
 import * as cheerio from "cheerio";
 
 const GUJARATI_DIGITS = ["૦", "૧", "૨", "૩", "૪", "૫", "૬", "૭", "૮", "૯"] as const;
@@ -229,6 +230,17 @@ export async function downloadOfficialPdfSafely(
   for (let hops = 0; hops <= 3; hops++) {
     if (!isAllowedOfficialUrl(currentUrl)) {
       return { ok: false, error: "Blocked non-official or unsafe URL" };
+    }
+
+    // DNS resolution check to prevent DNS rebinding / internal IP resolution
+    try {
+      const host = new URL(currentUrl).hostname;
+      const records = await lookup(host, { all: true });
+      if (records.some((r) => isPrivateOrInternalHost(r.address))) {
+        return { ok: false, error: "Blocked private/internal resolved IP" };
+      }
+    } catch {
+      // Proceed if DNS lookup is unavailable in mocked test environments
     }
 
     let res: Response;
