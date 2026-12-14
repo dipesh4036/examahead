@@ -4,9 +4,9 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  FileSearch,
   HelpCircle,
   Info,
-  Sparkles,
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -121,7 +121,7 @@ const TRUST_MAP: Record<
   extracted: {
     label: "Extracted (needs review)",
     variant: "warning",
-    icon: <Sparkles aria-hidden="true" />,
+    icon: <FileSearch aria-hidden="true" />,
   },
   not_announced: {
     label: "Not announced",

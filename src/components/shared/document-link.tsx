@@ -25,7 +25,7 @@ export function DocumentLink({
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "group flex items-start justify-between gap-3 rounded-md border border-border bg-card p-3 transition-colors duration-150 hover:border-primary/50 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group flex min-h-11 items-start justify-between gap-3 rounded-md border border-border bg-card p-3 transition-colors duration-150 hover:border-control-border hover:bg-hover active:bg-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className
       )}
     >
