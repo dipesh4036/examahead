@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LoadingState } from "@/components/shared/state-panels";
 import { UpdateDetailsView } from "@/features/updates/components/update-details-view";
+import { getOptionalSessionUser } from "@/lib/dal";
 import {
   getFrontendRecruitmentBySlug,
   getFrontendUpdateBySlug,
@@ -28,7 +29,10 @@ async function UpdateDetailLoader({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const item = await getFrontendUpdateBySlug(slug);
+  const [item, user] = await Promise.all([
+    getFrontendUpdateBySlug(slug),
+    getOptionalSessionUser(),
+  ]);
 
   if (!item) {
     notFound();
@@ -38,7 +42,13 @@ async function UpdateDetailLoader({
     ? await getFrontendRecruitmentBySlug(item.recruitmentSlug)
     : null;
 
-  return <UpdateDetailsView update={item} relatedJob={relatedJob} />;
+  return (
+    <UpdateDetailsView
+      update={item}
+      relatedJob={relatedJob}
+      isAuthenticated={Boolean(user)}
+    />
+  );
 }
 
 export default function UpdateDetailPage({

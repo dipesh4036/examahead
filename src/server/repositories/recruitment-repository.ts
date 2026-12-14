@@ -1,8 +1,22 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { NON_RECRUITMENT_TITLE_TERMS } from "@/server/validation/notice-filter";
+import {
+  isNonRecruitmentNoticeTitle,
+  NON_RECRUITMENT_TITLE_TERMS,
+} from "@/server/validation/notice-filter";
 import { isDatabaseConfigured } from "@/lib/env";
+import {
+  DEFAULT_JOB_FILTERS,
+  JOBS_PAGE_SIZE,
+  type JobFilterState,
+} from "@/features/jobs/query";
+import { filterAndSortJobs } from "@/features/jobs/utils/filter-jobs";
+import {
+  DEFAULT_UPDATE_FILTERS,
+  UPDATES_PAGE_SIZE,
+  type UpdateFilterState,
+} from "@/features/updates/query";
 
 export async function listVerifiedRecruitments(params?: {
   authorityCode?: string;
@@ -362,9 +376,7 @@ function mapDbRecruitmentToFrontend(
     verificationStatus,
     sourceUrl: row.sourceUrl,
     pdfPageEvidence: row.pdfPageEvidence ?? null,
-    publishedIso:
-      row.publishedAtIso ??
-      (row.createdAt ?? new Date()).toISOString().slice(0, 10),
+    publishedIso: row.publishedAtIso ?? "",
     description:
       row.description ??
       `Official recruitment notice (${row.adNumber}) published by ${row.authority?.name ?? authorityShort}.`,
@@ -493,39 +505,128 @@ function mapDbRecruitmentToFrontend(
   };
 }
 
+export interface PaginatedRecruitmentsResult {
+  items: FrontendRecruitment[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  requiresAuthForFilter?: "saved" | "eligibility" | null;
+  truncatedEvaluation?: boolean;
+}
+
+const MAX_SERVER_EVALUATION_ROWS = 500;
+
 export async function listFrontendRecruitmentsPaginated(options?: {
   candidateInput?: CandidateEligibilityInput | null;
+  userId?: string | null;
+  filters?: Partial<JobFilterState>;
   authorityCode?: string;
   search?: string;
   page?: number;
   pageSize?: number;
-}): Promise<{ items: FrontendRecruitment[]; total: number; page: number; pageSize: number }> {
-  const page = Math.max(1, options?.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? 20));
+}): Promise<PaginatedRecruitmentsResult> {
+  const activeFilters: JobFilterState = {
+    ...DEFAULT_JOB_FILTERS,
+    ...options?.filters,
+    ...(options?.authorityCode ? { authority: options.authorityCode } : {}),
+    ...(options?.search !== undefined ? { q: options.search } : {}),
+    ...(options?.page !== undefined ? { page: options.page } : {}),
+  };
+  const page = Math.max(1, activeFilters.page);
+  const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? JOBS_PAGE_SIZE));
+
   if (!isDatabaseConfigured()) {
-    return { items: [], total: 0, page, pageSize };
+    return { items: [], total: 0, page: 1, pageSize, totalPages: 1 };
   }
+
+  if (activeFilters.savedOnly && !options?.userId) {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+      requiresAuthForFilter: "saved",
+    };
+  }
+
+  if (
+    (activeFilters.tab === "eligible" ||
+      activeFilters.eligibility === "eligible" ||
+      activeFilters.eligibility === "not_eligible") &&
+    !options?.candidateInput
+  ) {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+      requiresAuthForFilter: "eligibility",
+    };
+  }
+
+  let savedIds: string[] = [];
+  if (activeFilters.savedOnly && options?.userId) {
+    const savedRows = await prisma.savedResource.findMany({
+      where: { userId: options.userId, resourceType: "job" },
+      select: { resourceId: true },
+    });
+    savedIds = savedRows.map((r) => r.resourceId);
+    if (savedIds.length === 0) {
+      return { items: [], total: 0, page: 1, pageSize, totalPages: 1 };
+    }
+  }
+
+  const authorityCondition: Prisma.RecruitmentWhereInput =
+    activeFilters.authority !== "all"
+      ? activeFilters.authority === "GPSC"
+        ? { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } }
+        : { authority: { code: activeFilters.authority } }
+      : {};
+
+  const searchCondition: Prisma.RecruitmentWhereInput = activeFilters.q
+    ? {
+        OR: [
+          { title: { contains: activeFilters.q, mode: "insensitive" } },
+          { titleGu: { contains: activeFilters.q, mode: "insensitive" } },
+          { adNumber: { contains: activeFilters.q, mode: "insensitive" } },
+          { department: { contains: activeFilters.q, mode: "insensitive" } },
+          { departmentGu: { contains: activeFilters.q, mode: "insensitive" } },
+          { authority: { name: { contains: activeFilters.q, mode: "insensitive" } } },
+          { authority: { code: { contains: activeFilters.q, mode: "insensitive" } } },
+          {
+            eligibilityRule: {
+              is: {
+                educationSummary: { contains: activeFilters.q, mode: "insensitive" },
+              },
+            },
+          },
+        ],
+      }
+    : {};
 
   const where: Prisma.RecruitmentWhereInput = {
     verificationState: { in: ["VERIFIED", "NEEDS_REVIEW", "PENDING"] },
     NOT: NON_RECRUITMENT_TITLE_TERMS.map((term) => ({
       title: { contains: term, mode: "insensitive" as const },
     })),
-    ...(options?.authorityCode && options.authorityCode !== "all"
-      ? { authority: { code: options.authorityCode } }
+    ...authorityCondition,
+    ...searchCondition,
+    ...(activeFilters.jobClass !== "all"
+      ? { jobClass: Number(activeFilters.jobClass) }
       : {}),
-    ...(options?.search
-      ? {
-          OR: [
-            { title: { contains: options.search, mode: "insensitive" } },
-            { adNumber: { contains: options.search, mode: "insensitive" } },
-            { department: { contains: options.search, mode: "insensitive" } },
-          ],
-        }
+    ...(activeFilters.employmentType !== "all"
+      ? { employmentType: activeFilters.employmentType }
       : {}),
+    ...(activeFilters.department !== "all"
+      ? { department: { contains: activeFilters.department, mode: "insensitive" } }
+      : {}),
+    ...(activeFilters.savedOnly ? { id: { in: savedIds } } : {}),
   };
 
-  const [rows, total] = await Promise.all([
+  const [rows, totalDbMatches] = await Promise.all([
     prisma.recruitment.findMany({
       where,
       include: {
@@ -538,18 +639,34 @@ export async function listFrontendRecruitmentsPaginated(options?: {
         documents: true,
         updates: { orderBy: { publishedAt: "desc" }, take: 5 },
       },
-      orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: MAX_SERVER_EVALUATION_ROWS,
     }),
     prisma.recruitment.count({ where }),
   ]);
 
+  const mapped = rows
+    .filter((row) => !isNonRecruitmentNoticeTitle(row.title))
+    .map((row) => mapDbRecruitmentToFrontend(row, options?.candidateInput));
+
+  const filteredAndSorted = filterAndSortJobs(
+    mapped,
+    { ...activeFilters, q: "" },
+    savedIds,
+  );
+
+  const total = filteredAndSorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const effectivePage = Math.min(page, totalPages);
+  const startIndex = (effectivePage - 1) * pageSize;
+
   return {
-    items: rows.map((row) => mapDbRecruitmentToFrontend(row, options?.candidateInput)),
+    items: filteredAndSorted.slice(startIndex, startIndex + pageSize),
     total,
-    page,
+    page: effectivePage,
     pageSize,
+    totalPages,
+    truncatedEvaluation: totalDbMatches > MAX_SERVER_EVALUATION_ROWS,
   };
 }
 
@@ -582,7 +699,7 @@ export async function getFrontendRecruitmentBySlug(
       updates: { orderBy: { publishedAt: "desc" } },
     },
   });
-  if (!row) return null;
+  if (!row || isNonRecruitmentNoticeTitle(row.title)) return null;
   return mapDbRecruitmentToFrontend(row, candidateInput);
 }
 
@@ -652,20 +769,132 @@ function mapDbUpdateToFrontend(row: UpdateWithRelations): FrontendUpdate {
   };
 }
 
-export async function listFrontendUpdates(
-  category?: string,
-): Promise<FrontendUpdate[]> {
-  if (!isDatabaseConfigured()) return [];
+export interface PaginatedUpdatesResult {
+  items: FrontendUpdate[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  requiresAuthForFilter?: "tracked" | null;
+}
+
+export async function listFrontendUpdatesPaginated(options?: {
+  category?: string;
+  filters?: Partial<UpdateFilterState>;
+  userId?: string | null;
+  pageSize?: number;
+}): Promise<PaginatedUpdatesResult> {
+  const activeFilters: UpdateFilterState = {
+    ...DEFAULT_UPDATE_FILTERS,
+    ...options?.filters,
+  };
+  const page = Math.max(1, activeFilters.page);
+  const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? UPDATES_PAGE_SIZE));
+
+  if (!isDatabaseConfigured()) {
+    return { items: [], total: 0, page: 1, pageSize, totalPages: 1 };
+  }
+
+  if (activeFilters.trackedOnly && !options?.userId) {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+      requiresAuthForFilter: "tracked",
+    };
+  }
+
+  let trackedRecruitmentIds: string[] = [];
+  if (activeFilters.trackedOnly && options?.userId) {
+    const trackedRows = await prisma.trackedExam.findMany({
+      where: { userId: options.userId },
+      select: { recruitmentId: true },
+    });
+    trackedRecruitmentIds = trackedRows.map((r) => r.recruitmentId);
+    if (trackedRecruitmentIds.length === 0) {
+      return { items: [], total: 0, page: 1, pageSize, totalPages: 1 };
+    }
+  }
+
+  const authorityCondition: Prisma.RecruitmentUpdateWhereInput =
+    activeFilters.authority !== "all"
+      ? activeFilters.authority === "GPSC"
+        ? { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } }
+        : { authority: { code: activeFilters.authority } }
+      : {};
+
+  const searchCondition: Prisma.RecruitmentUpdateWhereInput = activeFilters.q
+    ? {
+        OR: [
+          { title: { contains: activeFilters.q, mode: "insensitive" } },
+          { titleGu: { contains: activeFilters.q, mode: "insensitive" } },
+          { shortDescription: { contains: activeFilters.q, mode: "insensitive" } },
+          { authority: { name: { contains: activeFilters.q, mode: "insensitive" } } },
+          { authority: { code: { contains: activeFilters.q, mode: "insensitive" } } },
+          {
+            recruitment: {
+              is: {
+                OR: [
+                  { adNumber: { contains: activeFilters.q, mode: "insensitive" } },
+                  { title: { contains: activeFilters.q, mode: "insensitive" } },
+                ],
+              },
+            },
+          },
+        ],
+      }
+    : {};
+
+  const where: Prisma.RecruitmentUpdateWhereInput = {
+    ...(options?.category && options.category !== "all"
+      ? { category: options.category }
+      : {}),
+    ...authorityCondition,
+    ...searchCondition,
+    ...(activeFilters.trackedOnly
+      ? { recruitmentId: { in: trackedRecruitmentIds } }
+      : {}),
+  };
+
+  const orderBy: Prisma.RecruitmentUpdateOrderByWithRelationInput[] =
+    activeFilters.sort === "oldest"
+      ? [{ publishedAt: "asc" }, { id: "asc" }]
+      : [{ publishedAt: "desc" }, { id: "asc" }];
+
+  const total = await prisma.recruitmentUpdate.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const effectivePage = Math.min(page, totalPages);
+
   const rows = await prisma.recruitmentUpdate.findMany({
-    where: category && category !== "all" ? { category } : undefined,
+    where,
     include: {
       authority: true,
       recruitment: { select: { slug: true, adNumber: true, title: true } },
     },
-    orderBy: { publishedAt: "desc" },
-    take: 100,
+    orderBy,
+    skip: (effectivePage - 1) * pageSize,
+    take: pageSize,
   });
-  return rows.map(mapDbUpdateToFrontend);
+
+  return {
+    items: rows.map(mapDbUpdateToFrontend),
+    total,
+    page: effectivePage,
+    pageSize,
+    totalPages,
+  };
+}
+
+export async function listFrontendUpdates(
+  category?: string,
+): Promise<FrontendUpdate[]> {
+  const res = await listFrontendUpdatesPaginated({
+    category,
+    pageSize: 100,
+  });
+  return res.items;
 }
 
 export async function getFrontendUpdateBySlug(

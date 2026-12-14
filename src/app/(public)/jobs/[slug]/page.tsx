@@ -34,7 +34,7 @@ async function JobDetailLoader({ params }: { params: Promise<{ slug: string }> }
     notFound();
   }
 
-  return <JobDetailsView job={job} />;
+  return <JobDetailsView job={job} isAuthenticated={Boolean(user)} />;
 }
 
 export default function JobDetailPage({

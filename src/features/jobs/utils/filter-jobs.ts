@@ -1,54 +1,29 @@
 import type { EligibilityState } from "@/components/shared/status-badges";
+import {
+  DEFAULT_JOB_FILTERS,
+  type DeadlineWindow,
+  type ExperienceFilter,
+  type JobFilterState,
+  type JobSort,
+  type JobTab,
+  type JobViewMode,
+  type SalaryBand,
+} from "@/features/jobs/query";
 import type {
   EmploymentType,
   JobClass,
   Recruitment,
 } from "@/features/jobs/types";
 
-export type JobTab = "all" | "eligible" | "closing_soon" | "upcoming" | "closed";
-export type JobSort =
-  | "latest"
-  | "closing_soon"
-  | "highest_salary"
-  | "most_vacancies"
-  | "eligibility";
-export type SalaryBand = "all" | "under_30k" | "30k_50k" | "50k_plus";
-export type DeadlineWindow = "all" | "7_days" | "30_days";
-
-export interface JobFilterState {
-  q: string;
-  tab: JobTab;
-  authority: string;
-  qualification: string;
-  department: string;
-  jobClass: string;
-  employmentType: string;
-  salaryBand: SalaryBand;
-  experience: "all" | "fresher" | "experienced";
-  eligibility: EligibilityState | "all";
-  deadlineWindow: DeadlineWindow;
-  savedOnly: boolean;
-  sort: JobSort;
-  view: "list" | "grid";
-  page: number;
-}
-
-export const DEFAULT_JOB_FILTERS: JobFilterState = {
-  q: "",
-  tab: "all",
-  authority: "all",
-  qualification: "all",
-  department: "all",
-  jobClass: "all",
-  employmentType: "all",
-  salaryBand: "all",
-  experience: "all",
-  eligibility: "all",
-  deadlineWindow: "all",
-  savedOnly: false,
-  sort: "latest",
-  view: "list",
-  page: 1,
+export {
+  DEFAULT_JOB_FILTERS,
+  type DeadlineWindow,
+  type ExperienceFilter,
+  type JobFilterState,
+  type JobSort,
+  type JobTab,
+  type JobViewMode,
+  type SalaryBand,
 };
 
 const ELIGIBILITY_RANK: Record<EligibilityState, number> = {
@@ -57,10 +32,17 @@ const ELIGIBILITY_RANK: Record<EligibilityState, number> = {
   not_eligible: 2,
 };
 
+export function isClosingSoonJob(job: Recruitment): boolean {
+  if (job.status === "closed") return false;
+  const days = job.dates.daysRemaining;
+  if (days === null || days < 0) return false;
+  return job.status === "closing_soon" || days <= 7;
+}
+
 export function filterAndSortJobs(
   jobs: Recruitment[],
   filters: JobFilterState,
-  bookmarkedIds: string[]
+  bookmarkedIds: string[],
 ): Recruitment[] {
   const query = filters.q.trim().toLowerCase();
 
@@ -74,20 +56,20 @@ export function filterAndSortJobs(
         job.adNumber,
         job.qualificationShort,
         job.department,
+        job.departmentGu,
       ]
         .join(" ")
         .toLowerCase();
       if (!haystack.includes(query)) return false;
     }
 
-    if (filters.tab === "eligible" && job.eligibility.overallStatus !== "eligible") {
+    if (
+      filters.tab === "eligible" &&
+      job.eligibility.overallStatus !== "eligible"
+    ) {
       return false;
     }
-    if (
-      filters.tab === "closing_soon" &&
-      job.status !== "closing_soon" &&
-      !(job.dates.daysRemaining !== null && job.dates.daysRemaining <= 7)
-    ) {
+    if (filters.tab === "closing_soon" && !isClosingSoonJob(job)) {
       return false;
     }
     if (filters.tab === "upcoming" && job.status !== "upcoming") {
@@ -126,7 +108,10 @@ export function filterAndSortJobs(
     }
 
     if (filters.salaryBand === "under_30k") {
-      if (job.salary.monthlyNumericMin === null || job.salary.monthlyNumericMin >= 30000) {
+      if (
+        job.salary.monthlyNumericMin === null ||
+        job.salary.monthlyNumericMin >= 30000
+      ) {
         return false;
       }
     }
@@ -140,7 +125,10 @@ export function filterAndSortJobs(
       }
     }
     if (filters.salaryBand === "50k_plus") {
-      if (job.salary.monthlyNumericMin === null || job.salary.monthlyNumericMin < 50000) {
+      if (
+        job.salary.monthlyNumericMin === null ||
+        job.salary.monthlyNumericMin < 50000
+      ) {
         return false;
       }
     }
@@ -161,6 +149,7 @@ export function filterAndSortJobs(
 
     if (filters.deadlineWindow === "7_days") {
       if (
+        job.status === "closed" ||
         job.dates.daysRemaining === null ||
         job.dates.daysRemaining < 0 ||
         job.dates.daysRemaining > 7
@@ -170,6 +159,7 @@ export function filterAndSortJobs(
     }
     if (filters.deadlineWindow === "30_days") {
       if (
+        job.status === "closed" ||
         job.dates.daysRemaining === null ||
         job.dates.daysRemaining < 0 ||
         job.dates.daysRemaining > 30
@@ -186,30 +176,52 @@ export function filterAndSortJobs(
   });
 
   return [...filtered].sort((a, b) => {
+    let cmp = 0;
     switch (filters.sort) {
       case "closing_soon": {
         const da =
-          a.dates.daysRemaining !== null && a.dates.daysRemaining >= 0
+          a.status !== "closed" &&
+          a.dates.daysRemaining !== null &&
+          a.dates.daysRemaining >= 0
             ? a.dates.daysRemaining
-            : 9999;
+            : Number.POSITIVE_INFINITY;
         const db =
-          b.dates.daysRemaining !== null && b.dates.daysRemaining >= 0
+          b.status !== "closed" &&
+          b.dates.daysRemaining !== null &&
+          b.dates.daysRemaining >= 0
             ? b.dates.daysRemaining
-            : 9999;
-        return da - db;
+            : Number.POSITIVE_INFINITY;
+        cmp = da - db;
+        break;
       }
-      case "highest_salary":
-        return (b.salary.monthlyNumericMin ?? -1) - (a.salary.monthlyNumericMin ?? -1);
-      case "most_vacancies":
-        return (b.vacancies.total ?? -1) - (a.vacancies.total ?? -1);
-      case "eligibility":
-        return (
+      case "highest_salary": {
+        const sa = a.salary.monthlyNumericMin ?? -1;
+        const sb = b.salary.monthlyNumericMin ?? -1;
+        cmp = sb - sa;
+        break;
+      }
+      case "most_vacancies": {
+        const va = a.vacancies.total ?? -1;
+        const vb = b.vacancies.total ?? -1;
+        cmp = vb - va;
+        break;
+      }
+      case "eligibility": {
+        cmp =
           ELIGIBILITY_RANK[a.eligibility.overallStatus] -
-          ELIGIBILITY_RANK[b.eligibility.overallStatus]
-        );
+          ELIGIBILITY_RANK[b.eligibility.overallStatus];
+        if (cmp === 0) {
+          cmp = b.publishedIso.localeCompare(a.publishedIso);
+        }
+        break;
+      }
       case "latest":
-      default:
-        return b.publishedIso.localeCompare(a.publishedIso);
+      default: {
+        cmp = b.publishedIso.localeCompare(a.publishedIso);
+        break;
+      }
     }
+    if (cmp !== 0) return cmp;
+    return a.id.localeCompare(b.id);
   });
 }

@@ -3,6 +3,11 @@ import type { Metadata } from "next";
 import { LoadingState } from "@/components/shared/state-panels";
 import { toCandidateEligibilityInput } from "@/features/eligibility/engine";
 import { JobDiscoveryView } from "@/features/jobs/components/job-discovery-view";
+import {
+  JOBS_PAGE_SIZE,
+  parseJobSearchParams,
+  type RawSearchParams,
+} from "@/features/jobs/query";
 import { getCurrentCandidateProfile, getOptionalSessionUser } from "@/lib/dal";
 import { listFrontendRecruitmentsPaginated } from "@/server/repositories/recruitment-repository";
 
@@ -15,31 +20,39 @@ export const metadata: Metadata = {
 async function JobsListLoader({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; authority?: string; auth?: string; page?: string }>;
+  searchParams: Promise<RawSearchParams>;
 }) {
   const sp = await searchParams;
+  const filters = parseJobSearchParams(sp);
   const user = await getOptionalSessionUser();
   const profile = user ? await getCurrentCandidateProfile(user.id) : null;
   const candidateInput = profile ? toCandidateEligibilityInput(profile) : null;
 
-  const authorityFilter = sp.authority ?? sp.auth;
-  const page = Math.max(1, Number(sp.page ?? "1") || 1);
   const res = await listFrontendRecruitmentsPaginated({
     candidateInput,
-    authorityCode:
-      authorityFilter && authorityFilter !== "all" ? authorityFilter : undefined,
-    search: sp.q?.trim() || undefined,
-    page,
-    pageSize: 50,
+    userId: user?.id ?? null,
+    filters,
+    pageSize: JOBS_PAGE_SIZE,
   });
 
-  return <JobDiscoveryView initialJobs={res.items} serverTotal={res.total} />;
+  return (
+    <JobDiscoveryView
+      initialJobs={res.items}
+      serverTotal={res.total}
+      serverPage={res.page}
+      serverPageSize={res.pageSize}
+      serverTotalPages={res.totalPages}
+      requiresAuthForFilter={res.requiresAuthForFilter ?? null}
+      truncatedEvaluation={Boolean(res.truncatedEvaluation)}
+      isAuthenticated={Boolean(user)}
+    />
+  );
 }
 
 export default function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; authority?: string; auth?: string; page?: string }>;
+  searchParams: Promise<RawSearchParams>;
 }) {
   return (
     <React.Suspense fallback={<LoadingState />}>

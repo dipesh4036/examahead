@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
+import type { RawSearchParams } from "@/features/jobs/query";
 import { UpdatesFeedServer } from "@/features/updates/components/updates-feed-server";
 
 export const metadata: Metadata = { title: "Result Updates" };
 
-export default function ResultUpdatesPage() {
-  return <UpdatesFeedServer initialCategory="results" />;
+export default function ResultUpdatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  return (
+    <UpdatesFeedServer initialCategory="results" searchParams={searchParams} />
+  );
 }

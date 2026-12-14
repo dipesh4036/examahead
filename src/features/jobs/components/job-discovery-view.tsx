@@ -1,15 +1,17 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Filter,
   LayoutGrid,
   List,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
 import { EmptyState } from "@/components/shared/state-panels";
 import { Badge } from "@/components/ui/badge";
@@ -38,15 +40,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import { JobFiltersPanel } from "@/features/jobs/components/job-filters";
 import { JobListingCard } from "@/features/jobs/components/job-listing-card";
-import type { Recruitment } from "@/features/jobs/types";
 import { useJobFilters } from "@/features/jobs/hooks/use-job-filters";
 import {
-  filterAndSortJobs,
+  JOBS_PAGE_SIZE,
   type JobSort,
   type JobTab,
-} from "@/features/jobs/utils/filter-jobs";
-
-const PAGE_SIZE = 12;
+} from "@/features/jobs/query";
+import type { Recruitment } from "@/features/jobs/types";
 
 const JOB_TABS: { value: JobTab; label: string; labelGu: string }[] = [
   { value: "all", label: "All Jobs", labelGu: "બધી ભરતી" },
@@ -56,38 +56,77 @@ const JOB_TABS: { value: JobTab; label: string; labelGu: string }[] = [
   { value: "closed", label: "Closed", labelGu: "બંધ" },
 ];
 
+interface JobDiscoveryViewProps {
+  initialJobs?: Recruitment[];
+  serverTotal?: number;
+  serverPage?: number;
+  serverPageSize?: number;
+  serverTotalPages?: number;
+  requiresAuthForFilter?: "saved" | "eligibility" | null;
+  truncatedEvaluation?: boolean;
+  isAuthenticated?: boolean;
+}
+
 export function JobDiscoveryView({
   initialJobs = [],
   serverTotal,
-}: {
-  initialJobs?: Recruitment[];
-  serverTotal?: number;
-}) {
+  serverPage = 1,
+  serverPageSize = JOBS_PAGE_SIZE,
+  serverTotalPages,
+  requiresAuthForFilter = null,
+  truncatedEvaluation = false,
+  isAuthenticated = false,
+}: JobDiscoveryViewProps) {
   const { locale, bookmarkedIds, toggleBookmark } = useDashboard();
   const { filters, updateFilters, resetFilters, hasActiveFilters } =
     useJobFilters();
-  const [desktopFiltersOpen, setDesktopFiltersOpen] = React.useState(true);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  const filteredJobs = React.useMemo(
-    () => filterAndSortJobs(initialJobs, filters, bookmarkedIds),
-    [initialJobs, filters, bookmarkedIds]
-  );
+  const [desktopFiltersOpen, setDesktopFiltersOpen] = React.useState(false);
+  const [searchState, setSearchState] = React.useState({
+    value: filters.q,
+    syncedFrom: filters.q,
+  });
+  const searchDraft =
+    filters.q !== searchState.syncedFrom ? filters.q : searchState.value;
 
-  const effectiveTotal = serverTotal ?? filteredJobs.length;
-  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
-  const currentPage = Math.min(filters.page, totalPages);
-  const paginatedJobs = filteredJobs.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
-  );
-  void effectiveTotal;
+  React.useEffect(() => {
+    if (searchDraft === filters.q) return;
+    const timer = window.setTimeout(() => {
+      updateFilters({ q: searchDraft.trim() }, { replace: true });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft, filters.q, updateFilters]);
+
+  const total = serverTotal ?? initialJobs.length;
+  const totalPages =
+    serverTotalPages ?? Math.max(1, Math.ceil(total / serverPageSize));
+  const currentPage = Math.min(Math.max(1, serverPage), totalPages);
+
+  const currentUrl = React.useMemo(() => {
+    const qs = searchParams.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }, [pathname, searchParams]);
+
+  const handleBookmarkClick = (jobId: string) => {
+    if (!isAuthenticated) {
+      router.push(`/login?callbackUrl=${encodeURIComponent(currentUrl)}`);
+      return;
+    }
+    toggleBookmark(jobId);
+  };
 
   const activeChips: { key: string; label: string; onClear: () => void }[] = [];
   if (filters.q) {
     activeChips.push({
       key: "q",
       label: `Search: "${filters.q}"`,
-      onClear: () => updateFilters({ q: "" }),
+      onClear: () => {
+        setSearchState({ value: "", syncedFrom: filters.q });
+        updateFilters({ q: "" });
+      },
     });
   }
   if (filters.authority !== "all") {
@@ -132,6 +171,13 @@ export function JobDiscoveryView({
       onClear: () => updateFilters({ salaryBand: "all" }),
     });
   }
+  if (filters.experience !== "all") {
+    activeChips.push({
+      key: "exp",
+      label: `Experience: ${filters.experience}`,
+      onClear: () => updateFilters({ experience: "all" }),
+    });
+  }
   if (filters.eligibility !== "all") {
     activeChips.push({
       key: "eligibility",
@@ -154,102 +200,148 @@ export function JobDiscoveryView({
     });
   }
 
+  const advancedFilterCount = activeChips.filter((c) => c.key !== "q").length;
+  const startItem = total === 0 ? 0 : (currentPage - 1) * serverPageSize + 1;
+  const endItem = Math.min(total, currentPage * serverPageSize);
+
   return (
-    <PageContainer lang={locale} className="flex flex-col gap-6">
+    <PageContainer lang={locale} className="flex flex-col gap-3 sm:gap-4">
       <PageHeader
-        title={locale === "gu" ? "ગુજરાત સરકારી ભરતીઓ" : "Discover Recruitment"}
+        className="border-b-0 pb-0"
+        title={locale === "gu" ? "ભરતી શોધો" : "Discover jobs"}
         description={
           locale === "gu"
-            ? "જાહેરાત ક્રમાંક, લાયકાત, પગાર અને અંતિમ તારીખ મુજબ ભરતી શોધો (મોક ડેટા)."
-            : "Search and filter Gujarat government notifications by authority, eligibility, qualification, and deadlines."
+            ? "GPSC, GSSSB, GPSSB અને રાજ્ય બોર્ડની સત્તાવાર ભરતી જાહેરાતો."
+            : "Official Gujarat government recruitments across GPSC, GSSSB, GPSSB, and state boards."
         }
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDesktopFiltersOpen((o) => !o)}
-            className="hidden lg:inline-flex"
-          >
-            {desktopFiltersOpen ? (
-              <PanelLeftClose className="size-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftOpen className="size-4" aria-hidden="true" />
-            )}
-            <span>{desktopFiltersOpen ? "Hide filters" : "Show filters"}</span>
-          </Button>
+          !isAuthenticated ? (
+            <Link
+              href={`/login?callbackUrl=${encodeURIComponent(currentUrl)}`}
+              className="hidden text-xs font-medium text-link hover:underline sm:inline-flex"
+            >
+              {locale === "gu"
+                ? "પાત્રતા ચકાસવા સાઇન ઇન કરો"
+                : "Sign in for personal eligibility"}
+            </Link>
+          ) : null
         }
       />
 
-      {/* Search + Sort + View Controls */}
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+      {/* Cohesive Toolbar */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
-              value={filters.q}
-              onChange={(e) => updateFilters({ q: e.target.value })}
+              type="search"
+              value={searchDraft}
+              onChange={(e) =>
+                setSearchState({
+                  value: e.target.value,
+                  syncedFrom: filters.q,
+                })
+              }
               placeholder={
                 locale === "gu"
-                  ? "પદ, બોર્ડ, જાહેરાત ક્રમાંક અથવા લાયકાતથી શોધો..."
+                  ? "પદ, બોર્ડ, જાહેરાત ક્રમાંક અથવા લાયકાત શોધો..."
                   : "Search by job title, authority, advt. no., qualification, or department..."
               }
-              aria-label="Search recruitment"
-              className="pl-10"
+              aria-label="Search recruitments"
+              className="h-10 pl-9 pr-9"
             />
+            {searchDraft ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearchState({ value: "", syncedFrom: filters.q });
+                  updateFilters({ q: "" });
+                }}
+                className="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             {/* Mobile Filter Drawer */}
             <Sheet>
               <SheetTrigger
                 render={
-                  <Button variant="outline" size="default" className="lg:hidden">
-                    <Filter className="size-4" aria-hidden="true" />
-                    <span>Filters</span>
-                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 gap-1.5 px-3 lg:hidden"
+                  />
                 }
-              />
-              <SheetContent side="right" closeLabel="Close job filters">
+              >
+                <Filter className="size-4" aria-hidden="true" />
+                <span>{locale === "gu" ? "ફિલ્ટર" : "Filters"}</span>
+                {advancedFilterCount > 0 ? (
+                  <Badge variant="neutral">{advancedFilterCount}</Badge>
+                ) : null}
+              </SheetTrigger>
+              <SheetContent side="right">
                 <SheetHeader>
-                  <SheetTitle>Filter Recruitment</SheetTitle>
+                  <SheetTitle>Filter recruitments</SheetTitle>
                   <SheetDescription>
-                    Filters synchronize with the page URL.
+                    Narrow down results by authority, qualification, class, and deadline.
                   </SheetDescription>
                 </SheetHeader>
                 <SheetBody>
-                  <JobFiltersPanel filters={filters} onUpdate={updateFilters} />
+                  <JobFiltersPanel
+                    filters={filters}
+                    onUpdate={(patch) => updateFilters(patch)}
+                  />
                 </SheetBody>
-                <SheetFooter className="justify-between">
-                  <Button type="button" variant="outline" onClick={resetFilters}>
-                    Reset all
-                  </Button>
-                  <SheetClose render={<Button variant="default">Done</Button>} />
+                <SheetFooter>
+                  <SheetClose render={<Button variant="default" className="w-full" />}>
+                    Show {total} results
+                  </SheetClose>
                 </SheetFooter>
               </SheetContent>
             </Sheet>
 
-            <div className="w-44">
+            {/* Desktop Filter Drawer Toggle */}
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              className="hidden gap-1.5 lg:inline-flex"
+              aria-expanded={desktopFiltersOpen}
+              onClick={() => setDesktopFiltersOpen((prev) => !prev)}
+            >
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              <span>{locale === "gu" ? "ફિલ્ટર" : "Filters"}</span>
+              {advancedFilterCount > 0 ? (
+                <Badge variant="neutral">{advancedFilterCount}</Badge>
+              ) : null}
+            </Button>
+
+            <div className="flex-1 sm:w-44 sm:flex-initial">
               <Select
                 value={filters.sort}
-                onValueChange={(val) =>
-                  updateFilters({ sort: (val ?? "latest") as JobSort })
-                }
+                onValueChange={(v) => updateFilters({ sort: v as JobSort })}
               >
-                <SelectTrigger aria-label="Sort recruitment">
+                <SelectTrigger
+                  aria-label="Sort recruitments"
+                  className="min-h-11 sm:min-h-9 sm:h-9"
+                >
                   <SelectValue>
-                    {filters.sort === "latest"
-                      ? "Latest first"
-                      : filters.sort === "closing_soon"
-                        ? "Closing soon"
-                        : filters.sort === "highest_salary"
-                          ? "Highest salary"
-                          : filters.sort === "most_vacancies"
-                            ? "Most vacancies"
-                            : "Eligibility match"}
+                    {filters.sort === "closing_soon"
+                      ? "Closing soon"
+                      : filters.sort === "highest_salary"
+                        ? "Highest salary"
+                        : filters.sort === "most_vacancies"
+                          ? "Most vacancies"
+                          : filters.sort === "eligibility"
+                            ? "Eligibility match"
+                            : "Latest first"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -262,149 +354,180 @@ export function JobDiscoveryView({
               </Select>
             </div>
 
-            <div className="inline-flex rounded-md border border-border bg-secondary p-0.5">
-              <Button
+            <div
+              className="hidden items-center rounded-md border border-border bg-secondary p-0.5 sm:flex"
+              role="group"
+              aria-label="View layout"
+            >
+              <button
                 type="button"
-                size="icon-sm"
-                variant={filters.view === "list" ? "default" : "ghost"}
-                onClick={() => updateFilters({ view: "list" })}
                 aria-label="List view"
                 aria-pressed={filters.view === "list"}
+                onClick={() => updateFilters({ view: "list" })}
+                className={cn(
+                  "rounded-sm p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  filters.view === "list"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
                 <List className="size-4" aria-hidden="true" />
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
-                size="icon-sm"
-                variant={filters.view === "grid" ? "default" : "ghost"}
-                onClick={() => updateFilters({ view: "grid" })}
                 aria-label="Grid view"
                 aria-pressed={filters.view === "grid"}
+                onClick={() => updateFilters({ view: "grid" })}
+                className={cn(
+                  "rounded-sm p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  filters.view === "grid"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
                 <LayoutGrid className="size-4" aria-hidden="true" />
-              </Button>
+              </button>
             </div>
           </div>
         </div>
 
-        <Tabs
-          value={filters.tab}
-          onValueChange={(val) => updateFilters({ tab: val as JobTab })}
-        >
-          <TabsList aria-label="Recruitment categories">
-            {JOB_TABS.map((t) => (
-              <TabsTrigger key={t.value} value={t.value}>
-                {locale === "gu" ? t.labelGu : t.label}
-              </TabsTrigger>
+        {/* Status Tabs with Horizontal Scroll & Overflow Affordance */}
+        <div className="relative">
+          <Tabs
+            value={filters.tab}
+            onValueChange={(v) => updateFilters({ tab: v as JobTab })}
+          >
+            <TabsList className="w-full justify-start overflow-x-auto pr-8">
+              {JOB_TABS.map((t) => (
+                <TabsTrigger
+                  key={t.value}
+                  value={t.value}
+                  className="min-h-11 shrink-0 sm:min-h-8"
+                >
+                  {locale === "gu" ? t.labelGu : t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent sm:hidden"
+          />
+        </div>
+
+        {/* Active Filter Chips */}
+        {activeChips.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activeChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={chip.onClear}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-sm border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span>{chip.label}</span>
+                <X className="size-3" aria-hidden="true" />
+              </button>
             ))}
-          </TabsList>
-        </Tabs>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="px-2 py-1 text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              Reset all
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      {/* Main Layout: Collapsible Desktop Filter Rail + Results */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      {/* Main Layout */}
+      <div className="grid gap-5 lg:grid-cols-12">
         {desktopFiltersOpen ? (
-          <aside
-            aria-label="Advanced filters"
-            className="hidden lg:col-span-3 lg:block"
-          >
-            <div className="sticky top-22 rounded-lg border border-border bg-card p-4">
-              <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
-                <h2 className="text-sm font-semibold text-foreground">Filters</h2>
-                {hasActiveFilters ? (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                  >
-                    Reset
-                  </button>
-                ) : null}
-              </div>
-              <JobFiltersPanel filters={filters} onUpdate={updateFilters} />
+          <aside className="hidden lg:block lg:col-span-3">
+            <div className="sticky top-20 rounded-lg border border-border bg-card p-4">
+              <JobFiltersPanel
+                filters={filters}
+                onUpdate={(patch) => updateFilters(patch)}
+              />
             </div>
           </aside>
         ) : null}
 
         <div
-          className={
-            desktopFiltersOpen ? "flex flex-col gap-4 lg:col-span-9" : "flex flex-col gap-4 lg:col-span-12"
-          }
+          className={cn(
+            "flex flex-col gap-3",
+            desktopFiltersOpen ? "lg:col-span-9" : "lg:col-span-12",
+          )}
         >
-          {/* Result count & active filter chips */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
-              {paginatedJobs.length === 0
-                ? "Showing 0 recruitments"
-                : `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${(currentPage - 1) * PAGE_SIZE + paginatedJobs.length} of ${filteredJobs.length} recruitment${filteredJobs.length === 1 ? "" : "s"}`}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <p className="font-mono tabular-nums">
+              {total === 0
+                ? "0 recruitments found"
+                : `Showing ${startItem}–${endItem} of ${total} recruitments`}
             </p>
-            {hasActiveFilters ? (
-              <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
-                Clear all filters
-              </Button>
+            {truncatedEvaluation ? (
+              <span className="text-warning-foreground">
+                Showing top 500 matching records; refine filters to narrow further.
+              </span>
             ) : null}
           </div>
 
-          {activeChips.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {activeChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={chip.onClear}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span>{chip.label}</span>
-                  <X className="size-3 text-muted-foreground" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {paginatedJobs.length === 0 ? (
+          {requiresAuthForFilter ? (
             <EmptyState
-              title="No matching recruitment found"
-              description="Try adjusting your search query or clearing one of the active filters."
-              actionLabel="Reset all filters"
-              onAction={resetFilters}
+              title={
+                requiresAuthForFilter === "saved"
+                  ? "Sign in to view saved recruitments"
+                  : "Sign in to check personal eligibility"
+              }
+              description={
+                requiresAuthForFilter === "saved"
+                  ? "Saved recruitments are tied to your account across devices."
+                  : "Eligibility matching compares each recruitment against your saved candidate profile."
+              }
+              actionLabel="Sign in with Google"
+              onAction={() =>
+                router.push(`/login?callbackUrl=${encodeURIComponent(currentUrl)}`)
+              }
+            />
+          ) : initialJobs.length === 0 ? (
+            <EmptyState
+              title="No matching recruitments"
+              description="No recruitments match the selected filters. Try clearing one or more criteria."
+              actionLabel={hasActiveFilters ? "Reset all filters" : undefined}
+              onAction={hasActiveFilters ? resetFilters : undefined}
             />
           ) : (
             <div
-              className={
+              className={cn(
+                "grid gap-3",
                 filters.view === "grid"
-                  ? "grid gap-4 md:grid-cols-2"
-                  : "flex flex-col gap-4"
-              }
+                  ? "sm:grid-cols-2 xl:grid-cols-3"
+                  : "grid-cols-1",
+              )}
             >
-              {paginatedJobs.map((job) => (
+              {initialJobs.map((job) => (
                 <JobListingCard
                   key={job.id}
                   job={job}
                   locale={locale}
                   view={filters.view}
                   bookmarked={bookmarkedIds.includes(job.id)}
-                  onToggleBookmark={() => toggleBookmark(job.id)}
+                  isAuthenticated={isAuthenticated}
+                  onToggleBookmark={() => handleBookmarkClick(job.id)}
                 />
               ))}
             </div>
           )}
 
-          {filteredJobs.length > PAGE_SIZE ? (
-            <div className="border-t border-border-subtle pt-4">
+          {totalPages > 1 ? (
+            <div className="mt-2 border-t border-border pt-4">
               <Pagination
                 page={currentPage}
                 totalPages={totalPages}
-                onPageChange={(nextPage) => updateFilters({ page: nextPage })}
+                onPageChange={(p) => updateFilters({ page: p })}
               />
             </div>
           ) : null}
-
-          <div className="flex items-center justify-between rounded-md border border-dashed border-border px-4 py-2.5 text-xs text-muted-foreground">
-            <span>
-              Synced from official Gujarat recruitment portals. Official applications always happen on government portals.
-            </span>
-            <Badge variant="outline">v0.4 Mock</Badge>
-          </div>
         </div>
       </div>
     </PageContainer>

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Bookmark,
@@ -33,7 +34,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { StickyApplySummary } from "@/features/jobs/components/sticky-apply-summary";
+import {
+  getOfficialActionLabel,
+  StickyApplySummary,
+} from "@/features/jobs/components/sticky-apply-summary";
 import type { DatedMilestone, Recruitment } from "@/features/jobs/types";
 
 const SECTION_LINKS = [
@@ -58,7 +62,13 @@ function CertaintyBadge({ milestone }: { milestone: DatedMilestone }) {
   return <Badge variant="neutral">Not announced</Badge>;
 }
 
-export function JobDetailsView({ job }: { job: Recruitment }) {
+export function JobDetailsView({
+  job,
+  isAuthenticated = false,
+}: {
+  job: Recruitment;
+  isAuthenticated?: boolean;
+}) {
   const {
     locale,
     bookmarkedIds,
@@ -66,10 +76,21 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
     appliedIds,
     toggleApplied,
   } = useDashboard();
+  const router = useRouter();
   const [sharedCopied, setSharedCopied] = React.useState(false);
 
-  const isBookmarked = bookmarkedIds.includes(job.id);
-  const isApplied = appliedIds.includes(job.id);
+  const isBookmarked = isAuthenticated && bookmarkedIds.includes(job.id);
+  const isApplied = isAuthenticated && appliedIds.includes(job.id);
+
+  const handleProtectedAction = (action: () => void) => {
+    if (!isAuthenticated) {
+      router.push(`/login?callbackUrl=${encodeURIComponent(`/jobs/${job.slug}`)}`);
+      return;
+    }
+    action();
+  };
+
+  const officialActionLabel = getOfficialActionLabel(job, locale);
 
   const handleShare = async () => {
     try {
@@ -111,7 +132,7 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
   ];
 
   return (
-    <PageContainer lang={locale} className="flex flex-col gap-6 pb-16 md:pb-6">
+    <PageContainer lang={locale} className="flex flex-col gap-6 pb-24 md:pb-8">
       {/* Back & Header */}
       <div className="flex flex-col gap-4 border-b border-border pb-6">
         <div className="flex items-center justify-between gap-2">
@@ -134,11 +155,16 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
               <RecruitmentStatusBadge status={job.status} />
               <DataTrustBadge state={job.verificationStatus === "verified" ? "verified" : "extracted"} />
             </div>
-            <h1 className="font-serif text-2xl leading-tight font-normal tracking-[-0.02em] text-foreground md:text-[34px]">
+            <h1
+              className={cn(
+                "text-2xl font-semibold tracking-[-0.02em] text-foreground md:text-[28px]",
+                locale === "gu" ? "leading-[1.65]" : "leading-[1.25]",
+              )}
+            >
               {locale === "gu" ? job.titleGu : job.title}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {job.authority} — {locale === "gu" ? job.departmentGu : job.department}
+              {job.authority} · {locale === "gu" ? job.departmentGu : job.department}
             </p>
           </div>
 
@@ -147,17 +173,30 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
               type="button"
               variant="outline"
               size="sm"
-              aria-pressed={isBookmarked}
-              onClick={() => toggleBookmark(job.id)}
+              className="min-h-10 sm:min-h-8"
+              aria-pressed={isAuthenticated ? isBookmarked : undefined}
+              onClick={() => handleProtectedAction(() => toggleBookmark(job.id))}
             >
               <Bookmark
                 className={cn("size-4", isBookmarked && "fill-primary text-primary")}
                 aria-hidden="true"
               />
-              <span>{isBookmarked ? "Saved" : "Save"}</span>
+              <span>
+                {isAuthenticated
+                  ? isBookmarked
+                    ? "Saved"
+                    : "Save"
+                  : "Sign in to save"}
+              </span>
             </Button>
 
-            <Button type="button" variant="outline" size="sm" onClick={handleShare}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-10 sm:min-h-8"
+              onClick={handleShare}
+            >
               <Share2 className="size-4" aria-hidden="true" />
               <span>{sharedCopied ? "Link copied" : "Share"}</span>
             </Button>
@@ -166,9 +205,14 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
               href={job.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9",
+                job.status === "closed"
+                  ? "bg-secondary text-secondary-foreground hover:bg-muted"
+                  : "bg-primary text-primary-foreground hover:bg-primary-hover",
+              )}
             >
-              <span>Official Apply</span>
+              <span>{officialActionLabel}</span>
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           </div>
@@ -249,28 +293,38 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
             <p className="text-sm leading-relaxed text-muted-foreground">
               {locale === "gu" ? job.descriptionGu : job.description}
             </p>
-            <dl className="grid grid-cols-1 gap-3 border-t border-border-subtle pt-3 text-xs sm:grid-cols-2">
-              <div>
+            <dl className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-3 text-xs sm:grid-cols-2">
+              <div className="min-w-0">
                 <dt className="text-muted-foreground">Department</dt>
                 <dd className="font-medium text-foreground">
                   {locale === "gu" ? job.departmentGu : job.department}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-muted-foreground">Employment type &amp; Class</dt>
                 <dd className="font-medium text-foreground capitalize">
                   {job.employmentType ?? "Not specified"}
-                  {job.jobClass !== null ? ` — Class ${job.jobClass}` : ""}
+                  {job.jobClass !== null ? ` · Class ${job.jobClass}` : ""}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-muted-foreground">Primary source</dt>
-                <dd className="font-mono text-foreground">{job.sourceUrl}</dd>
+                <dd className="mt-0.5 min-w-0">
+                  <a
+                    href={job.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-all font-mono text-xs text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                  >
+                    {job.sourceUrl}
+                  </a>
+                </dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground">PDF evidence</dt>
-                <dd className="font-mono text-foreground">
+              <div className="min-w-0">
+                <dt className="text-muted-foreground">PDF evidence &amp; Published date</dt>
+                <dd className="mt-0.5 font-mono text-foreground">
                   {job.pdfPageEvidence ?? "Not recorded"}
+                  {job.publishedIso ? ` · Published ${job.publishedIso}` : ""}
                 </dd>
               </div>
             </dl>
@@ -491,39 +545,55 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
             <h2 className="text-base font-semibold text-foreground">
               Selection Process &amp; Exam Pattern
             </h2>
-            <ol className="flex list-inside list-decimal flex-col gap-1 text-sm text-foreground">
-              {job.selectionStages.map((stage) => (
-                <li key={stage}>{stage}</li>
-              ))}
-            </ol>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Stage</TableHead>
-                  <TableHead>Paper / Subjects</TableHead>
-                  <TableHead>Marks</TableHead>
-                  <TableHead>Duration</TableHead>
-                  <TableHead>Negative Marking</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {job.examPattern.map((p) => (
-                  <TableRow key={p.stageName}>
-                    <TableCell className="font-medium">{p.stageName}</TableCell>
-                    <TableCell>{p.paperTitle}</TableCell>
-                    <TableCell className="font-mono tabular-nums">
-                      {p.totalMarks ?? "—"}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      {p.duration ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {p.negativeMarking ?? "None"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            {job.selectionStages.length === 0 && job.examPattern.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Detailed selection stages and exam pattern have not been extracted from the official notification yet. Refer to the{" "}
+                <a href="#documents" className="text-link hover:underline">
+                  official documents below
+                </a>
+                .
+              </p>
+            ) : (
+              <>
+                {job.selectionStages.length > 0 ? (
+                  <ol className="flex list-inside list-decimal flex-col gap-1 text-sm text-foreground">
+                    {job.selectionStages.map((stage) => (
+                      <li key={stage}>{stage}</li>
+                    ))}
+                  </ol>
+                ) : null}
+                {job.examPattern.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Stage</TableHead>
+                        <TableHead>Paper / Subjects</TableHead>
+                        <TableHead>Marks</TableHead>
+                        <TableHead>Duration</TableHead>
+                        <TableHead>Negative Marking</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {job.examPattern.map((p) => (
+                        <TableRow key={p.stageName}>
+                          <TableCell className="font-medium">{p.stageName}</TableCell>
+                          <TableCell>{p.paperTitle}</TableCell>
+                          <TableCell className="font-mono tabular-nums">
+                            {p.totalMarks ?? "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {p.duration ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {p.negativeMarking ?? "None"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : null}
+              </>
+            )}
           </section>
 
           {/* Preparation */}
@@ -534,11 +604,25 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
             <h2 className="text-base font-semibold text-foreground">
               Preparation &amp; Syllabus
             </h2>
-            <ul className="flex list-inside list-disc flex-col gap-1 text-sm text-muted-foreground">
-              {job.syllabusTopics.map((topic) => (
-                <li key={topic}>{topic}</li>
-              ))}
-            </ul>
+            {job.syllabusTopics.length > 0 ? (
+              <ul className="flex list-inside list-disc flex-col gap-1 text-sm text-muted-foreground">
+                {job.syllabusTopics.map((topic) => (
+                  <li key={topic}>{topic}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Official syllabus topics are not yet attached to this notice.{" "}
+                <Link href="/preparation/syllabus" className="text-link hover:underline">
+                  Browse official syllabi
+                </Link>{" "}
+                or{" "}
+                <Link href="/preparation/papers" className="text-link hover:underline">
+                  previous question papers
+                </Link>
+                .
+              </p>
+            )}
             {job.pyqReference ? (
               <div className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-background p-3 text-xs">
                 <span className="inline-flex items-center gap-2 font-medium text-foreground">
@@ -546,7 +630,7 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
                   <span>{job.pyqReference}</span>
                 </span>
                 <Link
-                  href="/dashboard#preparation-overview"
+                  href="/preparation"
                   className="font-medium text-brass-text hover:underline"
                 >
                   Open prep library
@@ -563,31 +647,43 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
             <h2 className="text-base font-semibold text-foreground">
               Official Documents &amp; Checklist
             </h2>
-            <div className="flex flex-col gap-2.5">
-              {job.documents.map((doc) => (
-                <DocumentLink
-                  key={doc.id}
-                  title={locale === "gu" ? doc.titleGu : doc.title}
-                  authority={doc.authority}
-                  publishedDate={doc.publishedDate ?? undefined}
-                  pageRef={doc.pageRef ?? undefined}
-                  href={doc.url}
-                />
-              ))}
-            </div>
-            <div className="border-t border-border-subtle pt-3">
-              <p className="mb-2 text-xs font-semibold text-foreground">
-                Required document checklist
-              </p>
-              <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-                {job.requiredChecklist.map((item) => (
-                  <li key={item} className="inline-flex items-center gap-2">
-                    <CheckCircle2 className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                    <span>{item}</span>
-                  </li>
+            {job.documents.length > 0 ? (
+              <div className="flex flex-col gap-2.5">
+                {job.documents.map((doc) => (
+                  <DocumentLink
+                    key={doc.id}
+                    title={locale === "gu" ? doc.titleGu : doc.title}
+                    authority={doc.authority}
+                    publishedDate={doc.publishedDate ?? undefined}
+                    pageRef={doc.pageRef ?? undefined}
+                    href={doc.url}
+                  />
                 ))}
-              </ul>
-            </div>
+              </div>
+            ) : (
+              <DocumentLink
+                title={locale === "gu" ? job.titleGu : job.title}
+                authority={job.authorityShort}
+                publishedDate={job.publishedIso || undefined}
+                pageRef={job.pdfPageEvidence ?? undefined}
+                href={job.sourceUrl}
+              />
+            )}
+            {job.requiredChecklist.length > 0 ? (
+              <div className="border-t border-border-subtle pt-3">
+                <p className="mb-2 text-xs font-semibold text-foreground">
+                  Required document checklist
+                </p>
+                <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+                  {job.requiredChecklist.map((item) => (
+                    <li key={item} className="inline-flex items-center gap-2">
+                      <CheckCircle2 className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </section>
 
           {/* Recruitment Timeline */}
@@ -607,8 +703,9 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
           locale={locale}
           bookmarked={isBookmarked}
           applied={isApplied}
-          onToggleBookmark={() => toggleBookmark(job.id)}
-          onToggleApplied={() => toggleApplied(job.id)}
+          isAuthenticated={isAuthenticated}
+          onToggleBookmark={() => handleProtectedAction(() => toggleBookmark(job.id))}
+          onToggleApplied={() => handleProtectedAction(() => toggleApplied(job.id))}
         />
       </div>
     </PageContainer>
