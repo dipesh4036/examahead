@@ -8,11 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import type { CalendarEventItem } from "@/features/dashboard/types";
-
-const MONTHS = [
-  { year: 2026, monthIndex: 11, label: "December 2026", labelGu: "ડિસેમ્બર 2026", days: 31, startOffset: 2 },
-  { year: 2027, monthIndex: 0, label: "January 2027", labelGu: "જાન્યુઆરી 2027", days: 31, startOffset: 5 },
-] as const;
+import {
+  getIstMonthMeta,
+  getTodayIstIso,
+  shiftMonth,
+} from "@/lib/dates";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
@@ -50,31 +50,42 @@ export function ExamCalendar({
   events?: CalendarEventItem[];
 }) {
   const { locale } = useDashboard();
-  const [monthIdx, setMonthIdx] = React.useState(0);
-  const [selectedIso, setSelectedIso] = React.useState("2026-12-11");
+  const todayIso = getTodayIstIso();
+  const [todayYear, todayMonth] = todayIso.split("-").map(Number);
 
-  const currentMonth = MONTHS[monthIdx];
+  const [cursor, setCursor] = React.useState<{ year: number; monthIndex: number }>({
+    year: todayYear,
+    monthIndex: todayMonth - 1,
+  });
+  const [selectedIso, setSelectedIso] = React.useState(todayIso);
 
-  const monthEvents = events.filter((e) =>
-    e.dateIso.startsWith(
-      `${currentMonth.year}-${String(currentMonth.monthIndex + 1).padStart(2, "0")}`
-    )
+  const currentMonth = getIstMonthMeta(cursor.year, cursor.monthIndex, locale);
+
+  const monthEvents = React.useMemo(
+    () =>
+      events
+        .filter((e) => e.dateIso.startsWith(currentMonth.ymPrefix))
+        .sort((a, b) => a.dateIso.localeCompare(b.dateIso)),
+    [events, currentMonth.ymPrefix]
   );
 
-  const selectedEvents = events.filter(
-    (e) => e.dateIso === selectedIso
+  const selectedEvents = React.useMemo(
+    () =>
+      events
+        .filter((e) => e.dateIso === selectedIso)
+        .sort((a, b) => (a.timeIst ?? "").localeCompare(b.timeIst ?? "")),
+    [events, selectedIso]
   );
 
-  const handleMonthChange = (nextIdx: number) => {
-    setMonthIdx(nextIdx);
-    const targetMonth = MONTHS[nextIdx];
-    const firstEvent = events.find((e) =>
-      e.dateIso.startsWith(
-        `${targetMonth.year}-${String(targetMonth.monthIndex + 1).padStart(2, "0")}`
-      )
-    );
+  const handleMonthShift = (delta: number) => {
+    const next = shiftMonth(cursor.year, cursor.monthIndex, delta);
+    setCursor(next);
+    const nextMeta = getIstMonthMeta(next.year, next.monthIndex, locale);
+    const firstEvent = events
+      .filter((e) => e.dateIso.startsWith(nextMeta.ymPrefix))
+      .sort((a, b) => a.dateIso.localeCompare(b.dateIso))[0];
     setSelectedIso(
-      firstEvent?.dateIso ?? toIso(targetMonth.year, targetMonth.monthIndex, 1)
+      firstEvent?.dateIso ?? toIso(next.year, next.monthIndex, 1)
     );
   };
 
@@ -82,7 +93,7 @@ export function ExamCalendar({
     <section
       id="exam-calendar"
       aria-labelledby="calendar-heading"
-      className="flex flex-col rounded-lg border border-border bg-card p-5"
+      className="flex flex-col rounded-lg border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3.5">
         <div>
@@ -92,142 +103,152 @@ export function ExamCalendar({
           >
             {locale === "gu" ? "પરીક્ષા કેલેન્ડર" : "Exam Calendar"}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            {locale === "gu" ? currentMonth.labelGu : currentMonth.label}
-          </p>
+          <p className="text-xs text-muted-foreground">{currentMonth.label}</p>
         </div>
 
         <div className="flex items-center gap-1.5">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon-sm"
-            disabled={monthIdx === 0}
-            onClick={() => handleMonthChange(0)}
+            onClick={() => handleMonthShift(-1)}
             aria-label="Previous month"
+            className="min-h-9 min-w-9"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon-sm"
-            disabled={monthIdx === MONTHS.length - 1}
-            onClick={() => handleMonthChange(1)}
+            onClick={() => handleMonthShift(1)}
             aria-label="Next month"
+            className="min-h-9 min-w-9"
           >
             <ChevronRight className="size-4" aria-hidden="true" />
           </Button>
+          <Link
+            href="/exams/calendar"
+            className="inline-flex min-h-9 items-center rounded-md border border-control-border/60 bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {locale === "gu" ? "સંપૂર્ણ કેલેન્ડર" : "Full calendar"}
+          </Link>
         </div>
       </div>
 
-      {/* Compact monthly grid */}
-      <div className="mt-3.5 grid grid-cols-7 gap-1 text-center">
-        {WEEKDAYS.map((day) => (
-          <div
-            key={day}
-            className="py-1 font-mono text-[11px] font-medium text-muted-foreground"
-          >
-            {day}
-          </div>
-        ))}
-
-        {Array.from({ length: currentMonth.startOffset }).map((_, i) => (
-          <div key={`empty-${i}`} className="h-9" />
-        ))}
-
-        {Array.from({ length: currentMonth.days }).map((_, idx) => {
-          const day = idx + 1;
-          const iso = toIso(currentMonth.year, currentMonth.monthIndex, day);
-          const dayEvents = monthEvents.filter((e) => e.dateIso === iso);
-          const isSelected = selectedIso === iso;
-          const isToday = iso === "2026-12-08";
-
-          return (
-            <button
-              key={iso}
-              type="button"
-              onClick={() => setSelectedIso(iso)}
-              aria-label={`${iso}${dayEvents.length ? `, ${dayEvents.length} event(s)` : ""}`}
-              aria-pressed={isSelected}
-              className={cn(
-                "relative flex h-9 flex-col items-center justify-center rounded-md font-mono text-xs transition-colors tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                isSelected
-                  ? "bg-primary font-semibold text-primary-foreground"
-                  : isToday
-                    ? "border border-brass bg-accent font-semibold text-foreground"
-                    : "text-foreground hover:bg-secondary"
-              )}
+      {/* Month grid on sm+, compact agenda fallback on narrow mobile */}
+      <div className="mt-3.5 hidden sm:block">
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {WEEKDAYS.map((day) => (
+            <div
+              key={day}
+              className="py-1 text-[11px] font-medium text-muted-foreground"
             >
-              <span>{day}</span>
-              {dayEvents.length > 0 ? (
-                <span className="mt-0.5 flex items-center gap-0.5">
-                  {dayEvents.slice(0, 2).map((ev) => (
-                    <span
-                      key={ev.id}
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        isSelected ? "bg-primary-foreground" : CATEGORY_DOT[ev.category]
-                      )}
-                    />
-                  ))}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
+              {day}
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-1">
+          {Array.from({ length: currentMonth.startOffset }).map((_, idx) => (
+            <div key={`empty-${idx}`} className="h-9" />
+          ))}
+
+          {Array.from({ length: currentMonth.days }).map((_, idx) => {
+            const day = idx + 1;
+            const iso = toIso(currentMonth.year, currentMonth.monthIndex, day);
+            const dayEvents = monthEvents.filter((e) => e.dateIso === iso);
+            const isSelected = iso === selectedIso;
+            const isToday = iso === todayIso;
+
+            return (
+              <button
+                key={iso}
+                type="button"
+                onClick={() => setSelectedIso(iso)}
+                aria-label={`${iso}${dayEvents.length ? `, ${dayEvents.length} events` : ""}`}
+                aria-pressed={isSelected}
+                className={cn(
+                  "flex h-9 flex-col items-center justify-center gap-0.5 rounded-md border text-xs font-mono tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isSelected
+                    ? "border-primary bg-primary font-semibold text-primary-foreground"
+                    : isToday
+                      ? "border-brass bg-accent/60 font-semibold text-foreground"
+                      : "border-transparent text-foreground hover:bg-hover"
+                )}
+              >
+                <span>{day}</span>
+                {dayEvents.length > 0 ? (
+                  <span className="flex items-center gap-0.5">
+                    {dayEvents.slice(0, 3).map((ev) => (
+                      <span
+                        key={ev.id}
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          isSelected
+                            ? "bg-primary-foreground"
+                            : CATEGORY_DOT[ev.category]
+                        )}
+                      />
+                    ))}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Selected date events */}
+      {/* Selected day events (or month agenda on mobile) */}
       <div className="mt-4 flex flex-col gap-2 border-t border-border-subtle pt-3.5">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
-            {selectedIso}
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
+            {selectedIso} (IST)
           </span>
-          <Link
-            href="/exams/calendar"
-            className="text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-          >
-            {locale === "gu" ? "પૂર્ણ કેલેન્ડર" : "Full schedule"}
-          </Link>
+          <span className="text-xs text-muted-foreground">
+            {selectedEvents.length} {locale === "gu" ? "કાર્યક્રમ" : "events"}
+          </span>
         </div>
 
         {selectedEvents.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             {locale === "gu"
-              ? "પસંદ કરેલી તારીખે કોઈ પરીક્ષા કે અંતિમ તારીખ નથી."
-              : "No scheduled exam or deadline on this date."}
+              ? "પસંદ કરેલ તારીખે કોઈ પરીક્ષા કે અંતિમ તારીખ નથી."
+              : "No exam or deadline scheduled on this date."}
           </p>
         ) : (
           <div className="flex flex-col gap-2">
             {selectedEvents.map((ev) => (
               <div
                 key={ev.id}
-                className="flex items-start justify-between gap-2 rounded-md border border-border-subtle bg-background p-2.5 text-xs"
+                className="flex items-start justify-between gap-2 rounded-md border border-border-subtle bg-background p-2.5"
               >
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="font-medium text-foreground">
+                  <span className="text-xs font-semibold text-foreground">
                     {locale === "gu" ? ev.titleGu : ev.title}
                   </span>
-                  <span className="text-muted-foreground">
-                    {ev.authority}
-                    {ev.timeIst ? ` · ${ev.timeIst}` : ""}
-                  </span>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Badge variant={ev.confirmed ? "success" : "warning"}>
-                    {ev.confirmed
-                      ? locale === "gu"
-                        ? "નિશ્ચિત"
-                        : "Confirmed"
-                      : locale === "gu"
-                        ? "સંભવિત"
-                        : "Tentative"}
-                  </Badge>
                   <span className="text-[11px] text-muted-foreground">
-                    {CATEGORY_LABELS[locale][ev.category]}
+                    {ev.authority}
+                    {ev.timeIst ? ` · ${ev.timeIst} IST` : ""}
                   </span>
                 </div>
+                <Badge
+                  variant={
+                    ev.status === "cancelled"
+                      ? "danger"
+                      : ev.confirmed
+                        ? "success"
+                        : "warning"
+                  }
+                >
+                  {ev.status === "cancelled"
+                    ? "Cancelled"
+                    : ev.status === "postponed"
+                      ? "Postponed"
+                      : ev.confirmed
+                        ? "Confirmed"
+                        : "Tentative"}
+                </Badge>
               </div>
             ))}
           </div>
@@ -235,13 +256,15 @@ export function ExamCalendar({
       </div>
 
       {/* Legend */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-subtle pt-3 text-[11px] text-muted-foreground">
-        {(["application", "fee", "admit_card", "exam"] as const).map((cat) => (
-          <span key={cat} className="inline-flex items-center gap-1.5">
-            <span className={cn("size-2 rounded-full", CATEGORY_DOT[cat])} />
-            <span>{CATEGORY_LABELS[locale][cat]}</span>
-          </span>
-        ))}
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border-subtle pt-3 text-[11px] text-muted-foreground">
+        {(Object.keys(CATEGORY_DOT) as CalendarEventItem["category"][]).map(
+          (cat) => (
+            <span key={cat} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-2 rounded-full", CATEGORY_DOT[cat])} />
+              <span>{CATEGORY_LABELS[locale][cat]}</span>
+            </span>
+          )
+        )}
       </div>
     </section>
   );

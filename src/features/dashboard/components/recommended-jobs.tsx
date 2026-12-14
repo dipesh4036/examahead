@@ -1,22 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Bookmark, ExternalLink, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Bookmark, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { EligibilityBadge } from "@/components/shared/status-badges";
+import {
+  EligibilityBadge,
+  RecruitmentStatusBadge,
+} from "@/components/shared/status-badges";
 import { EmptyState } from "@/components/shared/state-panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import type {
   DepartmentCode,
@@ -40,46 +34,32 @@ export function RecommendedJobs({
     locale,
     departmentFilter,
     setDepartmentFilter,
-    eligibilityFilter,
-    setEligibilityFilter,
-    savedOnly,
-    setSavedOnly,
     bookmarkedIds,
     toggleBookmark,
-    selectedJobId,
-    setSelectedJobId,
   } = useDashboard();
 
   const filteredJobs = jobs.filter((job) => {
     if (departmentFilter !== "ALL" && job.department !== departmentFilter) {
       return false;
     }
-    if (eligibilityFilter !== "ALL" && job.eligibility !== eligibilityFilter) {
-      return false;
-    }
-    if (savedOnly && !bookmarkedIds.includes(job.id)) {
-      return false;
-    }
     return true;
   });
-
-  const activeJob = jobs.find((j) => j.id === selectedJobId) ?? null;
 
   return (
     <section
       id="recommended-jobs"
       aria-labelledby="jobs-heading"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:p-5"
     >
-      <div className="flex flex-col justify-between gap-3 border-b border-border-subtle pb-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-3 border-b border-border-subtle pb-3.5 lg:flex-row lg:items-center">
         <div>
           <h2 id="jobs-heading" className="text-base font-semibold text-foreground">
-            {locale === "gu" ? "ભલામણ કરેલ ભરતીઓ" : "Recommended Recruitment"}
+            {locale === "gu" ? "મુખ્ય ભરતીઓ" : "Relevant Recruitments"}
           </h2>
           <p className="text-xs text-muted-foreground">
             {locale === "gu"
-              ? "તમારી પ્રોફાઇલ અને પસંદગીના બોર્ડ મુજબ (નમૂનારૂપ ડેટા)"
-              : "Matched to your profile and followed Gujarat boards"}
+              ? "ખુલ્લી ભરતીઓ અને પાત્રતા અનુસાર પ્રાધાન્યક્રમ"
+              : "Prioritized by open application status and eligibility check"}
           </p>
         </div>
 
@@ -99,247 +79,148 @@ export function RecommendedJobs({
               </Button>
             );
           })}
-          <Button
-            type="button"
-            size="sm"
-            variant={savedOnly ? "secondary" : "outline"}
-            onClick={() => setSavedOnly(!savedOnly)}
-            aria-pressed={savedOnly}
-          >
-            <Bookmark
-              className={cn("size-3.5", savedOnly && "fill-primary text-primary")}
-              aria-hidden="true"
-            />
-            <span>
-              {locale === "gu" ? "સાચવેલી" : "Saved"} ({bookmarkedIds.length})
-            </span>
-          </Button>
         </div>
       </div>
 
-      {eligibilityFilter !== "ALL" ? (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-secondary/60 px-3 py-2 text-xs">
-          <span>
-            Filtered by eligibility:{" "}
-            <strong className="font-semibold">
-              {eligibilityFilter.replace("_", " ")}
-            </strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setEligibilityFilter("ALL")}
-            className="inline-flex items-center gap-1 font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-          >
-            <X className="size-3.5" aria-hidden="true" />
-            <span>Clear</span>
-          </button>
-        </div>
-      ) : null}
+      <div className="flex flex-col divide-y divide-border-subtle">
+        {filteredJobs.length === 0 ? (
+          <EmptyState
+            title={locale === "gu" ? "કોઈ ભરતી મળી નથી" : "No recruitments in this board"}
+            description={
+              locale === "gu"
+                ? "અન્ય બોર્ડ પસંદ કરો અથવા બધી ભરતીઓ જુઓ."
+                : "Select All boards or browse the full Jobs directory."
+            }
+            actionLabel={departmentFilter !== "ALL" ? "Show All" : undefined}
+            onAction={
+              departmentFilter !== "ALL"
+                ? () => setDepartmentFilter("ALL")
+                : undefined
+            }
+            className="border-0 p-3"
+          />
+        ) : (
+          filteredJobs.map((job) => {
+            const isSaved = bookmarkedIds.includes(job.id);
+            const hasUnknownMeta =
+              job.vacancies === null ||
+              job.salary === null ||
+              job.qualification === null ||
+              job.lastDate === null;
 
-      {filteredJobs.length === 0 ? (
-        <EmptyState
-          title={
-            locale === "gu"
-              ? "કોઈ ભરતી મળી નથી"
-              : "No matching recruitment found"
-          }
-          description={
-            locale === "gu"
-              ? "બધી ભરતીઓ જોવા માટે ફિલ્ટર રીસેટ કરો."
-              : "Adjust department, eligibility, or saved filters to see all available mock posts."
-          }
-          actionLabel={locale === "gu" ? "ફિલ્ટર રીસેટ કરો" : "Reset filters"}
-          onAction={() => {
-            setDepartmentFilter("ALL");
-            setEligibilityFilter("ALL");
-            setSavedOnly(false);
-          }}
-        />
-      ) : (
-        <div className="flex flex-col divide-y divide-border-subtle">
-          {filteredJobs.map((job) => {
-            const isBookmarked = bookmarkedIds.includes(job.id);
             return (
               <article
                 key={job.id}
-                className="flex flex-col justify-between gap-4 py-4 first:pt-1 last:pb-1 lg:flex-row lg:items-center"
+                className="flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1"
               >
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="neutral">{job.department}</Badge>
+                    {job.status ? <RecruitmentStatusBadge status={job.status} /> : null}
                     <EligibilityBadge state={job.eligibility} />
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {job.adNumber}
-                    </span>
-                  </div>
-
-                  <h3 className="text-sm font-semibold text-foreground md:text-base">
-                    {locale === "gu" ? job.titleGu : job.title}
-                  </h3>
-
-                  <p className="text-xs text-muted-foreground">{job.authority}</p>
-
-                  <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-                    <span>
-                      <strong className="font-medium text-foreground">
-                        {locale === "gu" ? "લાયકાત:" : "Qualification:"}
-                      </strong>{" "}
-                      {locale === "gu" ? job.qualificationGu : job.qualification}
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      <strong className="font-sans font-medium text-foreground">
-                        {locale === "gu" ? "જગ્યાઓ:" : "Vacancies:"}
-                      </strong>{" "}
-                      {job.vacancies}
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      <strong className="font-sans font-medium text-foreground">
-                        {locale === "gu" ? "પગાર:" : "Pay:"}
-                      </strong>{" "}
-                      {job.salary}
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      <strong className="font-sans font-medium text-foreground">
-                        {locale === "gu" ? "અંતિમ તારીખ:" : "Last date:"}
-                      </strong>{" "}
-                      {job.lastDate}
-                    </span>
+                    {job.adNumber ? (
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                        {job.adNumber}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-pressed={isBookmarked}
-                    aria-label={
-                      isBookmarked
-                        ? `Remove bookmark for ${job.title}`
-                        : `Bookmark ${job.title}`
-                    }
-                    onClick={() => toggleBookmark(job.id)}
-                  >
-                    <Bookmark
-                      className={cn(
-                        "size-4",
-                        isBookmarked && "fill-primary text-primary"
-                      )}
-                      aria-hidden="true"
-                    />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelectedJobId(job.id)}
-                  >
-                    {locale === "gu" ? "વિગતો જુઓ" : "View details"}
-                  </Button>
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <Link
+                      href={`/jobs/${job.slug}`}
+                      className="text-sm font-semibold text-foreground hover:text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {locale === "gu" ? job.titleGu : job.title}
+                    </Link>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      {job.vacancies !== null ? (
+                        <span>
+                          <strong className="font-mono font-medium text-foreground tabular-nums">
+                            {job.vacancies}
+                          </strong>{" "}
+                          {locale === "gu" ? "જગ્યાઓ" : "vacancies"}
+                        </span>
+                      ) : null}
+                      {job.lastDate ? (
+                        <span>
+                          {locale === "gu" ? "અંતિમ તારીખ: " : "Deadline: "}
+                          <strong className="font-mono font-medium text-foreground tabular-nums">
+                            {job.lastDate}
+                          </strong>
+                        </span>
+                      ) : null}
+                      {job.salary ? (
+                        <span>{job.salary}</span>
+                      ) : null}
+                      {job.qualification ? (
+                        <span>{locale === "gu" ? job.qualificationGu ?? job.qualification : job.qualification}</span>
+                      ) : null}
+                    </div>
+
+                    {hasUnknownMeta ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        {locale === "gu"
+                          ? "અધૂરી વિગતો સત્તાવાર PDF માંથી ચકાસો."
+                          : "Remaining vacancy, salary, or date fields pending official PDF verification."}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleBookmark(job.id)}
+                      aria-label={isSaved ? "Remove bookmark" : "Save job"}
+                      aria-pressed={isSaved}
+                      className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
+                    >
+                      <Bookmark
+                        className={cn(
+                          "size-4",
+                          isSaved && "fill-brass text-brass-text"
+                        )}
+                        aria-hidden="true"
+                      />
+                    </Button>
+                    <a
+                      href={job.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open official source for ${job.title}`}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-md border border-control-border/60 bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                    >
+                      <span>{locale === "gu" ? "સત્તાવાર" : "Source"}</span>
+                      <ExternalLink className="size-3" aria-hidden="true" />
+                    </a>
+                    <Link
+                      href={`/jobs/${job.slug}`}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                    >
+                      <span>{locale === "gu" ? "વિગતો" : "Details"}</span>
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
               </article>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
+      </div>
 
-      {/* Recruitment Detail Modal */}
-      <Dialog
-        open={Boolean(activeJob)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedJobId(null);
-        }}
-      >
-        <DialogContent closeLabel="Close recruitment details">
-          {activeJob ? (
-            <>
-              <DialogHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="neutral">{activeJob.department}</Badge>
-                  <EligibilityBadge state={activeJob.eligibility} />
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {activeJob.adNumber}
-                  </span>
-                </div>
-                <DialogTitle className="pt-1">
-                  {locale === "gu" ? activeJob.titleGu : activeJob.title}
-                </DialogTitle>
-                <DialogDescription>{activeJob.authority}</DialogDescription>
-              </DialogHeader>
-              <DialogBody className="flex flex-col gap-4 text-sm">
-                <div className="grid grid-cols-2 gap-3 rounded-md border border-border bg-background p-3.5">
-                  <div>
-                    <span className="block text-xs text-muted-foreground">
-                      Vacancies
-                    </span>
-                    <span className="font-mono font-semibold tabular-nums">
-                      {activeJob.vacancies}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-xs text-muted-foreground">Pay</span>
-                    <span className="font-mono font-medium tabular-nums">
-                      {activeJob.salary}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-xs text-muted-foreground">
-                      Application Deadline
-                    </span>
-                    <span className="font-mono text-xs font-medium tabular-nums">
-                      {activeJob.lastDate}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-xs text-muted-foreground">
-                      Fee Deadline
-                    </span>
-                    <span className="font-mono text-xs font-medium tabular-nums">
-                      {activeJob.feeDate}
-                    </span>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="block text-xs text-muted-foreground">
-                      Exam Date
-                    </span>
-                    <span className="font-mono text-xs font-medium tabular-nums">
-                      {activeJob.examDate}
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs font-semibold text-foreground">
-                    Qualification &amp; Informational Eligibility Note
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {locale === "gu"
-                      ? activeJob.qualificationGu
-                      : activeJob.qualification}
-                  </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                    {locale === "gu"
-                      ? activeJob.eligibilityReasonGu
-                      : activeJob.eligibilityReason}
-                  </p>
-                </div>
-              </DialogBody>
-              <DialogFooter className="justify-between">
-                <a
-                  href={activeJob.officialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-brass-text hover:underline"
-                >
-                  <span>Official Portal</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-                <DialogClose render={<Button variant="outline">Close</Button>} />
-              </DialogFooter>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <div className="flex justify-end border-t border-border-subtle pt-3">
+        <Link
+          href="/jobs"
+          className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-link hover:underline"
+        >
+          <span>{locale === "gu" ? "બધી ભરતીઓ જુઓ" : "Browse all recruitments"}</span>
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
     </section>
   );
 }

@@ -1,38 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, CheckCircle2, HelpCircle, XCircle } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, HelpCircle, UserCheck, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { EligibilityState } from "@/components/shared/status-badges";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import type { EligibilitySummaryItem } from "@/features/dashboard/types";
-
-const DEFAULT_SUMMARY: EligibilitySummaryItem[] = [
-  {
-    state: "eligible",
-    label: "Eligible",
-    labelGu: "પાત્ર",
-    count: 0,
-    note: "Known mandatory criteria satisfied",
-    noteGu: "જાણીતી ફરજિયાત શરતો પૂર્ણ",
-  },
-  {
-    state: "needs_verification",
-    label: "Needs Verification",
-    labelGu: "ચકાસણી જરૂરી",
-    count: 0,
-    note: "Complete profile or verify official PDF",
-    noteGu: "પ્રોફાઇલ પૂર્ણ કરો અથવા સત્તાવાર PDF તપાસો",
-  },
-  {
-    state: "not_eligible",
-    label: "Not Eligible",
-    labelGu: "અપાત્ર",
-    count: 0,
-    note: "Unmet mandatory age or degree rule",
-    noteGu: "વય અથવા ડિગ્રીની શરત પૂર્ણ નથી",
-  },
-];
 
 const STATE_STYLES: Record<
   EligibilityState,
@@ -53,25 +27,19 @@ const STATE_STYLES: Record<
 };
 
 export function EligibilityOverview({
-  summary = DEFAULT_SUMMARY,
+  summary = [],
+  scopedTotalCount = 0,
 }: {
   summary?: EligibilitySummaryItem[];
+  scopedTotalCount?: number;
 }) {
-  const { locale, eligibilityFilter, setEligibilityFilter, setSavedOnly } =
-    useDashboard();
-
-  const handleOpenFiltered = (state: EligibilityState) => {
-    setSavedOnly(false);
-    setEligibilityFilter(eligibilityFilter === state ? "ALL" : state);
-    document
-      .querySelector("#recommended-jobs")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const { locale, profile } = useDashboard();
+  const profileIncomplete = !profile.dob || profile.qualifications.length === 0;
 
   return (
     <section
       aria-labelledby="eligibility-heading"
-      className="flex flex-col justify-between rounded-lg border border-border bg-card p-5"
+      className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-col gap-0.5 border-b border-border-subtle pb-3.5">
         <h2
@@ -82,53 +50,74 @@ export function EligibilityOverview({
         </h2>
         <p className="text-xs text-muted-foreground">
           {locale === "gu"
-            ? "પ્રોફાઇલ આધારિત માહિતીપ્રદ અંદાજ (ગેરંટી નથી)"
-            : "Informational estimate from profile — not guaranteed eligibility"}
+            ? `${scopedTotalCount} સક્રિય ભરતીઓ પર આધારિત માહિતીપ્રદ અંદાજ (ગેરંટી નથી)`
+            : `Informational check across ${scopedTotalCount} active recruitments — verify official PDFs`}
         </p>
       </div>
 
-      <div className="mt-3.5 flex flex-col divide-y divide-border-subtle">
-        {summary.map((item) => {
-          const style = STATE_STYLES[item.state];
-          const isSelected = eligibilityFilter === item.state;
-          return (
-            <button
-              key={item.state}
-              type="button"
-              onClick={() => handleOpenFiltered(item.state)}
-              aria-pressed={isSelected}
-              className={cn(
-                "group flex items-center justify-between gap-3 py-3 text-left transition-colors first:pt-1 last:pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm",
-                isSelected && "bg-accent/60 px-2 -mx-2"
-              )}
-            >
-              <div className="flex min-w-0 items-start gap-2.5">
-                <span className={cn("mt-0.5 rounded-sm p-1", style.badgeClass)}>
+      <div className="mt-3 flex flex-col divide-y divide-border-subtle">
+        {summary.length === 0 ? (
+          <p className="py-4 text-xs text-muted-foreground">
+            {locale === "gu"
+              ? "હાલમાં કોઈ ભરતી રેકોર્ડ ઉપલબ્ધ નથી."
+              : "No active recruitments available for eligibility evaluation."}
+          </p>
+        ) : (
+          summary.map((item) => {
+            const style = STATE_STYLES[item.state];
+            return (
+              <Link
+                key={item.state}
+                href={`/jobs?eligibility=${item.state}`}
+                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex min-w-0 items-center gap-3">
                   {style.icon}
-                </span>
-                <div className="flex min-w-0 flex-col">
-                  <span className="text-sm font-semibold text-foreground">
-                    {locale === "gu" ? item.labelGu : item.label}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {locale === "gu" ? item.noteGu : item.note}
-                  </span>
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-sm font-medium text-foreground">
+                      {locale === "gu" ? item.labelGu : item.label}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {locale === "gu" ? item.noteGu : item.note}
+                    </span>
+                  </div>
                 </div>
-              </div>
-
-              <span className="inline-flex shrink-0 items-center gap-2">
-                <span className="font-mono text-base font-semibold text-foreground tabular-nums">
-                  {item.count}
-                </span>
-                <ArrowRight
-                  className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </span>
-            </button>
-          );
-        })}
+                <div className="flex shrink-0 items-center gap-2">
+                  <span
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums",
+                      style.badgeClass
+                    )}
+                  >
+                    {item.count}
+                  </span>
+                  <ArrowRight
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </div>
+              </Link>
+            );
+          })
+        )}
       </div>
+
+      {profileIncomplete ? (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-secondary/60 px-3 py-2.5 text-xs">
+          <span className="text-muted-foreground">
+            {locale === "gu"
+              ? "સચોટ તપાસ માટે જન્મ તારીખ અને લાયકાત ઉમેરો."
+              : "Add date of birth and qualification for personalized checks."}
+          </span>
+          <Link
+            href="/me/profile"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-link hover:underline"
+          >
+            <UserCheck className="size-3.5" aria-hidden="true" />
+            <span>{locale === "gu" ? "પ્રોફાઇલ" : "Update profile"}</span>
+          </Link>
+        </div>
+      ) : null}
     </section>
   );
 }

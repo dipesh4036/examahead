@@ -24,6 +24,9 @@ import type {
 export const DashboardShell = ApplicationShell;
 
 export interface DashboardInitialData {
+  userName?: string | null;
+  scopedTotalCount?: number;
+  hasTrackedExams?: boolean;
   deadlines?: DeadlineItem[];
   eligibilitySummary?: EligibilitySummaryItem[];
   jobs?: RecruitmentJobItem[];
@@ -38,17 +41,21 @@ export function DashboardContent({
   initialData?: DashboardInitialData;
 }) {
   const { locale } = useDashboard();
+  const urgentCount = (initialData?.deadlines ?? []).filter((d) => d.urgent).length;
 
   return (
     <PageContainer lang={locale} className="flex flex-col gap-6">
-      <WelcomeBanner />
+      <WelcomeBanner userName={initialData?.userName} urgentCount={urgentCount} />
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <UpcomingDeadlinesPanel deadlines={initialData?.deadlines} />
         </div>
         <div className="lg:col-span-5">
-          <EligibilityOverview summary={initialData?.eligibilitySummary} />
+          <EligibilityOverview
+            summary={initialData?.eligibilitySummary}
+            scopedTotalCount={initialData?.scopedTotalCount}
+          />
         </div>
       </div>
 
@@ -67,7 +74,10 @@ export function DashboardContent({
         </div>
         <div className="flex flex-col gap-6 lg:col-span-5">
           <ApplicationsOverview />
-          <PreparationOverview exams={initialData?.followedExams} />
+          <PreparationOverview
+            exams={initialData?.followedExams}
+            hasTrackedExams={initialData?.hasTrackedExams}
+          />
         </div>
       </div>
     </PageContainer>

@@ -1,4 +1,7 @@
-import type { EligibilityState } from "@/components/shared/status-badges";
+import type {
+  EligibilityState,
+  RecruitmentStatus,
+} from "@/components/shared/status-badges";
 
 export type DashboardLocale = "en" | "gu";
 
@@ -6,16 +9,19 @@ export type DepartmentCode = "ALL" | "GPSC" | "GSSSB" | "GPSSB" | "OTHER";
 
 export interface DeadlineItem {
   id: string;
+  slug?: string;
+  targetJobId?: string;
   title: string;
   titleGu: string;
   authority: string;
   adNumber: string;
   kind: "application" | "fee" | "exam";
+  dueDateIso?: string;
   dueDateLabel: string;
   dueDateLabelGu: string;
   daysRemaining: number;
   urgent: boolean;
-  targetJobId: string;
+  officialUrl?: string;
 }
 
 export interface EligibilitySummaryItem {
@@ -36,38 +42,45 @@ export interface CalendarEventItem {
   authority: string;
   category: "exam" | "application" | "admit_card" | "fee";
   confirmed: boolean;
+  status?: "confirmed" | "tentative" | "postponed" | "cancelled";
   timeIst?: string;
 }
 
 export interface RecruitmentJobItem {
   id: string;
+  slug?: string;
   title: string;
   titleGu: string;
   authority: string;
   department: Exclude<DepartmentCode, "ALL">;
   adNumber: string;
-  qualification: string;
-  qualificationGu: string;
-  vacancies: string;
-  salary: string;
+  status?: RecruitmentStatus;
+  qualification: string | null;
+  qualificationGu: string | null;
+  vacancies: number | string | null;
+  salary: string | null;
   eligibility: EligibilityState;
   eligibilityReason: string;
   eligibilityReasonGu: string;
-  lastDate: string;
-  feeDate: string;
-  examDate: string;
+  lastDate: string | null;
+  feeDate: string | null;
+  examDate: string | null;
   officialUrl: string;
 }
 
 export type UpdateCategory =
   | "all"
+  | "new_recruitment"
   | "admit_card"
   | "result"
   | "answer_key"
-  | "corrigendum";
+  | "corrigendum"
+  | "exam_schedule"
+  | "doc_verification";
 
 export interface UpdateItem {
   id: string;
+  slug?: string;
   category: Exclude<UpdateCategory, "all">;
   typeLabel: string;
   typeLabelGu: string;
@@ -77,6 +90,7 @@ export interface UpdateItem {
   relatedExam: string;
   publishedTime: string;
   adNumber: string;
+  officialUrl?: string | null;
 }
 
 export interface ApplicationStageSummary {
@@ -90,12 +104,14 @@ export interface ApplicationStageSummary {
 
 export interface FollowedExamItem {
   id: string;
+  slug?: string;
   name: string;
   nameGu: string;
   authority: string;
-  nextMilestone: string;
-  nextMilestoneGu: string;
-  pyqRange: string;
+  nextMilestone: string | null;
+  nextMilestoneGu: string | null;
+  pyqRange?: string;
+  isTracked?: boolean;
 }
 
 export interface NotificationEntry {

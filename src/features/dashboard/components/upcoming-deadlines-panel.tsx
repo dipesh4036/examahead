@@ -1,8 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpRight, Clock } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Clock, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/shared/state-panels";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import type { DeadlineItem } from "@/features/dashboard/types";
 
@@ -16,94 +19,122 @@ export function UpcomingDeadlinesPanel({
 }: {
   deadlines?: DeadlineItem[];
 }) {
-  const { locale, setSelectedJobId } = useDashboard();
+  const { locale } = useDashboard();
 
   return (
     <section
       aria-labelledby="deadlines-heading"
-      className="flex flex-col justify-between rounded-lg border border-[#263C30] bg-[#263C30] p-5 text-[#F5F3E8] dark:border-[#2C3B32] dark:bg-[#182820]"
+      className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 sm:p-5"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-[#F5F3E8]/15 pb-3.5">
+      <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-3.5">
         <div className="flex flex-col gap-0.5">
           <h2
             id="deadlines-heading"
-            className="text-base font-semibold text-[#F5F3E8]"
+            className="text-base font-semibold text-foreground"
           >
-            {locale === "gu" ? "આગામી અંતિમ તારીખો" : "Upcoming Deadlines"}
+            {locale === "gu" ? "આગામી અંતિમ તારીખો" : "Priority Deadlines"}
           </h2>
-          <p className="text-xs text-[#D4D9CC]">
+          <p className="text-xs text-muted-foreground">
             {locale === "gu"
-              ? "તાત્કાલિક અરજી, ફી અને પરીક્ષાની તારીખો"
-              : "Urgent application, fee, and exam dates"}
+              ? "નજીકની અરજી અને પરીક્ષાની તારીખો (IST)"
+              : "Sorted by earliest confirmed or extracted IST deadline"}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-md border border-[#B59B62]/50 bg-[#B59B62]/15 px-2 py-0.5 font-mono text-[11px] font-medium text-[#E8D5A7]">
+        <Badge variant="neutral" className="font-mono tabular-nums">
           <Clock className="size-3" aria-hidden="true" />
           <span>IST</span>
-        </span>
+        </Badge>
       </div>
 
-      <div className="mt-3.5 flex flex-col divide-y divide-[#F5F3E8]/12">
+      <div className="mt-3 flex flex-col divide-y divide-border-subtle">
         {deadlines.length === 0 ? (
-          <p className="py-4 text-xs text-[#D4D9CC]">
-            {locale === "gu"
-              ? "હાલમાં કોઈ તાત્કાલિક અંતિમ તારીખ ઉપલબ્ધ નથી."
-              : "No upcoming deadlines recorded yet."}
-          </p>
+          <EmptyState
+            title={
+              locale === "gu"
+                ? "કોઈ આગામી અંતિમ તારીખ નથી"
+                : "No upcoming deadlines"
+            }
+            description={
+              locale === "gu"
+                ? "હાલમાં કોઈ ખુલ્લી અરજીની અંતિમ તારીખ નોંધાયેલ નથી."
+                : "No active application deadlines with confirmed IST dates are currently open."
+            }
+            className="border-0 p-3"
+          />
         ) : (
-        deadlines.map((item) => (
-          <div
-            key={item.id}
-            className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-          >
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium",
-                    item.urgent
-                      ? "bg-[#B59B62] text-[#151E19]"
-                      : "bg-[#F5F3E8]/12 text-[#ECEAE0]"
-                  )}
-                >
-                  {KIND_LABELS[locale][item.kind]}
-                </span>
-                <span className="font-mono text-[11px] text-[#D4D9CC] tabular-nums">
-                  {item.authority} {item.adNumber}
-                </span>
+          deadlines.map((item) => {
+            const remainingLabel =
+              item.daysRemaining === 0
+                ? locale === "gu"
+                  ? "આજે અંતિમ"
+                  : "Due today"
+                : locale === "gu"
+                  ? `${item.daysRemaining} દિવસ બાકી`
+                  : `${item.daysRemaining}d left`;
+
+            return (
+              <div
+                key={item.id}
+                className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-0"
+              >
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={item.urgent ? "warning" : "neutral"}>
+                      {KIND_LABELS[locale][item.kind]}
+                    </Badge>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {item.authority} {item.adNumber}
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/jobs/${item.slug}`}
+                    className="inline-flex min-h-6 items-center gap-1 rounded-sm text-sm font-medium text-foreground hover:text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="line-clamp-2">
+                      {locale === "gu" ? item.titleGu : item.title}
+                    </span>
+                  </Link>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    <span className="font-mono tabular-nums">
+                      {locale === "gu" ? item.dueDateLabelGu : item.dueDateLabel}
+                    </span>
+                    <a
+                      href={item.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-8 items-center gap-1 font-medium text-link hover:underline"
+                    >
+                      <span>{locale === "gu" ? "સત્તાવાર લિંક" : "Official portal"}</span>
+                      <ExternalLink className="size-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <span
+                    className={cn(
+                      "rounded-md px-2 py-0.5 font-mono text-xs font-semibold tabular-nums",
+                      item.urgent
+                        ? "bg-warning text-warning-foreground"
+                        : "bg-secondary text-secondary-foreground"
+                    )}
+                  >
+                    {remainingLabel}
+                  </span>
+                  <Link
+                    href={`/jobs/${item.slug}`}
+                    aria-label={`View details for ${item.title}`}
+                    className="inline-flex min-h-8 items-center gap-0.5 text-xs font-medium text-link hover:underline"
+                  >
+                    <span>{locale === "gu" ? "વિગતો" : "Details"}</span>
+                    <ArrowUpRight className="size-3" aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedJobId(item.targetJobId)}
-                className="group inline-flex items-center gap-1 text-left text-sm font-medium text-[#F5F3E8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B59B62] rounded-sm"
-              >
-                <span className="line-clamp-1">
-                  {locale === "gu" ? item.titleGu : item.title}
-                </span>
-                <ArrowUpRight
-                  className="size-3.5 shrink-0 text-[#B59B62] transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </button>
-
-              <span className="font-mono text-xs text-[#D4D9CC] tabular-nums">
-                {locale === "gu" ? item.dueDateLabelGu : item.dueDateLabel}
-              </span>
-            </div>
-
-            <div className="shrink-0 text-right">
-              <span
-                className={cn(
-                  "font-mono text-xs font-semibold tabular-nums",
-                  item.urgent ? "text-[#E8D5A7]" : "text-[#D4D9CC]"
-                )}
-              >
-                {item.daysRemaining}d left
-              </span>
-            </div>
-          </div>
-        ))
+            );
+          })
         )}
       </div>
     </section>

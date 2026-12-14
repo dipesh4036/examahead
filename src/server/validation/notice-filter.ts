@@ -1,6 +1,9 @@
 export const NON_RECRUITMENT_TITLE_TERMS = [
   "opt - out",
+  "opt – out",
+  "opt — out",
   "opt-out",
+  "opt–out",
   "final key",
   "answer key",
   "provisional key",
@@ -19,6 +22,12 @@ export const NON_RECRUITMENT_TITLE_TERMS = [
 ] as const;
 
 export function isNonRecruitmentNoticeTitle(title: string): boolean {
-  const lower = title.toLowerCase();
-  return NON_RECRUITMENT_TITLE_TERMS.some((term) => lower.includes(term));
+  const normalized = title
+    .toLowerCase()
+    .replace(/[\u2012\u2013\u2014\u2015]/g, "-")
+    .replace(/\s+/g, " ");
+  return NON_RECRUITMENT_TITLE_TERMS.some((term) => {
+    const normTerm = term.replace(/[\u2012\u2013\u2014\u2015]/g, "-");
+    return normalized.includes(normTerm);
+  });
 }
