@@ -14,6 +14,90 @@ const QUAL_RANK: Record<QualificationLevel, number> = {
   postgraduate: 4,
 };
 
+const SPECIALIZATION_SYNONYM_GROUPS: string[][] = [
+  ["it", "information technology"],
+  ["cs", "cse", "computer science", "computer engineering", "computer applications", "bca", "mca"],
+  ["llb", "law", "bachelor of laws"],
+  ["bcom", "commerce", "mcom"],
+  ["be", "btech", "engineering"],
+  ["civil", "civil engineering"],
+  ["mechanical", "mechanical engineering"],
+  ["electrical", "electrical engineering"],
+  ["mbbs", "medical", "medicine"],
+  ["bsc", "science", "msc"],
+  ["ba", "arts", "ma"],
+];
+
+function normalizeSpecString(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/\./g, "")
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tokenizeSpec(raw: string): string[] {
+  const norm = normalizeSpecString(raw);
+  return norm ? norm.split(" ") : [];
+}
+
+function hasPhraseTokens(textTokens: string[], phrase: string): boolean {
+  const phraseTokens = phrase.split(" ");
+  if (phraseTokens.length === 0 || phraseTokens.length > textTokens.length) {
+    return false;
+  }
+  for (let i = 0; i <= textTokens.length - phraseTokens.length; i++) {
+    if (phraseTokens.every((pt, idx) => textTokens[i + idx] === pt)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function expandSpecForms(raw: string): Set<string> {
+  const norm = normalizeSpecString(raw);
+  const tokens = tokenizeSpec(raw);
+  const forms = new Set<string>([norm]);
+  for (const group of SPECIALIZATION_SYNONYM_GROUPS) {
+    if (group.some((alias) => alias === norm || hasPhraseTokens(tokens, alias))) {
+      for (const alias of group) forms.add(alias);
+    }
+  }
+  return forms;
+}
+
+/**
+ * Safe token-boundary and canonical-alias matching (avoids unsafe substring bugs
+ * such as "hospitality".includes("it")).
+ */
+export function matchSpecializationTokens(
+  userSpecs: string[],
+  requiredSpecs: string[]
+): boolean {
+  const userForms = userSpecs.map((u) => ({
+    norm: normalizeSpecString(u),
+    tokens: new Set(tokenizeSpec(u)),
+    expanded: expandSpecForms(u),
+  }));
+
+  return requiredSpecs.some((req) => {
+    const reqNorm = normalizeSpecString(req);
+    const reqTokens = tokenizeSpec(req);
+    const reqExpanded = expandSpecForms(req);
+    if (!reqNorm) return false;
+
+    return userForms.some((u) => {
+      if (u.expanded.has(reqNorm)) return true;
+      for (const alias of reqExpanded) {
+        if (u.expanded.has(alias)) return true;
+      }
+      // Every token of the required specialization must appear as an exact whole token in the user's specialization
+      return reqTokens.length > 0 && reqTokens.every((t) => u.tokens.has(t));
+    });
+  });
+}
+
 function calculateAgeOnDate(dobIso: string, cutoffIso: string): number | null {
   const dob = new Date(`${dobIso}T00:00:00Z`);
   const cutoff = new Date(`${cutoffIso}T00:00:00Z`);
@@ -142,9 +226,9 @@ export function evaluateCandidateEligibility(
         reason: `Requires specialization in ${rules.requiredSpecializations.join(" / ")}.`,
       });
     } else {
-      const normalizedUser = candidate.specializations.map((s) => s.toLowerCase());
-      const matches = rules.requiredSpecializations.some((req) =>
-        normalizedUser.some((u) => u.includes(req.toLowerCase()))
+      const matches = matchSpecializationTokens(
+        candidate.specializations,
+        rules.requiredSpecializations
       );
       checks.push({
         criterion: "Degree specialization",
@@ -266,9 +350,8 @@ export function evaluateCandidateEligibility(
         reason: `Verify ${rules.requiredCertifications.join(", ")} in your profile.`,
       });
     } else {
-      const userCerts = candidate.certifications.map((c) => c.toLowerCase());
       const missing = rules.requiredCertifications.filter(
-        (req) => !userCerts.some((uc) => uc.includes(req.toLowerCase()))
+        (req) => !matchSpecializationTokens(candidate.certifications, [req])
       );
       checks.push({
         criterion: "Required certifications",
@@ -279,6 +362,25 @@ export function evaluateCandidateEligibility(
             : `Verify ${missing.join(", ")} certificate equivalence against official PDF.`,
       });
     }
+  }
+
+  // 8. Language requirement
+  if (rules.languageReq) {
+    checks.push({
+      criterion: "Language proficiency",
+      status: "needs_verification",
+      reason: `Verify language requirement: ${rules.languageReq}`,
+    });
+  }
+
+  // 9. Provenance guard: never declare eligible from unverified mandatory rules
+  if (rules.mandatoryRulesVerified === false) {
+    checks.push({
+      criterion: "Official rule provenance",
+      status: "needs_verification",
+      reason:
+        "Mandatory eligibility rules are pending independent verification against the official notification PDF.",
+    });
   }
 
   let overallStatus: EligibilityState = "eligible";

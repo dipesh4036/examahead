@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGeminiConfigured } from "@/lib/env";
+import { LeaseConflictError } from "@/lib/errors";
+import { logEvent } from "@/lib/logger";
 import {
   computeSha256,
   extractRecruitmentFromPdfBytes,
@@ -58,6 +60,14 @@ export function normalizeAdNumber(
     return `${ojasMatch[3]}/${ojasMatch[1]}-${ojasMatch[2]}`;
   }
 
+  // Match PREFIX/YYYY-YY/NUM (e.g. GPSC/2026-27/18 -> 18/2026-27)
+  const prefixDashMatch = cleaned.match(
+    /^(?:GPSC|GSSSB|GPSSB|GPRB|OJAS|GPSC_OJAS)\/(\d{4}-\d{2})\/0*(\d{1,5})$/,
+  );
+  if (prefixDashMatch) {
+    return `${prefixDashMatch[2]}/${prefixDashMatch[1]}`;
+  }
+
   // Match NUM/YYYYYY (e.g. 468/202627)
   const compactMatch = cleaned.match(/^0*(\d{1,5})\/(\d{4})(\d{2})$/);
   if (compactMatch) {
@@ -107,6 +117,121 @@ export function deduplicateDiscoveredItems(
 }
 
 const INGESTION_LEASE_ID = "sync-sources";
+
+export function computeRetryBackoffMs(
+  attempts: number,
+  retryAfterSec?: number | null,
+  jitterFactor = Math.random()
+): number {
+  if (retryAfterSec && retryAfterSec > 0) {
+    return Math.min(retryAfterSec * 1000, 24 * 60 * 60 * 1000);
+  }
+  const baseMs = 60_000 * Math.pow(2, Math.max(0, attempts - 1));
+  const cappedMs = Math.min(baseMs, 6 * 60 * 60 * 1000);
+  const jitterMs = Math.floor(cappedMs * 0.2 * Math.max(0, Math.min(1, jitterFactor)));
+  return cappedMs + jitterMs;
+}
+
+export async function processPendingExtractionQueue(options?: {
+  maxJobs?: number;
+  maxAttempts?: number;
+  leaseOwner?: string;
+}): Promise<{
+  processed: number;
+  succeeded: number;
+  failed: number;
+  exhausted: number;
+}> {
+  if (!isDatabaseConfigured() || !isGeminiConfigured()) {
+    return { processed: 0, succeeded: 0, failed: 0, exhausted: 0 };
+  }
+  const maxJobs = options?.maxJobs ?? 5;
+  const maxAttempts = options?.maxAttempts ?? 5;
+  const now = new Date();
+
+  const dueJobs = await prisma.extractionJob.findMany({
+    where: {
+      status: { in: ["pending", "failed"] },
+      attempts: { lt: maxAttempts },
+      OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
+    },
+    include: { sourceDocument: true },
+    orderBy: [{ nextRetryAt: "asc" }, { createdAt: "asc" }],
+    take: maxJobs,
+  });
+
+  let processed = 0;
+  let succeeded = 0;
+  let failed = 0;
+  let exhausted = 0;
+
+  for (const job of dueJobs) {
+    if (options?.leaseOwner) {
+      const owns = await verifyIngestionLeaseOwner(options.leaseOwner);
+      if (!owns) throw new LeaseConflictError();
+    }
+
+    const claimed = await prisma.extractionJob.updateMany({
+      where: { id: job.id, status: job.status, attempts: job.attempts },
+      data: { status: "running" },
+    });
+    if (claimed.count === 0) continue;
+
+    processed += 1;
+    const pdf = await downloadOfficialPdfSafely(job.sourceDocument.url);
+    if (!pdf.ok || !pdf.buffer) {
+      const nextAttempts = job.attempts + 1;
+      const isExhausted = nextAttempts >= maxAttempts;
+      if (isExhausted) exhausted += 1;
+      else failed += 1;
+
+      await prisma.extractionJob.update({
+        where: { id: job.id },
+        data: {
+          status: "failed",
+          attempts: nextAttempts,
+          errorMessage: pdf.error ?? "PDF download failed",
+          nextRetryAt: isExhausted
+            ? null
+            : new Date(Date.now() + computeRetryBackoffMs(nextAttempts)),
+        },
+      });
+      continue;
+    }
+
+    const result = await extractRecruitmentFromPdfBytes(
+      pdf.buffer,
+      job.sourceDocumentId
+    );
+    if (result.data) {
+      succeeded += 1;
+    } else {
+      const nextAttempts = job.attempts + 1;
+      const isExhausted = nextAttempts >= maxAttempts;
+      if (isExhausted) exhausted += 1;
+      else failed += 1;
+      await prisma.extractionJob.update({
+        where: { id: job.id },
+        data: {
+          status: "failed",
+          attempts: nextAttempts,
+          errorMessage: result.error ?? "Extraction failed",
+          nextRetryAt: isExhausted
+            ? null
+            : new Date(Date.now() + computeRetryBackoffMs(nextAttempts)),
+        },
+      });
+    }
+  }
+
+  logEvent("info", "ingestion.queue.processed", {
+    processed,
+    succeeded,
+    failed,
+    exhausted,
+  });
+  return { processed, succeeded, failed, exhausted };
+}
 
 export async function acquireIngestionLease(
   owner: string,
@@ -216,6 +341,7 @@ export async function runIngestionBatch(options?: {
     for (let i = 0; i < adapters.length; i++) {
       const adapter = adapters[i];
       const outcome = settled[i];
+      await renewIngestionLease(leaseOwner);
 
       const dataSource = await prisma.dataSource.upsert({
         where: { code: adapter.code },
@@ -467,20 +593,29 @@ export async function runIngestionBatch(options?: {
                 const validation = validateExtractedRecruitment(
                   extraction.data,
                   htmlDeadlineIso,
-                  item.pdfUrl,
+                  {
+                    sourceDocUrl: item.pdfUrl,
+                    documentHash: sha256,
+                  },
                 );
 
                 // Prevent stale workers from publishing if lease was lost
                 const stillOwnsLease = await verifyIngestionLeaseOwner(leaseOwner);
                 if (!stillOwnsLease) {
-                  throw new Error("Ingestion lease expired before publishing");
+                  throw new LeaseConflictError("Ingestion lease expired before publishing");
                 }
 
                 await prisma.$transaction(async (tx) => {
+                  const existingRec = await tx.recruitment.findUnique({
+                    where: { id: recruitment.id },
+                    select: { verificationState: true },
+                  });
                   await tx.recruitment.update({
                     where: { id: recruitment.id },
                     data: {
-                      verificationState: validation.verificationState,
+                      ...(existingRec?.verificationState !== "VERIFIED"
+                        ? { verificationState: validation.verificationState }
+                        : {}),
                       pdfPageEvidence: extraction.data!.pdfPageEvidence,
                       fieldEvidenceJson:
                         validation.fieldEvidence as unknown as Prisma.InputJsonValue,

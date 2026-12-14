@@ -308,7 +308,9 @@ function mapDbRecruitmentToFrontend(
     ? evaluateCandidateEligibility(candidateInput, {
         cutoffDateIso:
           row.eligibilityRule?.ageCutoffDateIso ??
-          row.eligibilityRule?.cutoffDateIso ??
+          (row.verificationState === "VERIFIED"
+            ? row.eligibilityRule?.cutoffDateIso
+            : null) ??
           null,
         minAge: row.eligibilityRule?.minAge ?? null,
         maxAgeGeneral: row.eligibilityRule?.maxAgeGeneral ?? null,
@@ -333,6 +335,8 @@ function mapDbRecruitmentToFrontend(
         domicileRequired: row.eligibilityRule?.domicileRequired ?? null,
         requiredCertifications: row.eligibilityRule?.requiredCertifications ?? [],
         physicalMedicalReq: row.eligibilityRule?.physicalMedicalReq ?? null,
+        languageReq: row.eligibilityRule?.languageReq ?? null,
+        mandatoryRulesVerified: row.verificationState === "VERIFIED",
       })
     : null;
 

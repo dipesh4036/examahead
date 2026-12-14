@@ -66,11 +66,16 @@ export async function fetchWithResilience(
     timeoutMs?: number;
     maxRetries?: number;
     rateLimitMs?: number;
+    maxBytes?: number;
+    dnsLookup?: (host: string) => Promise<{ address: string }[]>;
   }
 ): Promise<ResilientFetchResult> {
   const timeoutMs = options?.timeoutMs ?? 8000;
   const maxRetries = options?.maxRetries ?? 2;
   const rateLimitMs = options?.rateLimitMs ?? 250;
+  const maxBytes = options?.maxBytes ?? 2 * 1024 * 1024;
+  const resolveHost =
+    options?.dnsLookup ?? ((host: string) => lookup(host, { all: true }));
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (attempt > 0) {
@@ -79,18 +84,119 @@ export async function fetchWithResilience(
     }
 
     try {
-      const res = await fetch(url, {
-        method: options?.method ?? "GET",
-        body: options?.body,
-        headers: {
-          "User-Agent": "ExamAheadBot/0.9 (+https://examahead.vercel.app)",
-          Accept: "text/html,application/json;q=0.9,*/*;q=0.8",
-          ...options?.headers,
-        },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      let currentUrl = url;
+      let res: Response | null = null;
 
-      const text = await res.text();
+      for (let hops = 0; hops <= 3; hops++) {
+        if (!isAllowedOfficialUrl(currentUrl)) {
+          return {
+            ok: false,
+            status: 0,
+            text: "",
+            cookies: [],
+            blockedByChallenge: false,
+            error: "Blocked non-official or unsafe URL",
+          };
+        }
+
+        try {
+          const host = new URL(currentUrl).hostname;
+          const records = await resolveHost(host);
+          if (
+            records.length === 0 ||
+            records.some((r) => isPrivateOrInternalHost(r.address))
+          ) {
+            return {
+              ok: false,
+              status: 0,
+              text: "",
+              cookies: [],
+              blockedByChallenge: false,
+              error: "Blocked private/internal resolved IP",
+            };
+          }
+        } catch {
+          return {
+            ok: false,
+            status: 0,
+            text: "",
+            cookies: [],
+            blockedByChallenge: false,
+            error: "DNS resolution failed (fail-closed)",
+          };
+        }
+
+        res = await fetch(currentUrl, {
+          method: options?.method ?? "GET",
+          body: options?.body,
+          redirect: "manual",
+          headers: {
+            "User-Agent": "ExamAheadBot/0.9 (+https://examahead.vercel.app)",
+            Accept: "text/html,application/json;q=0.9,*/*;q=0.8",
+            ...options?.headers,
+          },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get("location");
+          if (!loc) {
+            return {
+              ok: false,
+              status: res.status,
+              text: "",
+              cookies: [],
+              blockedByChallenge: false,
+              error: "Redirect without location",
+            };
+          }
+          currentUrl = new URL(loc, currentUrl).toString();
+          res = null;
+          continue;
+        }
+        break;
+      }
+
+      if (!res) {
+        return {
+          ok: false,
+          status: 0,
+          text: "",
+          cookies: [],
+          blockedByChallenge: false,
+          error: "Too many redirects",
+        };
+      }
+
+      let text = "";
+      if (res.body) {
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let totalBytes = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            totalBytes += value.byteLength;
+            if (totalBytes > maxBytes) {
+              await reader.cancel();
+              return {
+                ok: false,
+                status: res.status,
+                text: "",
+                cookies: [],
+                blockedByChallenge: false,
+                error: "Response body exceeded maximum allowed size",
+              };
+            }
+            chunks.push(value);
+          }
+        }
+        text = Buffer.concat(chunks).toString("utf8");
+      } else {
+        text = (await res.text()).slice(0, maxBytes);
+      }
+
       const cookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
 
       if (hasAntiBotChallenge(text)) {
@@ -158,12 +264,16 @@ const ALLOWED_OFFICIAL_EXACT_HOSTS = new Set([
 ]);
 
 function isPrivateOrInternalHost(host: string): boolean {
-  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  let h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h.startsWith("::ffff:")) {
+    h = h.slice(7);
+  }
   if (
     h === "localhost" ||
     h.endsWith(".local") ||
     h.endsWith(".internal") ||
     h === "0.0.0.0" ||
+    h === "::" ||
     h === "::1" ||
     h.startsWith("fe80:") ||
     h.startsWith("fc") ||
@@ -178,9 +288,12 @@ function isPrivateOrInternalHost(host: string): boolean {
       a === 10 ||
       a === 127 ||
       a === 0 ||
+      (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224
     ) {
       return true;
     }

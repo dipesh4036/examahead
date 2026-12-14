@@ -6,13 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "arch:check": "bun run scripts/check-architecture.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
     "@base-ui/react": "^1.9.0",
     "@gsap/react": "^2.1.2",
-    "@prisma/client": "^6",
+    "@prisma/client": "6.12.0",
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -35,11 +36,14 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
-    "prisma": "^6",
+    "prisma": "6.12.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },
   "packageManager": "bun@1.2.5",
+  "overrides": {
+    "css-what": "^8.1.0"
+  },
   "ignoreScripts": [
     "sharp",
     "unrs-resolver"

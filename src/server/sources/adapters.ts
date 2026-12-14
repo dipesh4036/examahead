@@ -44,6 +44,54 @@ function isBoilerplateTitle(title: string): boolean {
   return BOILERPLATE_TITLE_PATTERNS.some((re) => re.test(trimmed));
 }
 
+export type ClassifiedDocumentKind =
+  | "recruitment"
+  | "corrigendum"
+  | "result"
+  | "admit_card"
+  | "answer_key"
+  | "syllabus"
+  | "notice";
+
+export function classifyDocumentKind(text: string): ClassifiedDocumentKind {
+  const lower = text.toLowerCase();
+  if (
+    lower.includes("corrigendum") ||
+    lower.includes("સુધારા") ||
+    lower.includes("શુદ્ધિપત્ર")
+  ) {
+    return "corrigendum";
+  }
+  if (lower.includes("answer key") || lower.includes("response sheet")) {
+    return "answer_key";
+  }
+  if (lower.includes("admit card") || lower.includes("call letter")) {
+    return "admit_card";
+  }
+  if (lower.includes("syllabus") || lower.includes("exam syallbus")) {
+    return "syllabus";
+  }
+  if (
+    lower.includes("result") ||
+    lower.includes("merit list") ||
+    lower.includes("selection list") ||
+    lower.includes("સિલેકશન લીસ્ટ") ||
+    lower.includes("પરિણામ")
+  ) {
+    return "result";
+  }
+  if (
+    lower.includes("advertisement") ||
+    lower.includes("direct recruitment") ||
+    lower.includes("advt") ||
+    lower.includes("જાહેરાત") ||
+    lower.includes("ભરતી")
+  ) {
+    return "recruitment";
+  }
+  return "notice";
+}
+
 function classifyItemKind(
   text: string,
 ): RawDiscoveredItem["kind"] {

@@ -10,9 +10,18 @@ export interface ValidationIssueDraft {
 export interface FieldEvidenceEntry {
   field: string;
   value: string | number | null;
+  normalizedValue: string | number | null;
+  originalText: string | null;
   sourceDocUrl: string | null;
+  documentHash: string | null;
   pdfPage: string | null;
   status: "verified" | "extracted" | "needs_review";
+}
+
+export interface ValidationContextOptions {
+  sourceDocUrl?: string | null;
+  documentHash?: string | null;
+  rawDocumentText?: string | null;
 }
 
 export interface RecordValidationResult {
@@ -42,8 +51,17 @@ function isValidCalendarDate(iso: string | null | undefined): boolean {
 export function validateExtractedRecruitment(
   extracted: GeminiExtractionOutput,
   htmlDeadlineIso: string | null,
-  sourceDocUrl: string | null = null,
+  sourceDocUrlOrOptions: string | null | ValidationContextOptions = null,
 ): RecordValidationResult {
+  const opts: ValidationContextOptions =
+    typeof sourceDocUrlOrOptions === "string" || sourceDocUrlOrOptions === null
+      ? { sourceDocUrl: sourceDocUrlOrOptions }
+      : sourceDocUrlOrOptions;
+  const sourceDocUrl = opts.sourceDocUrl ?? null;
+  const documentHash = opts.documentHash ?? null;
+  const rawTextNorm = opts.rawDocumentText
+    ? opts.rawDocumentText.toLowerCase().replace(/\s+/g, " ")
+    : null;
   const issues: ValidationIssueDraft[] = [];
 
   if (!extracted.adNumber || extracted.adNumber.trim().length < 2) {
@@ -163,75 +181,44 @@ export function validateExtractedRecruitment(
 
   const uncertainSet = new Set(extracted.uncertainFields);
   const page = extracted.pdfPageEvidence ?? null;
+
+  const matchesRawText = (val: string | number | null | undefined): boolean => {
+    if (!rawTextNorm || val === null || val === undefined) return false;
+    const s = String(val).toLowerCase().trim();
+    return s.length >= 2 && rawTextNorm.includes(s);
+  };
+
+  const makeEvidence = (
+    field: string,
+    value: string | number | null,
+    corroborated = false
+  ): FieldEvidenceEntry => {
+    const textMatch = matchesRawText(value);
+    const status: FieldEvidenceEntry["status"] = corroborated
+      ? "verified"
+      : value !== null && value !== "" && !uncertainSet.has(field) && (!rawTextNorm || textMatch)
+        ? "extracted"
+        : "needs_review";
+    return {
+      field,
+      value,
+      normalizedValue: value,
+      originalText: textMatch ? String(value) : null,
+      sourceDocUrl,
+      documentHash,
+      pdfPage: page,
+      status,
+    };
+  };
+
   const fieldEvidence: FieldEvidenceEntry[] = [
-    {
-      field: "adNumber",
-      value: extracted.adNumber,
-      sourceDocUrl,
-      pdfPage: page,
-      status: extracted.adNumber && !uncertainSet.has("adNumber") ? "extracted" : "needs_review",
-    },
-    {
-      field: "applicationDeadlineIso",
-      value: extracted.applicationDeadlineIso,
-      sourceDocUrl,
-      pdfPage: page,
-      status: deadlineCorroborated
-        ? "verified"
-        : extracted.applicationDeadlineIso && !uncertainSet.has("applicationDeadlineIso")
-          ? "extracted"
-          : "needs_review",
-    },
-    {
-      field: "ageCutoffDateIso",
-      value: extracted.ageCutoffDateIso ?? null,
-      sourceDocUrl,
-      pdfPage: page,
-      status:
-        extracted.ageCutoffDateIso && !uncertainSet.has("ageCutoffDateIso")
-          ? "extracted"
-          : "needs_review",
-    },
-    {
-      field: "vacanciesTotal",
-      value: extracted.vacanciesTotal,
-      sourceDocUrl,
-      pdfPage: page,
-      status:
-        extracted.vacanciesTotal !== null && !uncertainSet.has("vacanciesTotal")
-          ? "extracted"
-          : "needs_review",
-    },
-    {
-      field: "qualificationSummary",
-      value: extracted.qualificationSummary,
-      sourceDocUrl,
-      pdfPage: page,
-      status:
-        extracted.qualificationSummary && !uncertainSet.has("qualificationSummary")
-          ? "extracted"
-          : "needs_review",
-    },
-    {
-      field: "salaryDisplay",
-      value: extracted.salaryDisplay,
-      sourceDocUrl,
-      pdfPage: page,
-      status:
-        extracted.salaryDisplay && !uncertainSet.has("salaryDisplay")
-          ? "extracted"
-          : "needs_review",
-    },
-    {
-      field: "generalFee",
-      value: extracted.generalFee,
-      sourceDocUrl,
-      pdfPage: page,
-      status:
-        extracted.generalFee && !uncertainSet.has("generalFee")
-          ? "extracted"
-          : "needs_review",
-    },
+    makeEvidence("adNumber", extracted.adNumber),
+    makeEvidence("applicationDeadlineIso", extracted.applicationDeadlineIso, deadlineCorroborated),
+    makeEvidence("ageCutoffDateIso", extracted.ageCutoffDateIso ?? null),
+    makeEvidence("vacanciesTotal", extracted.vacanciesTotal),
+    makeEvidence("qualificationSummary", extracted.qualificationSummary),
+    makeEvidence("salaryDisplay", extracted.salaryDisplay),
+    makeEvidence("generalFee", extracted.generalFee),
   ];
 
   // Record-level AI extraction always stays NEEDS_REVIEW until admin/multi-source verification

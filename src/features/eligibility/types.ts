@@ -30,6 +30,12 @@ export interface RecruitmentEligibilityRules {
   domicileRequired: boolean | null;
   requiredCertifications: string[];
   physicalMedicalReq?: string | null;
+  languageReq?: string | null;
+  /**
+   * When false, mandatory rules are unverified (e.g. legacy or uncorroborated AI extraction),
+   * so overall eligibility can never be declared "eligible" (returns "needs_verification").
+   */
+  mandatoryRulesVerified?: boolean;
 }
 
 export interface EligibilityCriterionResult {
