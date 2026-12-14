@@ -1,9 +1,9 @@
-import { DashboardShell } from "@/features/dashboard/components/dashboard-view";
+import { ServerApplicationShell } from "@/components/layout/server-application-shell";
 
 export default function WorkspaceLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <DashboardShell>{children}</DashboardShell>;
+  return <ServerApplicationShell>{children}</ServerApplicationShell>;
 }

@@ -38,7 +38,7 @@ export interface NavSubItem {
   label: string;
   labelGu: string;
   href: string;
-  departmentFilter?: "ALL" | "GPSC" | "GSSSB" | "GPSSB" | "OTHER";
+  authorityParam?: string;
 }
 
 export interface SidebarNavItem {
@@ -49,8 +49,8 @@ export interface SidebarNavItem {
   icon: LucideIcon;
   group: NavGroupId;
   requiresAuth?: boolean;
+  requiresOnboarded?: boolean;
   requiresAdmin?: boolean;
-  mobilePrimary?: boolean;
   children?: NavSubItem[];
 }
 
@@ -63,35 +63,33 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     href: "/jobs",
     icon: Briefcase,
     group: "discover",
-    mobilePrimary: true,
     children: [
       {
         id: "jobs-all",
         label: "All Recruitment",
         labelGu: "બધી ભરતી",
         href: "/jobs",
-        departmentFilter: "ALL",
       },
       {
         id: "jobs-gpsc",
         label: "GPSC",
         labelGu: "GPSC",
         href: "/jobs?authority=GPSC",
-        departmentFilter: "GPSC",
+        authorityParam: "GPSC",
       },
       {
         id: "jobs-gsssb",
         label: "GSSSB",
         labelGu: "GSSSB",
         href: "/jobs?authority=GSSSB",
-        departmentFilter: "GSSSB",
+        authorityParam: "GSSSB",
       },
       {
         id: "jobs-gpssb",
         label: "GPSSB",
         labelGu: "GPSSB",
         href: "/jobs?authority=GPSSB",
-        departmentFilter: "GPSSB",
+        authorityParam: "GPSSB",
       },
     ],
   },
@@ -102,7 +100,6 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     href: "/updates",
     icon: Newspaper,
     group: "discover",
-    mobilePrimary: true,
   },
   {
     id: "exams",
@@ -111,7 +108,6 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     href: "/exams",
     icon: GraduationCap,
     group: "discover",
-    mobilePrimary: true,
   },
   {
     id: "exam-calendar",
@@ -120,7 +116,6 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     href: "/exams/calendar",
     icon: CalendarDays,
     group: "discover",
-    mobilePrimary: true,
   },
 
   // Prepare (Public)
@@ -158,6 +153,7 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: LayoutDashboard,
     group: "workspace",
     requiresAuth: true,
+    requiresOnboarded: true,
   },
   {
     id: "my-applications",
@@ -167,6 +163,7 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: FileCheck2,
     group: "workspace",
     requiresAuth: true,
+    requiresOnboarded: true,
   },
   {
     id: "saved-jobs",
@@ -176,6 +173,7 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: Bookmark,
     group: "workspace",
     requiresAuth: true,
+    requiresOnboarded: true,
   },
   {
     id: "documents",
@@ -185,6 +183,7 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: FolderCheck,
     group: "workspace",
     requiresAuth: true,
+    requiresOnboarded: true,
   },
   {
     id: "notifications",
@@ -194,9 +193,10 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: Bell,
     group: "workspace",
     requiresAuth: true,
+    requiresOnboarded: true,
   },
 
-  // Account (Authenticated)
+  // Account (Authenticated + Onboarded)
   {
     id: "profile",
     label: "Profile",
@@ -205,6 +205,7 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: UserCheck,
     group: "account",
     requiresAuth: true,
+    requiresOnboarded: true,
   },
   {
     id: "settings",
@@ -214,6 +215,7 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: Settings,
     group: "account",
     requiresAuth: true,
+    requiresOnboarded: true,
   },
 
   // Admin
@@ -225,19 +227,36 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: Database,
     group: "admin",
     requiresAuth: true,
+    requiresOnboarded: true,
     requiresAdmin: true,
   },
 ];
 
 export function getVisibleNavItems(options: {
   authenticated: boolean;
+  onboardingCompleted?: boolean;
   isAdmin?: boolean;
 }): SidebarNavItem[] {
+  const onboarded = options.onboardingCompleted ?? true;
   return DASHBOARD_NAV_ITEMS.filter((item) => {
     if (item.requiresAdmin && !options.isAdmin) return false;
     if (item.requiresAuth && !options.authenticated) return false;
+    if (item.requiresOnboarded && !onboarded) return false;
     return true;
   });
+}
+
+export function getMobilePrimaryNavItems(options: {
+  authenticated: boolean;
+  onboardingCompleted?: boolean;
+}): SidebarNavItem[] {
+  const onboarded = options.authenticated && (options.onboardingCompleted ?? false);
+  const ids = onboarded
+    ? ["overview", "discover-jobs", "latest-updates", "exams"]
+    : ["discover-jobs", "latest-updates", "exams", "exam-calendar"];
+  return ids
+    .map((id) => DASHBOARD_NAV_ITEMS.find((item) => item.id === id))
+    .filter((item): item is SidebarNavItem => Boolean(item));
 }
 
 export function isNavItemActive(item: SidebarNavItem, pathname: string): boolean {
@@ -245,7 +264,10 @@ export function isNavItemActive(item: SidebarNavItem, pathname: string): boolean
   if (item.id === "discover-jobs") return pathname.startsWith("/jobs");
   if (item.id === "latest-updates") return pathname.startsWith("/updates");
   if (item.id === "exams") {
-    return pathname === "/exams" || (pathname.startsWith("/exams/") && !pathname.startsWith("/exams/calendar"));
+    return (
+      pathname === "/exams" ||
+      (pathname.startsWith("/exams/") && !pathname.startsWith("/exams/calendar"))
+    );
   }
   if (item.id === "exam-calendar") return pathname.startsWith("/exams/calendar");
   if (item.id === "preparation") return pathname === "/preparation";
@@ -259,6 +281,87 @@ export function isNavItemActive(item: SidebarNavItem, pathname: string): boolean
   if (item.id === "settings") return pathname === "/settings";
   if (item.id === "admin-data-health") return pathname.startsWith("/admin/data-health");
   return pathname === item.href;
+}
+
+export function isNavSubItemActive(
+  sub: NavSubItem,
+  pathname: string,
+  currentAuthority: string | null
+): boolean {
+  if (!pathname.startsWith("/jobs")) return false;
+  if (!sub.authorityParam) {
+    return !currentAuthority || currentAuthority === "all";
+  }
+  return currentAuthority?.toUpperCase() === sub.authorityParam.toUpperCase();
+}
+
+export interface QuickSearchLink {
+  label: string;
+  href: string;
+  tag: string;
+}
+
+export function getQuickSearchLinks(options: {
+  authenticated: boolean;
+  onboardingCompleted?: boolean;
+  isAdmin?: boolean;
+  query: string;
+  locale: "en" | "gu";
+}): QuickSearchLink[] {
+  const trimmed = options.query.trim();
+  const gu = options.locale === "gu";
+  const links: QuickSearchLink[] = [
+    {
+      label: trimmed
+        ? gu
+          ? `"${trimmed}" માટે ભરતી શોધો`
+          : `Search "${trimmed}" in Jobs`
+        : gu
+          ? "બધી ભરતીઓ જુઓ"
+          : "Browse All Jobs",
+      href: trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs",
+      tag: gu ? "ભરતી" : "Jobs",
+    },
+    {
+      label: gu ? "તાજા અપડેટ્સ અને સુધારા" : "Latest Updates & Corrigenda",
+      href: "/updates",
+      tag: gu ? "અપડેટ્સ" : "Updates",
+    },
+    {
+      label: gu ? "પરીક્ષા કેલેન્ડર (IST)" : "Interactive Exam Calendar",
+      href: "/exams/calendar",
+      tag: gu ? "કેલેન્ડર" : "Calendar",
+    },
+    {
+      label: gu ? "અભ્યાસક્રમ અને અગાઉના પેપરો" : "Preparation Hub & Previous Papers",
+      href: "/preparation",
+      tag: gu ? "તૈયારી" : "Prepare",
+    },
+  ];
+
+  if (options.authenticated && options.onboardingCompleted) {
+    links.push({
+      label: gu ? "મારી અરજીઓ ટ્રેક કરો" : "My Applications Tracker",
+      href: "/me/applications",
+      tag: gu ? "કાર્યસ્થળ" : "Workspace",
+    });
+  } else if (options.authenticated && !options.onboardingCompleted) {
+    links.push({
+      label: gu ? "ઓનબોર્ડિંગ પૂર્ણ કરો" : "Complete Onboarding",
+      href: "/onboarding",
+      tag: gu ? "ખાતું" : "Account",
+    });
+  }
+
+  if (options.authenticated && options.isAdmin) {
+    links.push({
+      label: gu ? "એડમિન ડેટા હેલ્થ" : "Admin Data Health",
+      href: "/admin/data-health",
+      tag: gu ? "એડમિન" : "Admin",
+    });
+  }
+
+  return links;
 }
 
 const BREADCRUMB_RULES: Array<{

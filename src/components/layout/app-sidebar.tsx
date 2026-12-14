@@ -2,11 +2,17 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  ChevronDown,
+  LogIn,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserPlus,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ExamAheadLogo } from "@/components/brand/logo";
+import { useShellCapabilities } from "@/components/layout/shell-capabilities-context";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -16,6 +22,7 @@ import {
 import {
   getVisibleNavItems,
   isNavItemActive,
+  isNavSubItemActive,
   NAV_GROUPS,
   type NavGroupId,
   type SidebarNavItem,
@@ -23,97 +30,92 @@ import {
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 
 export function AppSidebar() {
-  const {
-    locale,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    setActiveNavId,
-    setDepartmentFilter,
-    setSavedOnly,
-    profile,
-  } = useDashboard();
+  const { locale, sidebarCollapsed, setSidebarCollapsed, profile } =
+    useDashboard();
+  const caps = useShellCapabilities();
 
   const pathname = usePathname();
-  const { data: session } = useSession();
-  const displayName = session?.user?.name ?? profile.name;
-  const displaySub = session?.user?.email ?? `${profile.qualifications[0]?.degree ?? "Aspirant"} · ${profile.category}`;
-  const [openSubmenus, setOpenSubmenus] = React.useState<Record<string, boolean>>({
-    "discover-jobs": true,
-  });
+  const searchParams = useSearchParams();
+  const currentAuthority = searchParams.get("authority");
+  const isJobsRoute = pathname.startsWith("/jobs");
 
-  const toggleSubmenu = (id: string) => {
-    setOpenSubmenus((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const handleNavigate = (item: SidebarNavItem) => {
-    setActiveNavId(item.id);
-    if (item.id === "saved-jobs") {
-      setSavedOnly(true);
-    } else if (item.id === "discover-jobs") {
-      setSavedOnly(false);
-    }
-    if (item.href.startsWith("#")) {
-      const target = document.querySelector(item.href);
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
+  const [manualSubmenu, setManualSubmenu] = React.useState<
+    Record<string, boolean>
+  >({});
 
   const visibleItems = React.useMemo(
     () =>
       getVisibleNavItems({
-        authenticated: Boolean(session?.user),
+        authenticated: caps.authenticated,
+        onboardingCompleted: caps.onboardingCompleted,
+        isAdmin: caps.isAdmin,
       }),
-    [session?.user]
+    [caps.authenticated, caps.onboardingCompleted, caps.isAdmin]
   );
 
-  const groupedSections: NavGroupId[] = session?.user
-    ? ["discover", "prepare", "workspace", "account", "admin"]
+  const groupedSections: NavGroupId[] = caps.authenticated
+    ? caps.onboardingCompleted
+      ? caps.isAdmin
+        ? ["discover", "prepare", "workspace", "account", "admin"]
+        : ["discover", "prepare", "workspace", "account"]
+      : ["discover", "prepare"]
     : ["discover", "prepare"];
+
+  const fullPath = searchParams.toString()
+    ? `${pathname}?${searchParams.toString()}`
+    : pathname;
+  const loginHref = `/login?callbackUrl=${encodeURIComponent(fullPath)}`;
+
+  const displayName = caps.userName ?? profile.name ?? "";
+  const displayEmail = caps.userEmail ?? "";
 
   const renderNavItem = (item: SidebarNavItem) => {
     const Icon = item.icon;
     const label = locale === "gu" ? item.labelGu : item.label;
     const isActive = isNavItemActive(item, pathname);
     const hasChildren = Boolean(item.children && item.children.length > 0);
-    const isExpanded = Boolean(openSubmenus[item.id]);
-
-    const resolvedHref = item.href.startsWith("#")
-      ? pathname === "/dashboard"
-        ? item.href
-        : `/dashboard${item.href}`
-      : item.href;
+    const isExpanded =
+      item.id === "discover-jobs"
+        ? manualSubmenu[item.id] ?? isJobsRoute
+        : Boolean(manualSubmenu[item.id]);
 
     const linkContent = (
       <div className="flex items-center gap-1">
         <Link
-          href={resolvedHref}
-          onClick={(e) => {
-            if (item.href.startsWith("#") && pathname === "/dashboard") {
-              e.preventDefault();
-            }
-            handleNavigate(item);
-          }}
+          href={item.href}
           aria-current={isActive ? "page" : undefined}
-          aria-label={sidebarCollapsed ? label : undefined}
+          aria-label={label}
           className={cn(
-            "flex min-h-9 flex-1 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-            sidebarCollapsed && "justify-center px-0",
+            "flex min-h-9 flex-1 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:justify-center md:px-0",
+            !sidebarCollapsed && "lg:justify-start lg:px-2.5",
             isActive
-              ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
-              : "text-sidebar-foreground hover:bg-background/60"
+              ? "bg-selected font-semibold text-selected-foreground"
+              : "text-sidebar-foreground hover:bg-hover"
           )}
         >
           <Icon className="size-4 shrink-0" aria-hidden="true" />
-          {!sidebarCollapsed ? <span className="truncate">{label}</span> : null}
+          <span
+            className={cn(
+              "truncate md:hidden",
+              !sidebarCollapsed && "lg:inline"
+            )}
+          >
+            {label}
+          </span>
         </Link>
 
         {!sidebarCollapsed && hasChildren ? (
           <button
             type="button"
-            onClick={() => toggleSubmenu(item.id)}
+            onClick={() =>
+              setManualSubmenu((prev) => ({
+                ...prev,
+                [item.id]: !isExpanded,
+              }))
+            }
             aria-label={`Toggle ${label} submenu`}
             aria-expanded={isExpanded}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="hidden size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:inline-flex"
           >
             <ChevronDown
               className={cn(
@@ -139,31 +141,25 @@ export function AppSidebar() {
         )}
 
         {!sidebarCollapsed && hasChildren && isExpanded ? (
-          <div className="ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2.5">
+          <div className="ml-4 hidden flex-col gap-0.5 border-l border-sidebar-border pl-2.5 lg:flex">
             {item.children?.map((sub) => {
               const subLabel = locale === "gu" ? sub.labelGu : sub.label;
-              const subHref = sub.href.startsWith("#")
-                ? pathname === "/dashboard"
-                  ? sub.href
-                  : `/dashboard${sub.href}`
-                : sub.href;
+              const subActive = isNavSubItemActive(
+                sub,
+                pathname,
+                currentAuthority
+              );
               return (
                 <Link
                   key={sub.id}
-                  href={subHref}
-                  onClick={(e) => {
-                    setActiveNavId(item.id);
-                    if (sub.departmentFilter) {
-                      setSavedOnly(false);
-                      setDepartmentFilter(sub.departmentFilter);
-                    }
-                    if (sub.href.startsWith("#") && pathname === "/dashboard") {
-                      e.preventDefault();
-                      const target = document.querySelector(sub.href);
-                      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }
-                  }}
-                  className="flex min-h-8 items-center rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  href={sub.href}
+                  aria-current={subActive ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-8 items-center rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                    subActive
+                      ? "bg-selected font-semibold text-selected-foreground"
+                      : "text-muted-foreground hover:bg-hover hover:text-foreground"
+                  )}
                 >
                   <span className="truncate">{subLabel}</span>
                 </Link>
@@ -179,18 +175,24 @@ export function AppSidebar() {
     <aside
       aria-label="Primary sidebar navigation"
       className={cn(
-        "hidden md:flex md:shrink-0 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar md:transition-[width] md:duration-150",
-        sidebarCollapsed ? "md:w-16" : "md:w-60"
+        "hidden md:flex md:w-16 md:shrink-0 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar",
+        sidebarCollapsed ? "lg:w-16" : "lg:w-60"
       )}
     >
-      {/* Top logo & collapse toggle */}
+      {/* Top logo & collapse toggle (collapse control shown at lg+) */}
       <div
         className={cn(
-          "flex h-16 shrink-0 items-center border-b border-sidebar-border px-3",
-          sidebarCollapsed ? "justify-center" : "justify-between px-4"
+          "flex h-14 shrink-0 items-center justify-center border-b border-sidebar-border px-2 md:h-16",
+          !sidebarCollapsed && "lg:justify-between lg:px-4"
         )}
       >
-        <ExamAheadLogo collapsed={sidebarCollapsed} />
+        <Link
+          href={caps.authenticated && caps.onboardingCompleted ? "/dashboard" : "/jobs"}
+          aria-label="ExamAhead home"
+          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <ExamAheadLogo collapsed={sidebarCollapsed} className="md:[&>span:last-child]:hidden lg:[&>span:last-child]:inline" />
+        </Link>
         {!sidebarCollapsed ? (
           <Button
             type="button"
@@ -199,6 +201,7 @@ export function AppSidebar() {
             onClick={() => setSidebarCollapsed(true)}
             aria-label="Collapse sidebar"
             aria-expanded={true}
+            className="hidden lg:inline-flex"
           >
             <PanelLeftClose className="size-4" aria-hidden="true" />
           </Button>
@@ -206,7 +209,7 @@ export function AppSidebar() {
       </div>
 
       {sidebarCollapsed ? (
-        <div className="flex justify-center border-b border-sidebar-border py-2">
+        <div className="hidden justify-center border-b border-sidebar-border py-2 lg:flex">
           <Button
             type="button"
             variant="ghost"
@@ -232,44 +235,92 @@ export function AppSidebar() {
               className={cn(idx > 0 && "border-t border-sidebar-border pt-3")}
             >
               {!sidebarCollapsed ? (
-                <p className="mb-1.5 px-2.5 text-[11px] font-medium text-muted-foreground">
+                <p className="mb-1.5 hidden px-2.5 text-xs font-medium text-muted-foreground lg:block">
                   {locale === "gu" ? groupMeta.labelGu : groupMeta.label}
                 </p>
               ) : null}
-              <div className="flex flex-col gap-1">{items.map(renderNavItem)}</div>
+              <div className="flex flex-col gap-1">
+                {items.map(renderNavItem)}
+              </div>
             </div>
           );
         })}
+
+        {caps.authenticated && !caps.onboardingCompleted ? (
+          <div className="border-t border-sidebar-border pt-3">
+            <Link
+              href="/onboarding"
+              className={cn(
+                "flex min-h-9 items-center gap-2.5 rounded-md bg-accent px-2.5 py-1.5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:justify-center md:px-0",
+                !sidebarCollapsed && "lg:justify-start lg:px-2.5"
+              )}
+            >
+              <UserPlus className="size-4 shrink-0" aria-hidden="true" />
+              <span
+                className={cn(
+                  "truncate md:hidden",
+                  !sidebarCollapsed && "lg:inline"
+                )}
+              >
+                {locale === "gu" ? "ઓનબોર્ડિંગ પૂર્ણ કરો" : "Complete Onboarding"}
+              </span>
+            </Link>
+          </div>
+        ) : null}
       </nav>
 
-      {/* User profile footer */}
-      <div className="border-t border-sidebar-border p-3">
-        <Link
-          href={session?.user ? "/me/profile" : "/login"}
-          className={cn(
-            "flex items-center gap-2.5 rounded-md p-1 transition-colors hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-            sidebarCollapsed && "justify-center"
-          )}
-        >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
-            {displayName
-              .split(" ")
-              .map((w) => w[0])
-              .join("")
-              .slice(0, 2)
-              .toUpperCase() || "EA"}
-          </div>
-          {!sidebarCollapsed ? (
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-xs font-semibold text-sidebar-foreground">
-                {session?.user ? displayName : "Guest / Sign In"}
-              </span>
-              <span className="truncate text-[11px] text-muted-foreground">
-                {session?.user ? displaySub : "Public discovery mode"}
-              </span>
+      {/* Footer: Verified User or Sign In CTA */}
+      <div className="border-t border-sidebar-border p-2.5">
+        {caps.authenticated ? (
+          <Link
+            href={caps.onboardingCompleted ? "/me/profile" : "/onboarding"}
+            aria-label={displayName || "Profile"}
+            className={cn(
+              "flex min-h-10 items-center gap-2.5 rounded-md p-1.5 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:justify-center",
+              !sidebarCollapsed && "lg:justify-start"
+            )}
+          >
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
+              {displayName
+                .split(" ")
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase() || "EA"}
             </div>
-          ) : null}
-        </Link>
+            {!sidebarCollapsed ? (
+              <div className="hidden min-w-0 flex-col lg:flex">
+                <span className="truncate text-xs font-semibold text-sidebar-foreground">
+                  {displayName || "Aspirant"}
+                </span>
+                {displayEmail ? (
+                  <span className="truncate text-[11px] text-muted-foreground">
+                    {displayEmail}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </Link>
+        ) : (
+          <Link
+            href={loginHref}
+            aria-label={locale === "gu" ? "સાઇન ઇન" : "Sign in"}
+            className={cn(
+              "flex min-h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:px-0",
+              !sidebarCollapsed && "lg:px-3"
+            )}
+          >
+            <LogIn className="size-4 shrink-0" aria-hidden="true" />
+            <span
+              className={cn(
+                "truncate md:hidden",
+                !sidebarCollapsed && "lg:inline"
+              )}
+            >
+              {locale === "gu" ? "સાઇન ઇન કરો" : "Sign in"}
+            </span>
+          </Link>
+        )}
       </div>
     </aside>
   );

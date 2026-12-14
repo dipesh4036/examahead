@@ -24,13 +24,13 @@ export function ThemeToggle() {
   if (!mounted) {
     return (
       <Button
-        variant="outline"
+        variant="ghost"
         size="icon"
         aria-label="Toggle color theme"
-        className="min-h-11 min-w-11 md:min-h-10 md:min-w-10"
+        className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
         disabled
       >
-        <Sun className="size-5" aria-hidden="true" />
+        <Sun className="size-4" aria-hidden="true" />
       </Button>
     );
   }
@@ -45,19 +45,19 @@ export function ThemeToggle() {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       onClick={cycleTheme}
       aria-label={label}
       title={label}
-      className="min-h-11 min-w-11 md:min-h-10 md:min-w-10"
+      className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground md:min-h-9 md:min-w-9"
     >
       {theme === "system" ? (
-        <Monitor className="size-5" aria-hidden="true" />
+        <Monitor className="size-4" aria-hidden="true" />
       ) : resolvedTheme === "dark" ? (
-        <Moon className="size-5" aria-hidden="true" />
+        <Moon className="size-4" aria-hidden="true" />
       ) : (
-        <Sun className="size-5" aria-hidden="true" />
+        <Sun className="size-4" aria-hidden="true" />
       )}
     </Button>
   );

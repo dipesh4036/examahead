@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { signOut } from "next-auth/react";
 import {
   Bell,
   ChevronRight,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ExamAheadLogo } from "@/components/brand/logo";
+import { useShellCapabilities } from "@/components/layout/shell-capabilities-context";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { resolveBreadcrumbLabel } from "@/config/navigation";
+import {
+  getQuickSearchLinks,
+  resolveBreadcrumbLabel,
+} from "@/config/navigation";
+import { NOTIFICATION_CATEGORY_META } from "@/config/notifications";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
-import { NOTIFICATION_CATEGORY_META } from "@/features/workspace/data/mock-workspace";
 
 export function AppHeader() {
   const {
@@ -47,120 +51,133 @@ export function AppHeader() {
     notifications,
     markAllNotificationsRead,
     profile,
-    resetDemoData,
   } = useDashboard();
-  const { data: session } = useSession();
+  const caps = useShellCapabilities();
 
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const [query, setQuery] = React.useState("");
 
   const activeLabel = resolveBreadcrumbLabel(pathname, locale);
-
   const unreadCount = notifications.filter((n) => n.unread).length;
-
   const trimmed = query.trim();
-  const quickLinks = [
-    {
-      label: trimmed ? `Search "${trimmed}" in Discover Jobs` : "Browse All Discover Jobs",
-      href: trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs",
-      tag: "Jobs",
-    },
-    {
-      label: "Latest Updates & Corrigenda",
-      href: "/updates",
-      tag: "Updates",
-    },
-    {
-      label: "Interactive Exam Calendar",
-      href: "/exams/calendar",
-      tag: "Calendar",
-    },
-    {
-      label: "Preparation Hub & Previous Papers",
-      href: "/preparation",
-      tag: "Prep",
-    },
-    {
-      label: "My Applications Tracker",
-      href: "/me/applications",
-      tag: "Workspace",
-    },
-  ];
+
+  const fullPath = searchParams.toString()
+    ? `${pathname}?${searchParams.toString()}`
+    : pathname;
+  const loginHref = `/login?callbackUrl=${encodeURIComponent(fullPath)}`;
+
+  const quickLinks = React.useMemo(
+    () =>
+      getQuickSearchLinks({
+        authenticated: caps.authenticated,
+        onboardingCompleted: caps.onboardingCompleted,
+        isAdmin: caps.isAdmin,
+        query,
+        locale,
+      }),
+    [
+      caps.authenticated,
+      caps.onboardingCompleted,
+      caps.isAdmin,
+      query,
+      locale,
+    ]
+  );
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-xs md:px-5 lg:px-6">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 backdrop-blur-xs md:h-16 md:gap-3 md:px-6">
         {/* Left: Mobile Logo + Desktop Breadcrumb */}
         <div className="flex min-w-0 items-center gap-2 md:gap-3">
-          <div className="md:hidden">
-            <ExamAheadLogo className="[&>span:last-child]:max-[420px]:hidden" />
-          </div>
+          <Link
+            href={
+              caps.authenticated && caps.onboardingCompleted
+                ? "/dashboard"
+                : "/jobs"
+            }
+            aria-label="ExamAhead home"
+            className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          >
+            <ExamAheadLogo className="[&>span:last-child]:max-[380px]:hidden" />
+          </Link>
 
           <nav
             aria-label="Breadcrumb"
-            className="hidden items-center gap-1.5 text-sm md:flex"
+            className="hidden min-w-0 items-center gap-1.5 text-sm md:flex"
           >
             <Link
-              href={session?.user ? "/dashboard" : "/jobs"}
-              className="font-medium text-muted-foreground hover:text-foreground"
+              href={
+                caps.authenticated && caps.onboardingCompleted
+                  ? "/dashboard"
+                  : "/jobs"
+              }
+              className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
-              {session?.user
+              {caps.authenticated && caps.onboardingCompleted
                 ? locale === "gu"
                   ? "ડેશબોર્ડ"
                   : "Dashboard"
-                : locale === "gu"
-                  ? "એક્ઝામઅહેડ"
-                  : "ExamAhead"}
+                : "ExamAhead"}
             </Link>
             {pathname.startsWith("/jobs/") ? (
               <>
                 <ChevronRight
-                  className="size-3.5 text-muted-foreground"
+                  className="size-3.5 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <Link
                   href="/jobs"
-                  className="font-medium text-muted-foreground hover:text-foreground"
+                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  {locale === "gu" ? "ભરતી શોધો" : "Jobs"}
+                  {locale === "gu" ? "ભરતીઓ" : "Jobs"}
                 </Link>
               </>
             ) : null}
             <ChevronRight
-              className="size-3.5 text-muted-foreground"
+              className="size-3.5 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
-            <span className="truncate font-semibold text-foreground">
+            <span
+              aria-current="page"
+              className="truncate font-semibold text-foreground"
+            >
               {activeLabel}
             </span>
           </nav>
         </div>
 
-        {/* Right: Command+K Search, Language, Theme, Notifications, Profile */}
-        <div className="flex items-center gap-2">
+        {/* Right: Quick Search, Language, Theme, Session Actions */}
+        <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => setCommandOpen(true)}
-            aria-label="Open global search (Command + K)"
-            className="min-h-11 gap-2 px-2.5 text-muted-foreground md:min-h-9 md:w-52 md:justify-between lg:w-64"
+            aria-label={
+              locale === "gu"
+                ? "ઝડપી શોધ ખોલો (Command + K)"
+                : "Open quick navigation and jobs search (Command + K)"
+            }
+            className="min-h-11 min-w-11 gap-2 border border-border/80 bg-background/60 px-2.5 text-muted-foreground hover:bg-hover hover:text-foreground md:min-h-9 md:w-48 md:justify-between lg:w-60"
           >
             <span className="inline-flex items-center gap-2 truncate">
               <Search className="size-4 shrink-0" aria-hidden="true" />
               <span className="hidden truncate text-xs md:inline">
-                {locale === "gu" ? "પરીક્ષા કે ભરતી શોધો..." : "Search exams, jobs..."}
+                {locale === "gu"
+                  ? "પરીક્ષા કે ભરતી શોધો..."
+                  : "Search jobs, pages..."}
               </span>
             </span>
-            <kbd className="hidden rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground md:inline">
+            <kbd className="hidden rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground md:inline">
               ⌘K
             </kbd>
           </Button>
 
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={toggleLocale}
             aria-label={
@@ -168,215 +185,225 @@ export function AppHeader() {
                 ? "Switch language to Gujarati"
                 : "Switch language to English"
             }
-            className="min-h-11 px-2.5 md:min-h-9"
+            className="min-h-11 min-w-11 gap-1.5 px-2 text-muted-foreground hover:text-foreground md:min-h-9 md:px-2.5"
           >
-            <Languages className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">
+            <Languages className="size-4 shrink-0" aria-hidden="true" />
+            <span className="hidden text-xs font-medium sm:inline">
               {locale === "en" ? "ગુજરાતી" : "English"}
             </span>
           </Button>
 
           <ThemeToggle />
 
-          {!session?.user ? (
+          {!caps.authenticated ? (
             <Link
-              href="/login"
+              href={loginHref}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
             >
-              <LogIn className="size-3.5" aria-hidden="true" />
+              <LogIn className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{locale === "gu" ? "સાઇન ઇન" : "Sign in"}</span>
             </Link>
           ) : (
             <>
-          {/* Notification dropdown */}
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label={`Notifications (${unreadCount} unread)`}
-                  className="relative min-h-11 min-w-11 md:min-h-9 md:min-w-9"
-                >
-                  <Bell className="size-4" aria-hidden="true" />
-                  {unreadCount > 0 ? (
-                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-brass" />
-                  ) : null}
-                </Button>
-              }
-            />
-            <PopoverContent align="end" className="w-80 p-0">
-              <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                <span className="text-sm font-semibold text-foreground">
-                  {locale === "gu" ? "સૂચનાઓ" : "Notifications"}
-                </span>
-                {unreadCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={markAllNotificationsRead}
-                    className="text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                  >
-                    {locale === "gu" ? "બધી વાંચેલી કરો" : "Mark all read"}
-                  </button>
-                ) : (
-                  <span className="text-xs text-muted-foreground">All caught up</span>
-                )}
-              </div>
-              <div className="flex max-h-72 flex-col divide-y divide-border-subtle overflow-y-auto">
-                {notifications.map((item) => (
-                  <div
-                    key={item.id}
-                    className={cn(
-                      "flex flex-col gap-1 px-4 py-3 text-xs",
-                      item.unread && "bg-accent/50"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant="neutral">
-                        {NOTIFICATION_CATEGORY_META[item.category].label}
-                      </Badge>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {item.timeAgo}
-                      </span>
-                    </div>
-                    <p className="font-medium text-foreground">
-                      {locale === "gu" ? item.titleGu : item.title}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <div className="border-t border-border px-4 py-2.5 text-center">
-                <PopoverClose
+              {/* Notifications Popover */}
+              <Popover>
+                <PopoverTrigger
                   render={
-                    <Link
-                      href="/me/notifications"
-                      className="text-xs font-semibold text-primary hover:underline"
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Notifications (${unreadCount} unread)`}
+                      className="relative min-h-11 min-w-11 text-muted-foreground hover:text-foreground md:min-h-9 md:min-w-9"
                     >
-                      View all notifications
-                    </Link>
+                      <Bell className="size-4" aria-hidden="true" />
+                      {unreadCount > 0 ? (
+                        <span className="absolute top-2 right-2 size-2 rounded-full bg-brass" />
+                      ) : null}
+                    </Button>
                   }
                 />
-              </div>
-            </PopoverContent>
-          </Popover>
+                <PopoverContent align="end" className="w-80 p-0">
+                  <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                    <span className="text-sm font-semibold text-foreground">
+                      {locale === "gu" ? "સૂચનાઓ" : "Notifications"}
+                    </span>
+                    {unreadCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={markAllNotificationsRead}
+                        className="rounded-sm text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {locale === "gu" ? "બધી વાંચેલી કરો" : "Mark all read"}
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {locale === "gu" ? "બધી વાંચેલી" : "All caught up"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex max-h-72 flex-col divide-y divide-border-subtle overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+                        {locale === "gu"
+                          ? "હાલ કોઈ નવી સૂચના નથી."
+                          : "No notifications yet."}
+                      </p>
+                    ) : (
+                      notifications.map((item) => (
+                        <div
+                          key={item.id}
+                          className={cn(
+                            "flex flex-col gap-1 px-4 py-3 text-xs",
+                            item.unread && "bg-selected/60"
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <Badge variant="neutral">
+                              {locale === "gu"
+                                ? NOTIFICATION_CATEGORY_META[item.category]
+                                    .labelGu
+                                : NOTIFICATION_CATEGORY_META[item.category].label}
+                            </Badge>
+                            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                              {item.timeAgo}
+                            </span>
+                          </div>
+                          <p className="font-medium text-foreground">
+                            {locale === "gu" ? item.titleGu : item.title}
+                          </p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  {caps.onboardingCompleted ? (
+                    <div className="border-t border-border px-4 py-2.5 text-center">
+                      <PopoverClose
+                        render={
+                          <Link
+                            href="/me/notifications"
+                            className="text-xs font-semibold text-link hover:underline"
+                          >
+                            {locale === "gu"
+                              ? "બધી સૂચનાઓ જુઓ"
+                              : "View all notifications"}
+                          </Link>
+                        }
+                      />
+                    </div>
+                  ) : null}
+                </PopoverContent>
+              </Popover>
 
-          {/* Profile dropdown */}
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label="Open profile menu"
-                  className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
-                >
-                  <User className="size-4" aria-hidden="true" />
-                </Button>
-              }
-            />
-            <PopoverContent align="end" className="w-64 p-3">
-              <div className="flex flex-col gap-0.5 border-b border-border pb-3">
-                <p className="text-sm font-semibold text-foreground">
-                  {session?.user?.name ?? (session?.user ? profile.name : "Guest Aspirant")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {session?.user?.email ?? "Sign in to sync your profile"}
-                </p>
-              </div>
-              <div className="mt-2 flex flex-col gap-1">
-                {session?.user ? (
-                  <>
-                    <PopoverClose
-                      render={
-                        <Link
-                          href="/me/profile"
-                          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary"
-                        >
-                          <User className="size-3.5" aria-hidden="true" />
-                          <span>Profile &amp; Eligibility</span>
-                        </Link>
-                      }
-                    />
-                    <PopoverClose
-                      render={
-                        <Link
-                          href="/me/documents"
-                          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary"
-                        >
-                          <Settings className="size-3.5" aria-hidden="true" />
-                          <span>Document Checklist</span>
-                        </Link>
-                      }
-                    />
-                    <PopoverClose
-                      render={
-                        <Link
-                          href="/settings"
-                          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary"
-                        >
-                          <Settings className="size-3.5" aria-hidden="true" />
-                          <span>Settings</span>
-                        </Link>
-                      }
-                    />
+              {/* Profile Popover */}
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Open account menu"
+                      className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground md:min-h-9 md:min-w-9"
+                    >
+                      <User className="size-4" aria-hidden="true" />
+                    </Button>
+                  }
+                />
+                <PopoverContent align="end" className="w-64 p-3">
+                  <div className="flex flex-col gap-0.5 border-b border-border pb-3">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {caps.userName || profile.name || "Aspirant"}
+                    </p>
+                    {caps.userEmail ? (
+                      <p className="truncate text-xs text-muted-foreground">
+                        {caps.userEmail}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="mt-2 flex flex-col gap-1">
+                    {caps.onboardingCompleted ? (
+                      <>
+                        <PopoverClose
+                          render={
+                            <Link
+                              href="/me/profile"
+                              className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-hover"
+                            >
+                              <User className="size-3.5" aria-hidden="true" />
+                              <span>
+                                {locale === "gu"
+                                  ? "પ્રોફાઇલ અને પાત્રતા"
+                                  : "Profile & Eligibility"}
+                              </span>
+                            </Link>
+                          }
+                        />
+                        <PopoverClose
+                          render={
+                            <Link
+                              href="/settings"
+                              className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-hover"
+                            >
+                              <Settings
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {locale === "gu" ? "સેટિંગ્સ" : "Settings"}
+                              </span>
+                            </Link>
+                          }
+                        />
+                      </>
+                    ) : (
+                      <PopoverClose
+                        render={
+                          <Link
+                            href="/onboarding"
+                            className="flex min-h-9 w-full items-center gap-2 rounded-md bg-accent px-2.5 text-left text-xs font-semibold text-accent-foreground transition-colors hover:bg-hover"
+                          >
+                            <User className="size-3.5" aria-hidden="true" />
+                            <span>
+                              {locale === "gu"
+                                ? "ઓનબોર્ડિંગ પૂર્ણ કરો"
+                                : "Complete Onboarding"}
+                            </span>
+                          </Link>
+                        }
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => {
-                        resetDemoData();
                         void signOut({ callbackUrl: "/login" });
                       }}
                       className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-medium text-danger-foreground transition-colors hover:bg-danger/60"
                     >
                       <LogOut className="size-3.5" aria-hidden="true" />
-                      <span>Sign Out</span>
+                      <span>{locale === "gu" ? "સાઇન આઉટ" : "Sign Out"}</span>
                     </button>
-                  </>
-                ) : (
-                  <PopoverClose
-                    render={
-                      <Link
-                        href="/login"
-                        className="flex min-h-9 w-full items-center gap-2 rounded-md bg-primary px-2.5 text-left text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
-                      >
-                        <LogIn className="size-3.5" aria-hidden="true" />
-                        <span>Sign In with Google</span>
-                      </Link>
-                    }
-                  />
-                )}
-              </div>
-              <div className="border-t border-border px-4 py-2.5 text-center">
-                <PopoverClose
-                  render={
-                    <Link
-                      href="/me/notifications"
-                      className="text-xs font-semibold text-primary hover:underline"
-                    >
-                      View all notifications
-                    </Link>
-                  }
-                />
-              </div>
-            </PopoverContent>
-          </Popover>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </>
           )}
         </div>
       </header>
 
-      {/* Global Search Command Palette */}
+      {/* Quick Navigation & Jobs Search Dialog */}
       <Dialog open={commandOpen} onOpenChange={setCommandOpen}>
-        <DialogContent closeLabel="Close global search" className="max-w-xl">
+        <DialogContent closeLabel="Close quick search" className="max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              {locale === "gu" ? "ભરતી અને પરીક્ષાઓ શોધો" : "Search ExamAhead"}
+              {locale === "gu"
+                ? "ઝડપી નેવિગેશન અને ભરતી શોધ"
+                : "Quick Navigation & Jobs Search"}
             </DialogTitle>
             <DialogDescription>
               {locale === "gu"
-                ? "જાહેરાત ક્રમાંક, બોર્ડ અથવા પરીક્ષાના નામથી શોધો."
-                : "Search recruitment posts, authorities, updates, and preparation resources."}
+                ? "ભરતીઓમાં કીવર્ડ શોધો અથવા વિભાગ પર જાઓ."
+                : "Search recruitment listings by keyword or jump directly to a section."}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
@@ -384,7 +411,9 @@ export function AppHeader() {
               onSubmit={(e) => {
                 e.preventDefault();
                 setCommandOpen(false);
-                router.push(trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs");
+                router.push(
+                  trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs"
+                );
               }}
               className="relative"
             >
@@ -396,14 +425,18 @@ export function AppHeader() {
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="GPSC, GSSSB, Clerk, 212/2026-27..."
+                placeholder={
+                  locale === "gu"
+                    ? "GPSC, GSSSB, ક્લાર્ક, 212/2026-27..."
+                    : "GPSC, GSSSB, Clerk, 212/2026-27..."
+                }
                 className="pl-9"
               />
             </form>
 
             <div className="flex flex-col gap-2">
               <p className="text-xs font-semibold text-muted-foreground">
-                Quick Navigation
+                {locale === "gu" ? "ઝડપી લિંક્સ" : "Quick Links"}
               </p>
               <div className="flex flex-col divide-y divide-border-subtle rounded-md border border-border">
                 {quickLinks.map((item) => (
@@ -414,7 +447,7 @@ export function AppHeader() {
                       setCommandOpen(false);
                       router.push(item.href);
                     }}
-                    className="flex items-center justify-between gap-3 px-3 py-2.5 text-left text-xs transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-left text-xs transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="truncate font-semibold text-foreground">
                       {item.label}

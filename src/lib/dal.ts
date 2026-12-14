@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, getAdminEmails } from "@/lib/env";
 import { sanitizeCallbackUrl } from "@/lib/security";
+import type { ShellCapabilities } from "@/components/layout/shell-capabilities-context";
 import type { OnboardingPayload, ProfileUpdatePayload } from "@/features/onboarding/schema";
 
 export interface AuthenticatedSessionUser {
@@ -85,6 +86,47 @@ export async function requireAdminUser(
   }
 
   return user;
+}
+
+/**
+ * Derives read-only UI shell capabilities strictly from the verified server session and DB role.
+ * Never used as a substitute for route/API authorization checks.
+ */
+export async function getShellCapabilities(): Promise<ShellCapabilities> {
+  const user = await getOptionalSessionUser();
+  if (!user) {
+    return {
+      authenticated: false,
+      onboardingCompleted: false,
+      isAdmin: false,
+      userName: null,
+      userEmail: null,
+    };
+  }
+
+  const adminEmails = getAdminEmails();
+  let isAdmin =
+    user.email !== null && adminEmails.includes(user.email.toLowerCase());
+
+  if (!isAdmin && isDatabaseConfigured()) {
+    try {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { role: true },
+      });
+      isAdmin = dbUser?.role === "admin";
+    } catch {
+      isAdmin = false;
+    }
+  }
+
+  return {
+    authenticated: true,
+    onboardingCompleted: user.onboardingCompleted,
+    isAdmin,
+    userName: user.name,
+    userEmail: user.email,
+  };
 }
 
 /**
