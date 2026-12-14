@@ -5,6 +5,7 @@ import {
   upsertCandidateProfileForUser,
 } from "@/lib/dal";
 import { isDatabaseConfigured } from "@/lib/env";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { profileUpdateSchema } from "@/features/onboarding/schema";
 
 export async function GET() {
@@ -28,6 +29,11 @@ export async function PATCH(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`profile:${session.user.id}`, 20);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
   if (!isDatabaseConfigured()) {

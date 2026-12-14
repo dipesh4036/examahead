@@ -666,9 +666,39 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = React.useCallback((next: AspirantProfile) => {
     setProfile(next);
     void fetch("/api/profile", {
-      method: "PUT",
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(next),
+      body: JSON.stringify({
+        fullName: next.name,
+        dateOfBirth: next.dob,
+        gender: next.gender,
+        reservationCategory: next.category,
+        gujaratDomicile: next.gujaratDomicile,
+        computerQualification: next.computerQualification,
+        languages: next.languages,
+        educations: next.qualifications,
+        workExperience: next.workExperience,
+        certifications: next.certifications
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean),
+        preferredAuthorities: next.preferredAuthorities
+          .split(",")
+          .map((a) => a.trim())
+          .filter(Boolean),
+        examCategories: next.preferredExams
+          .split(",")
+          .map((e) => e.trim())
+          .filter(Boolean),
+        jobClasses: next.preferredJobClasses
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean),
+        preferredLocations: next.preferredLocations
+          .split(",")
+          .map((l) => l.trim())
+          .filter(Boolean),
+      }),
     });
   }, []);
 

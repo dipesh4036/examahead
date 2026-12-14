@@ -26,7 +26,9 @@ export default function HomePage() {
             </div>
           </div>
           <CardTitle className="pt-4 font-serif text-2xl font-normal tracking-tight">
-            ExamAhead Workspace &amp; Design System
+            <h1 className="font-serif text-2xl font-normal tracking-tight">
+              ExamAhead Workspace &amp; Design System
+            </h1>
           </CardTitle>
           <CardDescription>
             Development entry point for the Phase 03 application dashboard and the Forest &amp; Brass design system playground.

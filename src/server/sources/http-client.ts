@@ -146,3 +146,28 @@ export async function fetchWithResilience(
     error: "Exceeded retry budget",
   };
 }
+
+const ALLOWED_OFFICIAL_DOMAINS = [
+  ".gov.in",
+  ".nic.in",
+  "sebexam.org",
+  "gsrtc.in",
+  "lrdgujarat2021.in",
+];
+
+/**
+ * SSRF guard: only allow HTTPS requests to verified official Gujarat/Indian government domains.
+ */
+export function isAllowedOfficialUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_OFFICIAL_DOMAINS.some(
+      (domain) =>
+        host === domain.replace(/^\./, "") || host.endsWith(domain),
+    );
+  } catch {
+    return false;
+  }
+}

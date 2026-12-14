@@ -5,7 +5,10 @@ import {
   extractRecruitmentFromPdfBytes,
 } from "@/server/extraction/gemini-extractor";
 import { ALL_SOURCE_ADAPTERS } from "@/server/sources/adapters";
-import { normalizeGujaratiText } from "@/server/sources/http-client";
+import {
+  isAllowedOfficialUrl,
+  normalizeGujaratiText,
+} from "@/server/sources/http-client";
 import type { RawDiscoveredItem, SourceCode } from "@/server/sources/types";
 import { validateExtractedRecruitment } from "@/server/validation/cross-check";
 
@@ -241,8 +244,13 @@ export async function runIngestionBatch(options?: {
         },
       });
 
-      // Bounded Gemini PDF extraction + cross-check validation
-      if (item.pdfUrl && isGeminiConfigured() && pdfsExtracted < maxPdfs) {
+      // Bounded Gemini PDF extraction + cross-check validation (with SSRF guard)
+      if (
+        item.pdfUrl &&
+        isAllowedOfficialUrl(item.pdfUrl) &&
+        isGeminiConfigured() &&
+        pdfsExtracted < maxPdfs
+      ) {
         try {
           const pdfRes = await fetch(item.pdfUrl, {
             signal: AbortSignal.timeout(10000),

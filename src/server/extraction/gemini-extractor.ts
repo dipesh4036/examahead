@@ -94,97 +94,110 @@ async function runGeminiRequest(
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
-  try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: GEMINI_RESPONSE_SCHEMA,
-          temperature: 0.1,
-        },
-      }),
-      signal: AbortSignal.timeout(20000),
-    });
-
-    if (!res.ok) {
-      return {
-        cached: false,
-        sha256,
-        model,
-        data: null,
-        needsReview: true,
-        error: `Gemini API HTTP ${res.status}`,
-      };
+  let lastError = "Extraction error";
+  for (let attempt = 0; attempt <= 2; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 800 * 2 ** (attempt - 1)));
     }
-
-    const json = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const rawJsonText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawJsonText) {
-      return {
-        cached: false,
-        sha256,
-        model,
-        data: null,
-        needsReview: true,
-        error: "Empty Gemini response",
-      };
-    }
-
-    const parsed = geminiExtractionSchema.safeParse(JSON.parse(rawJsonText));
-    if (!parsed.success) {
-      return {
-        cached: false,
-        sha256,
-        model,
-        data: null,
-        needsReview: true,
-        error: `Zod validation failed: ${parsed.error.issues[0]?.message ?? "invalid"}`,
-      };
-    }
-
-    if (parsed.data.adNumber) {
-      parsed.data.adNumber = normalizeGujaratiText(parsed.data.adNumber);
-    }
-
-    if (isDatabaseConfigured() && sourceDocumentId) {
-      await prisma.extractionJob.create({
-        data: {
-          sourceDocumentId,
-          model,
-          status: "completed",
-          extractedJson: parsed.data,
-          confidenceNote:
-            parsed.data.uncertainFields.length > 0
-              ? `Uncertain: ${parsed.data.uncertainFields.join(", ")}`
-              : "Validated against schema",
-        },
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: GEMINI_RESPONSE_SCHEMA,
+            temperature: 0.1,
+          },
+        }),
+        signal: AbortSignal.timeout(20000),
       });
-    }
 
-    return {
-      cached: false,
-      sha256,
-      model,
-      data: parsed.data,
-      needsReview:
-        parsed.data.uncertainFields.length > 0 ||
-        parsed.data.applicationDeadlineIso === null,
-    };
-  } catch (err) {
-    return {
-      cached: false,
-      sha256,
-      model,
-      data: null,
-      needsReview: true,
-      error: err instanceof Error ? err.message : "Extraction error",
-    };
+      if (!res.ok) {
+        lastError = `Gemini API HTTP ${res.status}`;
+        if (res.status === 429 || res.status === 503) {
+          continue;
+        }
+        return {
+          cached: false,
+          sha256,
+          model,
+          data: null,
+          needsReview: true,
+          error: lastError,
+        };
+      }
+
+      const json = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      const rawJsonText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawJsonText) {
+        return {
+          cached: false,
+          sha256,
+          model,
+          data: null,
+          needsReview: true,
+          error: "Empty Gemini response",
+        };
+      }
+
+      const parsed = geminiExtractionSchema.safeParse(JSON.parse(rawJsonText));
+      if (!parsed.success) {
+        return {
+          cached: false,
+          sha256,
+          model,
+          data: null,
+          needsReview: true,
+          error: `Zod validation failed: ${parsed.error.issues[0]?.message ?? "invalid"}`,
+        };
+      }
+
+      if (parsed.data.adNumber) {
+        parsed.data.adNumber = normalizeGujaratiText(parsed.data.adNumber);
+      }
+
+      if (isDatabaseConfigured() && sourceDocumentId) {
+        await prisma.extractionJob.create({
+          data: {
+            sourceDocumentId,
+            model,
+            status: "completed",
+            extractedJson: parsed.data,
+            confidenceNote:
+              parsed.data.uncertainFields.length > 0
+                ? `Uncertain: ${parsed.data.uncertainFields.join(", ")}`
+                : "Validated against schema",
+          },
+        });
+      }
+
+      return {
+        cached: false,
+        sha256,
+        model,
+        data: parsed.data,
+        needsReview:
+          parsed.data.uncertainFields.length > 0 ||
+          parsed.data.applicationDeadlineIso === null,
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Extraction error";
+      if (attempt < 2) continue;
+    }
   }
+
+  return {
+    cached: false,
+    sha256,
+    model,
+    data: null,
+    needsReview: true,
+    error: lastError,
+  };
 }
 
 export async function extractRecruitmentFromPdfText(
