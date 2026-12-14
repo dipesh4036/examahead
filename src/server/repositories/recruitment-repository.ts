@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { NON_RECRUITMENT_TITLE_TERMS } from "@/server/validation/notice-filter";
 import { isDatabaseConfigured } from "@/lib/env";
 
 export async function listVerifiedRecruitments(params?: {
@@ -507,6 +508,9 @@ export async function listFrontendRecruitmentsPaginated(options?: {
 
   const where: Prisma.RecruitmentWhereInput = {
     verificationState: { in: ["VERIFIED", "NEEDS_REVIEW", "PENDING"] },
+    NOT: NON_RECRUITMENT_TITLE_TERMS.map((term) => ({
+      title: { contains: term, mode: "insensitive" as const },
+    })),
     ...(options?.authorityCode && options.authorityCode !== "all"
       ? { authority: { code: options.authorityCode } }
       : {}),

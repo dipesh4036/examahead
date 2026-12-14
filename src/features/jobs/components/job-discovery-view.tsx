@@ -46,7 +46,7 @@ import {
   type JobTab,
 } from "@/features/jobs/utils/filter-jobs";
 
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 12;
 
 const JOB_TABS: { value: JobTab; label: string; labelGu: string }[] = [
   { value: "all", label: "All Jobs", labelGu: "બધી ભરતી" },
@@ -334,8 +334,9 @@ export function JobDiscoveryView({
           {/* Result count & active filter chips */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
-              Showing {paginatedJobs.length} of {filteredJobs.length} recruitment
-              {filteredJobs.length === 1 ? "" : "s"}
+              {paginatedJobs.length === 0
+                ? "Showing 0 recruitments"
+                : `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${(currentPage - 1) * PAGE_SIZE + paginatedJobs.length} of ${filteredJobs.length} recruitment${filteredJobs.length === 1 ? "" : "s"}`}
             </p>
             {hasActiveFilters ? (
               <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>

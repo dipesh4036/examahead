@@ -39,7 +39,27 @@ import {
 
 type CalendarViewMode = "month" | "week" | "agenda";
 
-const TODAY_ISO = "2026-12-09";
+function getTodayIstIso(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function formatIstReferenceLabel(iso: string): string {
+  const dt = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(dt);
+}
+
+const TODAY_ISO = getTodayIstIso();
 
 const MONTHS = [
   { year: 2026, monthIndex: 11, label: "December 2026", days: 31, startOffset: 2 },
@@ -221,7 +241,7 @@ export function ExamCalendarView({
                   No schedule clashes in active filter
                 </span>
                 <span className="text-muted-foreground">
-                  Reference date: 09 Dec 2026 (IST).
+                  Reference date: {formatIstReferenceLabel(TODAY_ISO)} (IST).
                 </span>
               </div>
             </>

@@ -15,24 +15,31 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useSession } from "next-auth/react";
-import { DASHBOARD_NAV_ITEMS } from "@/config/navigation";
+import {
+  getVisibleNavItems,
+  isNavItemActive,
+} from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 
 const MOBILE_SHORT_LABELS: Record<string, { en: string; gu: string }> = {
-  overview: { en: "Home", gu: "હોમ" },
   "discover-jobs": { en: "Jobs", gu: "ભરતી" },
   "latest-updates": { en: "Updates", gu: "અપડેટ" },
   exams: { en: "Exams", gu: "પરીક્ષા" },
+  "exam-calendar": { en: "Calendar", gu: "કેલેન્ડર" },
 };
 
 export function MobileNavigation() {
   const pathname = usePathname();
-  const { locale, activeNavId, setActiveNavId, setSavedOnly, profile } = useDashboard();
+  const { locale, setActiveNavId, setSavedOnly, profile } = useDashboard();
   const { data: session } = useSession();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
-  const primaryItems = DASHBOARD_NAV_ITEMS.filter((i) => i.mobilePrimary).slice(0, 4);
-  const overflowItems = DASHBOARD_NAV_ITEMS.filter(
+  const visibleItems = React.useMemo(
+    () => getVisibleNavItems({ authenticated: Boolean(session?.user) }),
+    [session?.user]
+  );
+  const primaryItems = visibleItems.filter((i) => i.mobilePrimary).slice(0, 4);
+  const overflowItems = visibleItems.filter(
     (i) => !primaryItems.some((p) => p.id === i.id)
   );
 
@@ -54,12 +61,7 @@ export function MobileNavigation() {
       <div className="grid grid-cols-5">
         {primaryItems.map((item) => {
           const Icon = item.icon;
-          const isActive =
-            (item.id === "overview" && pathname === "/dashboard") ||
-            (item.id === "discover-jobs" && pathname.startsWith("/jobs")) ||
-            (item.id === "latest-updates" && pathname.startsWith("/updates")) ||
-            (item.id === "exams" && pathname.startsWith("/exams")) ||
-            activeNavId === item.id;
+          const isActive = isNavItemActive(item, pathname);
           const short = MOBILE_SHORT_LABELS[item.id];
           const label = short
             ? locale === "gu"
@@ -100,7 +102,7 @@ export function MobileNavigation() {
             aria-label="Open more navigation items"
             className={cn(
               "flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              overflowItems.some((i) => i.id === activeNavId)
+              overflowItems.some((i) => isNavItemActive(i, pathname))
                 ? "font-semibold text-primary"
                 : "text-muted-foreground"
             )}
@@ -124,7 +126,7 @@ export function MobileNavigation() {
             <SheetBody className="flex flex-col gap-1">
               {overflowItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = activeNavId === item.id;
+                const isActive = isNavItemActive(item, pathname);
                 const short = MOBILE_SHORT_LABELS[item.id];
           const label = short
             ? locale === "gu"

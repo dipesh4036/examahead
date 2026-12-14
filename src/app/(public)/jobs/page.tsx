@@ -15,17 +15,19 @@ export const metadata: Metadata = {
 async function JobsListLoader({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; auth?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; authority?: string; auth?: string; page?: string }>;
 }) {
   const sp = await searchParams;
   const user = await getOptionalSessionUser();
   const profile = user ? await getCurrentCandidateProfile(user.id) : null;
   const candidateInput = profile ? toCandidateEligibilityInput(profile) : null;
 
+  const authorityFilter = sp.authority ?? sp.auth;
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
   const res = await listFrontendRecruitmentsPaginated({
     candidateInput,
-    authorityCode: sp.auth && sp.auth !== "all" ? sp.auth : undefined,
+    authorityCode:
+      authorityFilter && authorityFilter !== "all" ? authorityFilter : undefined,
     search: sp.q?.trim() || undefined,
     page,
     pageSize: 50,
@@ -37,7 +39,7 @@ async function JobsListLoader({
 export default function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; auth?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; authority?: string; auth?: string; page?: string }>;
 }) {
   return (
     <React.Suspense fallback={<LoadingState />}>

@@ -13,7 +13,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { DASHBOARD_NAV_ITEMS, type SidebarNavItem } from "@/config/navigation";
+import {
+  getVisibleNavItems,
+  isNavItemActive,
+  NAV_GROUPS,
+  type NavGroupId,
+  type SidebarNavItem,
+} from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 
 export function AppSidebar() {
@@ -21,7 +27,6 @@ export function AppSidebar() {
     locale,
     sidebarCollapsed,
     setSidebarCollapsed,
-    activeNavId,
     setActiveNavId,
     setDepartmentFilter,
     setSavedOnly,
@@ -53,24 +58,22 @@ export function AppSidebar() {
     }
   };
 
-  const primaryItems = DASHBOARD_NAV_ITEMS.filter((i) => i.group === "primary");
-  const workspaceItems = DASHBOARD_NAV_ITEMS.filter((i) => i.group === "workspace");
-  const supportItems = DASHBOARD_NAV_ITEMS.filter((i) => i.group === "support");
+  const visibleItems = React.useMemo(
+    () =>
+      getVisibleNavItems({
+        authenticated: Boolean(session?.user),
+      }),
+    [session?.user]
+  );
+
+  const groupedSections: NavGroupId[] = session?.user
+    ? ["discover", "prepare", "workspace", "account", "admin"]
+    : ["discover", "prepare"];
 
   const renderNavItem = (item: SidebarNavItem) => {
     const Icon = item.icon;
     const label = locale === "gu" ? item.labelGu : item.label;
-    const isRouteMatch =
-      (item.id === "overview" && pathname === "/dashboard") ||
-      (item.id === "discover-jobs" && pathname.startsWith("/jobs")) ||
-      (item.id === "latest-updates" && pathname.startsWith("/updates")) ||
-      (item.id === "exams" && pathname.startsWith("/exams")) ||
-      (item.id === "preparation" && pathname.startsWith("/preparation")) ||
-      (item.id === "my-applications" && pathname === "/me/applications") ||
-      (item.id === "saved-jobs" && pathname === "/me/saved") ||
-      (item.id === "notifications" && pathname === "/me/notifications") ||
-      (item.id === "settings" && pathname === "/settings");
-    const isActive = isRouteMatch || activeNavId === item.id;
+    const isActive = isNavItemActive(item, pathname);
     const hasChildren = Boolean(item.children && item.children.length > 0);
     const isExpanded = Boolean(openSubmenus[item.id]);
 
@@ -219,20 +222,24 @@ export function AppSidebar() {
 
       {/* Navigation groups */}
       <nav className="flex flex-1 flex-col gap-4 overflow-y-auto p-2.5">
-        <div className="flex flex-col gap-1">{primaryItems.map(renderNavItem)}</div>
-
-        <div className="border-t border-sidebar-border pt-3">
-          {!sidebarCollapsed ? (
-            <p className="mb-1.5 px-2.5 text-[11px] font-medium text-muted-foreground">
-              {locale === "gu" ? "કાર્યક્ષેત્ર" : "Workspace"}
-            </p>
-          ) : null}
-          <div className="flex flex-col gap-1">{workspaceItems.map(renderNavItem)}</div>
-        </div>
-
-        <div className="mt-auto border-t border-sidebar-border pt-3">
-          <div className="flex flex-col gap-1">{supportItems.map(renderNavItem)}</div>
-        </div>
+        {groupedSections.map((groupId, idx) => {
+          const items = visibleItems.filter((i) => i.group === groupId);
+          if (items.length === 0) return null;
+          const groupMeta = NAV_GROUPS[groupId];
+          return (
+            <div
+              key={groupId}
+              className={cn(idx > 0 && "border-t border-sidebar-border pt-3")}
+            >
+              {!sidebarCollapsed ? (
+                <p className="mb-1.5 px-2.5 text-[11px] font-medium text-muted-foreground">
+                  {locale === "gu" ? groupMeta.labelGu : groupMeta.label}
+                </p>
+              ) : null}
+              <div className="flex flex-col gap-1">{items.map(renderNavItem)}</div>
+            </div>
+          );
+        })}
       </nav>
 
       {/* User profile footer */}

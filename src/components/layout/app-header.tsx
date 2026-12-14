@@ -34,7 +34,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { DASHBOARD_NAV_ITEMS } from "@/config/navigation";
+import { resolveBreadcrumbLabel } from "@/config/navigation";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import { NOTIFICATION_CATEGORY_META } from "@/features/workspace/data/mock-workspace";
 
@@ -42,7 +42,6 @@ export function AppHeader() {
   const {
     locale,
     toggleLocale,
-    activeNavId,
     commandOpen,
     setCommandOpen,
     notifications,
@@ -56,78 +55,7 @@ export function AppHeader() {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
 
-  const activeNav = DASHBOARD_NAV_ITEMS.find((item) => item.id === activeNavId);
-  const activeLabel = pathname.startsWith("/jobs/")
-    ? locale === "gu"
-      ? "ભરતી વિગતો"
-      : "Job Details"
-    : pathname === "/jobs"
-      ? locale === "gu"
-        ? "ભરતી શોધો"
-        : "Discover Jobs"
-      : pathname.startsWith("/exams/calendar")
-        ? locale === "gu"
-          ? "પરીક્ષા કેલેન્ડર"
-          : "Exam Calendar"
-        : pathname.startsWith("/exams/")
-          ? locale === "gu"
-            ? "પરીક્ષા હબ"
-            : "Exam Hub"
-          : pathname === "/exams"
-            ? locale === "gu"
-              ? "પરીક્ષાઓ"
-              : "Exams"
-            : pathname.startsWith("/preparation/syllabus")
-              ? locale === "gu"
-                ? "અભ્યાસક્રમ"
-                : "Syllabus"
-              : pathname.startsWith("/preparation/papers")
-                ? locale === "gu"
-                  ? "અગાઉના પેપરો"
-                  : "Previous Papers"
-                : pathname.startsWith("/preparation")
-                  ? locale === "gu"
-                    ? "તૈયારી"
-                    : "Preparation"
-                  : pathname.startsWith("/updates/")
-                    ? locale === "gu"
-                      ? "અપડેટ્સ"
-                      : "Updates"
-                    : pathname === "/updates"
-                      ? locale === "gu"
-                        ? "તાજા અપડેટ્સ"
-                        : "Latest Updates"
-                      : pathname === "/me/applications"
-                        ? locale === "gu"
-                          ? "મારી અરજીઓ"
-                          : "My Applications"
-                        : pathname === "/me/saved"
-                          ? locale === "gu"
-                            ? "સાચવેલા સંસાધનો"
-                            : "Saved Resources"
-                          : pathname === "/me/notifications"
-                            ? locale === "gu"
-                              ? "સૂચનાઓ"
-                              : "Notifications"
-                            : pathname === "/me/profile"
-                              ? locale === "gu"
-                                ? "પ્રોફાઇલ"
-                                : "Profile"
-                              : pathname === "/me/documents"
-                                ? locale === "gu"
-                                  ? "દસ્તાવેજ ચેકલિસ્ટ"
-                                  : "Document Checklist"
-                                : pathname === "/settings"
-                                  ? locale === "gu"
-                                    ? "સેટિંગ્સ"
-                                    : "Settings"
-                                  : activeNav
-                                    ? locale === "gu"
-                                      ? activeNav.labelGu
-                                      : activeNav.label
-                                    : locale === "gu"
-                                      ? "ઝાંખી"
-                                      : "Overview";
+  const activeLabel = resolveBreadcrumbLabel(pathname, locale);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
@@ -174,10 +102,16 @@ export function AppHeader() {
             className="hidden items-center gap-1.5 text-sm md:flex"
           >
             <Link
-              href="/dashboard"
+              href={session?.user ? "/dashboard" : "/jobs"}
               className="font-medium text-muted-foreground hover:text-foreground"
             >
-              {locale === "gu" ? "ડેશબોર્ડ" : "Dashboard"}
+              {session?.user
+                ? locale === "gu"
+                  ? "ડેશબોર્ડ"
+                  : "Dashboard"
+                : locale === "gu"
+                  ? "એક્ઝામઅહેડ"
+                  : "ExamAhead"}
             </Link>
             {pathname.startsWith("/jobs/") ? (
               <>
@@ -244,6 +178,16 @@ export function AppHeader() {
 
           <ThemeToggle />
 
+          {!session?.user ? (
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+            >
+              <LogIn className="size-3.5" aria-hidden="true" />
+              <span>{locale === "gu" ? "સાઇન ઇન" : "Sign in"}</span>
+            </Link>
+          ) : (
+            <>
           {/* Notification dropdown */}
           <Popover>
             <PopoverTrigger
@@ -417,6 +361,8 @@ export function AppHeader() {
               </div>
             </PopoverContent>
           </Popover>
+            </>
+          )}
         </div>
       </header>
 
