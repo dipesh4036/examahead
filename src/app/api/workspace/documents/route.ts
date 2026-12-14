@@ -3,7 +3,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 
 const upsertDocumentSchema = z.object({
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const rl = checkRateLimit(`docs:${session.user.id}`, 30);
+  const rl = await checkDistributedRateLimit(`docs:${session.user.id}`, 30);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }

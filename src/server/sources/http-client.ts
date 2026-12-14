@@ -221,10 +221,16 @@ export interface SafePdfDownloadResult {
  */
 export async function downloadOfficialPdfSafely(
   rawUrl: string,
-  options?: { maxBytes?: number; timeoutMs?: number }
+  options?: {
+    maxBytes?: number;
+    timeoutMs?: number;
+    dnsLookup?: (host: string) => Promise<{ address: string }[]>;
+  }
 ): Promise<SafePdfDownloadResult> {
   const maxBytes = options?.maxBytes ?? 4 * 1024 * 1024;
   const timeoutMs = options?.timeoutMs ?? 12_000;
+  const resolveHost =
+    options?.dnsLookup ?? ((host: string) => lookup(host, { all: true }));
 
   let currentUrl = rawUrl;
   for (let hops = 0; hops <= 3; hops++) {
@@ -232,15 +238,18 @@ export async function downloadOfficialPdfSafely(
       return { ok: false, error: "Blocked non-official or unsafe URL" };
     }
 
-    // DNS resolution check to prevent DNS rebinding / internal IP resolution
+    // Fail-closed DNS validation to prevent DNS rebinding / internal IP resolution
     try {
       const host = new URL(currentUrl).hostname;
-      const records = await lookup(host, { all: true });
-      if (records.some((r) => isPrivateOrInternalHost(r.address))) {
+      const records = await resolveHost(host);
+      if (
+        records.length === 0 ||
+        records.some((r) => isPrivateOrInternalHost(r.address))
+      ) {
         return { ok: false, error: "Blocked private/internal resolved IP" };
       }
     } catch {
-      // Proceed if DNS lookup is unavailable in mocked test environments
+      return { ok: false, error: "DNS resolution failed (fail-closed)" };
     }
 
     let res: Response;

@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGeminiConfigured } from "@/lib/env";
 import {
@@ -107,29 +108,45 @@ export function deduplicateDiscoveredItems(
 
 const INGESTION_LEASE_ID = "sync-sources";
 
-async function acquireIngestionLease(
+export async function acquireIngestionLease(
   owner: string,
   ttlMs = 8 * 60 * 1000,
 ): Promise<boolean> {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + ttlMs);
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.ingestionLock.findUnique({
-      where: { id: INGESTION_LEASE_ID },
-    });
-    if (existing && existing.expiresAt > now) {
-      return false;
-    }
-    await tx.ingestionLock.upsert({
-      where: { id: INGESTION_LEASE_ID },
-      create: { id: INGESTION_LEASE_ID, owner, acquiredAt: now, expiresAt },
-      update: { owner, acquiredAt: now, expiresAt },
-    });
-    return true;
-  });
+  const rows = await prisma.$queryRaw<{ owner: string }[]>`
+    INSERT INTO "IngestionLock" ("id", "owner", "acquiredAt", "expiresAt")
+    VALUES (${INGESTION_LEASE_ID}, ${owner}, ${now}, ${expiresAt})
+    ON CONFLICT ("id") DO UPDATE
+      SET "owner" = EXCLUDED."owner",
+          "acquiredAt" = EXCLUDED."acquiredAt",
+          "expiresAt" = EXCLUDED."expiresAt"
+      WHERE "IngestionLock"."expiresAt" < NOW()
+    RETURNING "owner"
+  `;
+  return rows[0]?.owner === owner;
 }
 
-async function releaseIngestionLease(owner: string): Promise<void> {
+export async function renewIngestionLease(
+  owner: string,
+  ttlMs = 8 * 60 * 1000,
+): Promise<boolean> {
+  const expiresAt = new Date(Date.now() + ttlMs);
+  const res = await prisma.ingestionLock.updateMany({
+    where: { id: INGESTION_LEASE_ID, owner, expiresAt: { gt: new Date() } },
+    data: { expiresAt },
+  });
+  return res.count > 0;
+}
+
+export async function verifyIngestionLeaseOwner(owner: string): Promise<boolean> {
+  const row = await prisma.ingestionLock.findUnique({
+    where: { id: INGESTION_LEASE_ID },
+  });
+  return Boolean(row && row.owner === owner && row.expiresAt > new Date());
+}
+
+export async function releaseIngestionLease(owner: string): Promise<void> {
   await prisma.ingestionLock.deleteMany({
     where: { id: INGESTION_LEASE_ID, owner },
   });
@@ -450,7 +467,14 @@ export async function runIngestionBatch(options?: {
                 const validation = validateExtractedRecruitment(
                   extraction.data,
                   htmlDeadlineIso,
+                  item.pdfUrl,
                 );
+
+                // Prevent stale workers from publishing if lease was lost
+                const stillOwnsLease = await verifyIngestionLeaseOwner(leaseOwner);
+                if (!stillOwnsLease) {
+                  throw new Error("Ingestion lease expired before publishing");
+                }
 
                 await prisma.$transaction(async (tx) => {
                   await tx.recruitment.update({
@@ -458,6 +482,8 @@ export async function runIngestionBatch(options?: {
                     data: {
                       verificationState: validation.verificationState,
                       pdfPageEvidence: extraction.data!.pdfPageEvidence,
+                      fieldEvidenceJson:
+                        validation.fieldEvidence as unknown as Prisma.InputJsonValue,
                     },
                   });
 
@@ -498,7 +524,7 @@ export async function runIngestionBatch(options?: {
                     });
                   }
 
-                  if (extraction.data!.qualificationSummary) {
+                  if (extraction.data!.qualificationSummary || extraction.data!.ageCutoffDateIso) {
                     await tx.eligibilityRule.upsert({
                       where: { recruitmentId: recruitment.id },
                       create: {
@@ -506,13 +532,16 @@ export async function runIngestionBatch(options?: {
                         educationSummary: extraction.data!.qualificationSummary,
                         minAge: extraction.data!.minAge,
                         maxAgeGeneral: extraction.data!.maxAgeGeneral,
-                        cutoffDateIso: extraction.data!.applicationDeadlineIso,
+                        ageCutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
+                        cutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
                       },
                       update: {
-                        educationSummary: extraction.data!.qualificationSummary,
+                        educationSummary:
+                          extraction.data!.qualificationSummary ?? undefined,
                         minAge: extraction.data!.minAge,
                         maxAgeGeneral: extraction.data!.maxAgeGeneral,
-                        cutoffDateIso: extraction.data!.applicationDeadlineIso,
+                        ageCutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
+                        cutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
                       },
                     });
                   }

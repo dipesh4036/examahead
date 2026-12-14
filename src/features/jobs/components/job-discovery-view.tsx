@@ -56,7 +56,13 @@ const JOB_TABS: { value: JobTab; label: string; labelGu: string }[] = [
   { value: "closed", label: "Closed", labelGu: "બંધ" },
 ];
 
-export function JobDiscoveryView({ initialJobs = [] }: { initialJobs?: Recruitment[] }) {
+export function JobDiscoveryView({
+  initialJobs = [],
+  serverTotal,
+}: {
+  initialJobs?: Recruitment[];
+  serverTotal?: number;
+}) {
   const { locale, bookmarkedIds, toggleBookmark } = useDashboard();
   const { filters, updateFilters, resetFilters, hasActiveFilters } =
     useJobFilters();
@@ -67,12 +73,14 @@ export function JobDiscoveryView({ initialJobs = [] }: { initialJobs?: Recruitme
     [initialJobs, filters, bookmarkedIds]
   );
 
+  const effectiveTotal = serverTotal ?? filteredJobs.length;
   const totalPages = Math.max(1, Math.ceil(filteredJobs.length / PAGE_SIZE));
   const currentPage = Math.min(filters.page, totalPages);
   const paginatedJobs = filteredJobs.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
+  void effectiveTotal;
 
   const activeChips: { key: string; label: string; onClear: () => void }[] = [];
   if (filters.q) {

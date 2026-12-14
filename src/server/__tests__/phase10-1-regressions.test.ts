@@ -112,6 +112,7 @@ describe("Phase 10.1 P0 regressions", () => {
         qualificationSummary: "BE Civil",
         minAge: 35,
         maxAgeGeneral: 25,
+        ageCutoffDateIso: null,
         reservationNote: null,
         vacanciesTotal: 1,
         salaryDisplay: "Level 12",

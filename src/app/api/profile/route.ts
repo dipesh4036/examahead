@@ -5,7 +5,7 @@ import {
   upsertCandidateProfileForUser,
 } from "@/lib/dal";
 import { isDatabaseConfigured } from "@/lib/env";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 import { profileUpdateSchema } from "@/features/onboarding/schema";
 
@@ -35,7 +35,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = checkRateLimit(`profile:${session.user.id}`, 20);
+  const rl = await checkDistributedRateLimit(`profile:${session.user.id}`, 20);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }

@@ -28,7 +28,7 @@ describe("Phase 10 security, SSRF, rate-limit & adapter tests", () => {
     expect(PRIORITY_1_ADAPTERS.every((a) => a.priority === 1)).toBe(true);
   });
 
-  it("marks extracted recruitment as VERIFIED when deadline matches HTML and no uncertain fields exist", () => {
+  it("marks corroborated deadline verified in fieldEvidence while keeping record NEEDS_REVIEW", () => {
     const res = validateExtractedRecruitment(
       {
         adNumber: "66/2026-27",
@@ -36,6 +36,7 @@ describe("Phase 10 security, SSRF, rate-limit & adapter tests", () => {
         qualificationSummary: "BE/B.Tech Civil",
         minAge: 21,
         maxAgeGeneral: 45,
+        ageCutoffDateIso: "2026-12-15",
         reservationNote: null,
         vacanciesTotal: 1,
         salaryDisplay: "Pay Matrix Level-12",
@@ -52,7 +53,10 @@ describe("Phase 10 security, SSRF, rate-limit & adapter tests", () => {
       },
       "2026-12-15"
     );
-    expect(res.verificationState).toBe("VERIFIED");
+    expect(res.verificationState).toBe("NEEDS_REVIEW");
     expect(res.issues).toHaveLength(0);
+    expect(
+      res.fieldEvidence.find((f) => f.field === "applicationDeadlineIso")?.status
+    ).toBe("verified");
   });
 });

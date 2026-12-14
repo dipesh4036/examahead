@@ -162,6 +162,7 @@ describe("Phase 10.2 high-branch-coverage tests", () => {
         qualificationSummary: null,
         minAge: 20,
         maxAgeGeneral: 35,
+        ageCutoffDateIso: null,
         reservationNote: null,
         vacanciesTotal: 10,
         salaryDisplay: null,

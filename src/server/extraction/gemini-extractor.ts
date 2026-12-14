@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGeminiConfigured } from "@/lib/env";
 import { normalizeGujaratiText } from "@/server/sources/http-client";
 import {
+  EXTRACTION_SCHEMA_VERSION,
   geminiExtractionSchema,
   type GeminiExtractionOutput,
 } from "@/server/extraction/schema";
@@ -28,10 +29,12 @@ const GEMINI_RESPONSE_SCHEMA = {
     qualificationSummary: { type: "STRING", nullable: true },
     minAge: { type: "INTEGER", nullable: true },
     maxAgeGeneral: { type: "INTEGER", nullable: true },
+    ageCutoffDateIso: { type: "STRING", nullable: true },
     reservationNote: { type: "STRING", nullable: true },
     vacanciesTotal: { type: "INTEGER", nullable: true },
     salaryDisplay: { type: "STRING", nullable: true },
     generalFee: { type: "STRING", nullable: true },
+    reservedFee: { type: "STRING", nullable: true },
     applicationStartIso: { type: "STRING", nullable: true },
     applicationDeadlineIso: { type: "STRING", nullable: true },
     feeDeadlineIso: { type: "STRING", nullable: true },
@@ -60,7 +63,11 @@ async function runGeminiRequest(
       where: { sha256 },
       include: {
         extractionJobs: {
-          where: { status: "completed" },
+          where: {
+            status: "completed",
+            model,
+            schemaVersion: EXTRACTION_SCHEMA_VERSION,
+          },
           orderBy: { createdAt: "desc" },
           take: 1,
         },
@@ -92,22 +99,32 @@ async function runGeminiRequest(
     };
   }
 
-  if (isDatabaseConfigured()) {
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const dailyCount = await prisma.extractionJob.count({
-      where: { createdAt: { gte: oneDayAgo } },
-    });
-    if (dailyCount >= 200) {
-      return {
-        cached: false,
-        sha256,
-        model,
-        data: null,
-        needsReview: true,
-        error: "Daily Gemini free-tier extraction budget reached",
-      };
-    }
-  }
+async function reserveGeminiQuotaAtomic(dailyLimit = 200): Promise<boolean> {
+  if (!isDatabaseConfigured()) return true;
+  const istDay = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const key = `gemini:daily:${istDay}`;
+  const resetAt = new Date(Date.now() + 25 * 60 * 60 * 1000);
+  const rows = await prisma.$queryRaw<{ count: number }[]>`
+    INSERT INTO "ApiRateLimitBucket" ("key", "count", "resetAt")
+    VALUES (${key}, 1, ${resetAt})
+    ON CONFLICT ("key") DO UPDATE
+      SET "count" = CASE
+        WHEN "ApiRateLimitBucket"."resetAt" < NOW() THEN 1
+        ELSE "ApiRateLimitBucket"."count" + 1
+      END,
+      "resetAt" = CASE
+        WHEN "ApiRateLimitBucket"."resetAt" < NOW() THEN ${resetAt}
+        ELSE "ApiRateLimitBucket"."resetAt"
+      END
+    RETURNING "count"
+  `;
+  return (rows[0]?.count ?? 0) <= dailyLimit;
+}
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
@@ -115,6 +132,11 @@ async function runGeminiRequest(
   for (let attempt = 0; attempt <= 2; attempt++) {
     if (attempt > 0) {
       await new Promise((r) => setTimeout(r, 800 * 2 ** (attempt - 1)));
+    }
+    const hasQuota = await reserveGeminiQuotaAtomic(200);
+    if (!hasQuota) {
+      lastError = "Daily Gemini free-tier extraction budget reached";
+      break;
     }
     try {
       const res = await fetch(endpoint, {
@@ -186,6 +208,7 @@ async function runGeminiRequest(
           data: {
             sourceDocumentId,
             model,
+            schemaVersion: EXTRACTION_SCHEMA_VERSION,
             status: "completed",
             extractedJson: parsed.data,
             confidenceNote:
@@ -216,6 +239,7 @@ async function runGeminiRequest(
       data: {
         sourceDocumentId,
         model,
+        schemaVersion: EXTRACTION_SCHEMA_VERSION,
         status: "failed",
         attempts: 1,
         nextRetryAt: new Date(Date.now() + 6 * 60 * 60 * 1000),

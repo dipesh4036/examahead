@@ -179,13 +179,44 @@ function toDateCertainty(c?: string | null): DateCertainty {
   return "unannounced";
 }
 
+function getIstTodayIso(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 function computeDaysRemaining(dateIso: string | null | undefined): number | null {
-  if (!dateIso) return null;
-  const target = new Date(dateIso);
-  if (Number.isNaN(target.getTime())) return null;
-  const now = new Date();
-  const diffMs = target.getTime() - now.getTime();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  if (!dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return null;
+  const todayIso = getIstTodayIso();
+  const target = new Date(`${dateIso}T00:00:00Z`).getTime();
+  const today = new Date(`${todayIso}T00:00:00Z`).getTime();
+  return Math.round((target - today) / (1000 * 60 * 60 * 24));
+}
+
+function deriveIstRecruitmentStatus(
+  explicitStatus: string | null | undefined,
+  appStartIso: string | null | undefined,
+  appCloseIso: string | null | undefined,
+  daysRemaining: number | null,
+): RecruitmentStatus {
+  if (explicitStatus === "postponed" || explicitStatus === "cancelled") {
+    return explicitStatus;
+  }
+  const todayIso = getIstTodayIso();
+  if (appStartIso && /^\d{4}-\d{2}-\d{2}$/.test(appStartIso) && appStartIso > todayIso) {
+    return "upcoming";
+  }
+  if (appCloseIso && /^\d{4}-\d{2}-\d{2}$/.test(appCloseIso)) {
+    if (appCloseIso < todayIso) return "closed";
+    if (daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 5) {
+      return "closing_soon";
+    }
+    return "open";
+  }
+  return toRecruitmentStatus(explicitStatus);
 }
 
 function formatDateLabel(iso: Date | string | null | undefined): string {
@@ -276,7 +307,9 @@ function mapDbRecruitmentToFrontend(
   const evaluated = candidateInput
     ? evaluateCandidateEligibility(candidateInput, {
         cutoffDateIso:
-          row.eligibilityRule?.cutoffDateIso ?? (appClose.dateIso || null),
+          row.eligibilityRule?.ageCutoffDateIso ??
+          row.eligibilityRule?.cutoffDateIso ??
+          null,
         minAge: row.eligibilityRule?.minAge ?? null,
         maxAgeGeneral: row.eligibilityRule?.maxAgeGeneral ?? null,
         reservedAgeRelaxationYears:
@@ -315,7 +348,12 @@ function mapDbRecruitmentToFrontend(
     adNumber: row.adNumber,
     jobClass: jobClassNum,
     employmentType,
-    status: toRecruitmentStatus(row.status),
+    status: deriveIstRecruitmentStatus(
+      row.status,
+      appStart.dateIso,
+      appClose.dateIso,
+      daysRemaining,
+    ),
     verificationStatus,
     sourceUrl: row.sourceUrl,
     pdfPageEvidence: row.pdfPageEvidence ?? null,
@@ -565,8 +603,14 @@ const UPDATE_TYPE_LABELS: Record<UpdateCategorySlug, { en: string; gu: string }>
   "document-verification": { en: "Doc Verification", gu: "ડોક્યુમેન્ટ ચકાસણી" },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDbUpdateToFrontend(row: any): FrontendUpdate {
+type UpdateWithRelations = Prisma.RecruitmentUpdateGetPayload<{
+  include: {
+    authority: true;
+    recruitment: { select: { slug: true; adNumber: true; title: true } };
+  };
+}>;
+
+function mapDbUpdateToFrontend(row: UpdateWithRelations): FrontendUpdate {
   const category = toUpdateCategorySlug(row.category);
   const labels = UPDATE_TYPE_LABELS[category];
   const authorityShort = toAuthorityShort(row.authority?.code ?? "GSSSB");
@@ -595,7 +639,7 @@ function mapDbUpdateToFrontend(row: any): FrontendUpdate {
     pdfPageRef: null,
     verificationStatus: toVerificationStatus(row.verificationState),
     corrigendumChanges: Array.isArray(row.corrigendumDiffJson)
-      ? (row.corrigendumDiffJson as CorrigendumDiff[])
+      ? (row.corrigendumDiffJson as unknown as CorrigendumDiff[])
       : undefined,
   };
 }

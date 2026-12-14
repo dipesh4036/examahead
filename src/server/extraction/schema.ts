@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const EXTRACTION_SCHEMA_VERSION = "v2";
+
 const isoDateNullable = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -12,6 +14,7 @@ export const geminiExtractionSchema = z.object({
   qualificationSummary: z.string().nullable(),
   minAge: z.number().int().min(14).max(70).nullable(),
   maxAgeGeneral: z.number().int().min(14).max(80).nullable(),
+  ageCutoffDateIso: isoDateNullable.optional().default(null),
   reservationNote: z.string().nullable(),
   vacanciesTotal: z.number().int().min(1).nullable(),
   salaryDisplay: z.string().nullable(),

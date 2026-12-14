@@ -187,6 +187,7 @@ model Recruitment {
   verificationState RecordVerificationState @default(PENDING)
   sourceUrl         String
   pdfPageEvidence   String?
+  fieldEvidenceJson Json?
   description       String?                 @db.Text
   lastSyncedAt      DateTime?
   createdAt         DateTime                @default(now())
@@ -218,6 +219,7 @@ model EligibilityRule {
   id                      String   @id @default(cuid())
   recruitmentId           String   @unique
   cutoffDateIso           String?
+  ageCutoffDateIso        String?
   minAge                  Int?
   maxAgeGeneral           Int?
   reservedRelaxation      Int?
@@ -231,6 +233,7 @@ model EligibilityRule {
   domicileRequired        Boolean?
   requiredCertifications  String[]
   computerLanguageReq     String?
+  languageReq             String?
   physicalMedicalReq      String?
 
   recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
@@ -316,6 +319,7 @@ model RecruitmentUpdate {
   sourceUrl           String
   verificationState   RecordVerificationState @default(PENDING)
   corrigendumDiffJson Json?
+  revisionHistoryJson Json?
 
   recruitment Recruitment?        @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
   authority   RecruitingAuthority @relation(fields: [authorityId], references: [id])
@@ -649,6 +653,7 @@ model ExtractionJob {
   sourceDocumentId String
   recruitmentId    String?
   model            String
+  schemaVersion    String    @default("v1")
   status           String    @default("pending")
   attempts         Int       @default(0)
   nextRetryAt      DateTime?
@@ -661,6 +666,7 @@ model ExtractionJob {
   recruitment    Recruitment?   @relation(fields: [recruitmentId], references: [id], onDelete: SetNull)
 
   @@index([status, nextRetryAt])
+  @@index([sourceDocumentId, model, schemaVersion])
 }
 
 model IngestionLock {
@@ -668,6 +674,12 @@ model IngestionLock {
   owner      String
   acquiredAt DateTime @default(now())
   expiresAt  DateTime
+}
+
+model ApiRateLimitBucket {
+  key     String   @id
+  count   Int      @default(1)
+  resetAt DateTime
 }
 
 model VerificationIssue {

@@ -1,3 +1,6 @@
+import { prisma } from "@/lib/db";
+import { isDatabaseConfigured } from "@/lib/env";
+
 const WINDOW_MS = 60_000;
 const MAX_BUCKETS = 2000;
 
@@ -9,7 +12,7 @@ interface Bucket {
 const buckets = new Map<string, Bucket>();
 
 /**
- * Lightweight, zero-cost in-memory sliding-window rate limiter for API routes.
+ * In-memory sliding-window rate limiter (used as fallback when DB is unconfigured).
  */
 export function checkRateLimit(
   key: string,
@@ -20,7 +23,6 @@ export function checkRateLimit(
 
   if (!existing || existing.resetAt <= now) {
     if (buckets.size >= MAX_BUCKETS) {
-      // Evict oldest entry to keep memory bounded
       const firstKey = buckets.keys().next().value;
       if (firstKey) buckets.delete(firstKey);
     }
@@ -38,5 +40,40 @@ export function checkRateLimit(
     allowed: true,
     remaining: limit - existing.count,
     resetAt: existing.resetAt,
+  };
+}
+
+/**
+ * Distributed, serverless-compatible PostgreSQL rate limiter backed by ApiRateLimitBucket.
+ */
+export async function checkDistributedRateLimit(
+  key: string,
+  limit = 60,
+  windowMs = WINDOW_MS,
+): Promise<{ allowed: boolean; remaining: number }> {
+  if (!isDatabaseConfigured()) {
+    const res = checkRateLimit(key, limit);
+    return { allowed: res.allowed, remaining: res.remaining };
+  }
+
+  const resetAt = new Date(Date.now() + windowMs);
+  const rows = await prisma.$queryRaw<{ count: number }[]>`
+    INSERT INTO "ApiRateLimitBucket" ("key", "count", "resetAt")
+    VALUES (${key}, 1, ${resetAt})
+    ON CONFLICT ("key") DO UPDATE
+      SET "count" = CASE
+        WHEN "ApiRateLimitBucket"."resetAt" < NOW() THEN 1
+        ELSE "ApiRateLimitBucket"."count" + 1
+      END,
+      "resetAt" = CASE
+        WHEN "ApiRateLimitBucket"."resetAt" < NOW() THEN ${resetAt}
+        ELSE "ApiRateLimitBucket"."resetAt"
+      END
+    RETURNING "count"
+  `;
+  const count = rows[0]?.count ?? 1;
+  return {
+    allowed: count <= limit,
+    remaining: Math.max(0, limit - count),
   };
 }

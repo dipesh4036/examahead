@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { upsertCandidateProfileForUser } from "@/lib/dal";
 import { isDatabaseConfigured } from "@/lib/env";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 import { onboardingSchema } from "@/features/onboarding/schema";
 
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = checkRateLimit(`onboarding:${session.user.id}`, 10);
+  const rl = await checkDistributedRateLimit(`onboarding:${session.user.id}`, 10);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }

@@ -39,6 +39,7 @@ jobs:
       - name: Production build
         run: bun run build
 
-      - name: Dependency audit (best-effort)
-        continue-on-error: true
-        run: npx --yes audit-ci --moderate
+      - name: Dependency critical vulnerability check
+        run: |
+          mkdir -p /tmp/ea-ci-audit && cp package.json /tmp/ea-ci-audit/
+          cd /tmp/ea-ci-audit && npm i --package-lock-only --ignore-scripts --legacy-peer-deps --silent && npm audit --audit-level=critical

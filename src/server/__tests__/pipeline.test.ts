@@ -66,6 +66,7 @@ describe("Phase 09 backend unit checks", () => {
         qualificationSummary: "Graduate",
         minAge: 20,
         maxAgeGeneral: 35,
+        ageCutoffDateIso: null,
         reservationNote: null,
         vacanciesTotal: 1250,
         salaryDisplay: "₹26,000",
