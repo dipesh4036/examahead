@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
 
@@ -201,7 +202,8 @@ function formatDateLabel(iso: Date | string | null | undefined): string {
 function mapQualificationCategory(
   summary: string | undefined,
 ): FrontendRecruitment["qualificationCategory"] {
-  const lower = (summary ?? "").toLowerCase();
+  if (!summary || summary === "Verify official notification PDF") return null;
+  const lower = summary.toLowerCase();
   if (lower.includes("engineer") || lower.includes("b.e") || lower.includes("b.tech")) {
     return "engineering";
   }
@@ -211,22 +213,37 @@ function mapQualificationCategory(
   if (lower.includes("12th") || lower.includes("hsc") || lower.includes("10th")) {
     return "12th";
   }
-  return "graduate";
+  if (lower.includes("bachelor") || lower.includes("degree") || lower.includes("graduate")) {
+    return "graduate";
+  }
+  return null;
 }
 
+type RecruitmentWithRelations = Prisma.RecruitmentGetPayload<{
+  include: {
+    authority: true;
+    vacancy: true;
+    salary: true;
+    applicationFee: true;
+    eligibilityRule: true;
+    importantDates: true;
+    documents: true;
+    updates: true;
+  };
+}>;
+
 function mapDbRecruitmentToFrontend(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  row: any,
+  row: RecruitmentWithRelations,
   candidateInput?: CandidateEligibilityInput | null,
 ): FrontendRecruitment {
   const authorityShort = toAuthorityShort(row.authority?.code ?? "GSSSB");
   const verificationStatus = toVerificationStatus(row.verificationState ?? "PENDING");
   const findDate = (kind: string): DatedMilestone & { dateIso?: string | null } => {
     const match = (row.importantDates ?? []).find(
-      (d: { kind: string }) => d.kind === kind,
+      (d) => d.kind === kind,
     );
     if (!match) return { label: null, certainty: "unannounced", dateIso: null };
-  return {
+    return {
       label: match.dateLabel ?? (match.dateIso ? formatDateLabel(match.dateIso) : null),
       certainty: toDateCertainty(match.certainty),
       dateIso: match.dateIso ?? null,
@@ -240,14 +257,16 @@ function mapDbRecruitmentToFrontend(
   const examDate = findDate("exam");
   const resultDate = findDate("result");
 
-  const deadlineIso = appClose.dateIso ?? row.updatedAt?.toISOString().slice(0, 10) ?? "";
+  const deadlineIso = appClose.dateIso ?? null;
   const daysRemaining = appClose.dateIso ? computeDaysRemaining(appClose.dateIso) : null;
 
   const jobClassNum = [1, 2, 3, 4].includes(row.jobClass)
     ? (row.jobClass as JobClass)
-    : 3;
-  const employmentType: EmploymentType =
-    row.employmentType === "contractual" ? "contractual" : "permanent";
+    : null;
+  const employmentType: EmploymentType | null =
+    row.employmentType === "contractual" || row.employmentType === "permanent"
+      ? row.employmentType
+      : null;
 
   const eduSummary =
     row.eligibilityRule?.educationSummary ?? "Verify official notification PDF";
@@ -259,19 +278,15 @@ function mapDbRecruitmentToFrontend(
         minAge: row.eligibilityRule?.minAge ?? null,
         maxAgeGeneral: row.eligibilityRule?.maxAgeGeneral ?? null,
         reservedAgeRelaxationYears:
-          row.eligibilityRule?.reservedRelaxation ?? 5,
+          row.eligibilityRule?.reservedRelaxation ?? null,
         requiredQualification: (["10th", "12th", "graduate", "postgraduate"].includes(
           row.eligibilityRule?.requiredLevel ?? "",
         )
-          ? row.eligibilityRule.requiredLevel
-          : mapQualificationCategory(eduSummary) === "12th"
-            ? "12th"
-            : mapQualificationCategory(eduSummary) === "postgraduate"
-              ? "postgraduate"
-              : "graduate") as QualificationLevel,
+          ? row.eligibilityRule!.requiredLevel
+          : null) as QualificationLevel | null,
         requiredSpecializations: row.eligibilityRule?.requiredSpecializations ?? [],
         minExperienceYears: row.eligibilityRule?.minExperienceYears ?? null,
-        domicileRequired: row.eligibilityRule?.domicileRequired ?? true,
+        domicileRequired: row.eligibilityRule?.domicileRequired ?? null,
         requiredCertifications: row.eligibilityRule?.requiredCertifications ?? [],
       })
     : null;
@@ -305,7 +320,7 @@ function mapDbRecruitmentToFrontend(
     qualificationCategory: mapQualificationCategory(eduSummary),
     experienceRequiredFlag: (row.eligibilityRule?.minExperienceYears ?? 0) > 0,
     vacancies: {
-      total: row.vacancy?.total ?? 0,
+      total: row.vacancy?.total ?? null,
       general: row.vacancy?.general ?? null,
       ews: row.vacancy?.ews ?? null,
       sebc: row.vacancy?.sebc ?? null,
@@ -317,7 +332,7 @@ function mapDbRecruitmentToFrontend(
     },
     salary: {
       displayLabel: row.salary?.displayLabel ?? "As per official notification",
-      monthlyNumericMin: row.salary?.monthlyMin ?? 0,
+      monthlyNumericMin: row.salary?.monthlyMin ?? null,
       fixedPayPeriod: row.salary?.fixedPayPeriod ?? null,
       regularPayScale: row.salary?.regularPayScale ?? null,
     },
@@ -330,8 +345,8 @@ function mapDbRecruitmentToFrontend(
       overallStatus: evaluated?.overallStatus ?? "needs_verification",
       educationSummary: eduSummary,
       educationSummaryGu: eduSummary,
-      ageMin: row.eligibilityRule?.minAge ?? 18,
-      ageMaxGeneral: row.eligibilityRule?.maxAgeGeneral ?? 35,
+      ageMin: row.eligibilityRule?.minAge ?? null,
+      ageMaxGeneral: row.eligibilityRule?.maxAgeGeneral ?? null,
       ageRelaxationNote: row.eligibilityRule?.reservedRelaxation
         ? `+${row.eligibilityRule.reservedRelaxation} years relaxation as per Gujarat Govt rules`
         : "As per official notification",

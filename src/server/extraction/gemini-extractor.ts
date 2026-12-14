@@ -117,6 +117,10 @@ async function runGeminiRequest(
       if (!res.ok) {
         lastError = `Gemini API HTTP ${res.status}`;
         if (res.status === 429 || res.status === 503) {
+          const retryAfter = Number(res.headers.get("retry-after") ?? "0");
+          if (retryAfter > 0 && retryAfter <= 5) {
+            await new Promise((r) => setTimeout(r, retryAfter * 1000));
+          }
           continue;
         }
         return {

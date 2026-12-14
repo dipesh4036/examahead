@@ -3,9 +3,13 @@ import { auth } from "@/auth";
 import { upsertCandidateProfileForUser } from "@/lib/dal";
 import { isDatabaseConfigured } from "@/lib/env";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 import { onboardingSchema } from "@/features/onboarding/schema";
 
 export async function POST(request: Request) {
+  if (!enforceSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -23,14 +27,15 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  const bodyResult = await readJsonWithLimit(request, 65_536);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.error },
+      { status: bodyResult.status }
+    );
   }
 
-  const parsed = onboardingSchema.safeParse(body);
+  const parsed = onboardingSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Validation failed", details: parsed.error.flatten() },

@@ -25,8 +25,8 @@ export interface EligibilityCriteria {
   overallStatus: EligibilityState;
   educationSummary: string;
   educationSummaryGu: string;
-  ageMin: number;
-  ageMaxGeneral: number;
+  ageMin: number | null;
+  ageMaxGeneral: number | null;
   ageRelaxationNote: string;
   ageRelaxationNoteGu: string;
   experienceRequired: string | null;
@@ -36,7 +36,7 @@ export interface EligibilityCriteria {
 }
 
 export interface CategoryVacancies {
-  total: number;
+  total: number | null;
   general: number | null;
   ews: number | null;
   sebc: number | null;
@@ -49,7 +49,7 @@ export interface CategoryVacancies {
 
 export interface SalaryDetails {
   displayLabel: string;
-  monthlyNumericMin: number;
+  monthlyNumericMin: number | null;
   fixedPayPeriod: string | null;
   regularPayScale: string | null;
 }
@@ -68,7 +68,7 @@ export interface DatedMilestone {
 export interface ImportantDates {
   applicationStart: DatedMilestone;
   applicationDeadline: DatedMilestone;
-  applicationDeadlineIso: string;
+  applicationDeadlineIso: string | null;
   daysRemaining: number | null;
   feeDeadline: DatedMilestone;
   admitCardDate: DatedMilestone;
@@ -115,8 +115,8 @@ export interface Recruitment {
   department: string;
   departmentGu: string;
   adNumber: string;
-  jobClass: JobClass;
-  employmentType: EmploymentType;
+  jobClass: JobClass | null;
+  employmentType: EmploymentType | null;
   status: RecruitmentStatus;
   verificationStatus: VerificationStatus;
   sourceUrl: string;
@@ -126,7 +126,7 @@ export interface Recruitment {
   descriptionGu: string;
   qualificationShort: string;
   qualificationShortGu: string;
-  qualificationCategory: "12th" | "graduate" | "engineering" | "postgraduate";
+  qualificationCategory: "12th" | "graduate" | "engineering" | "postgraduate" | null;
   experienceRequiredFlag: boolean;
   vacancies: CategoryVacancies;
   salary: SalaryDetails;

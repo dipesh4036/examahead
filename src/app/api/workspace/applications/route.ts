@@ -3,6 +3,8 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 
 const upsertAppSchema = z.object({
   recruitmentId: z.string().min(1),
@@ -22,25 +24,57 @@ export async function GET() {
 
   const items = await prisma.userApplication.findMany({
     where: { userId: session.user.id },
-    include: { history: { orderBy: { createdAt: "desc" } } },
+    include: {
+      history: { orderBy: { createdAt: "desc" } },
+      recruitment: {
+        select: {
+          slug: true,
+          title: true,
+          titleGu: true,
+          adNumber: true,
+          authority: { select: { code: true } },
+        },
+      },
+    },
     orderBy: { updatedAt: "desc" },
   });
   return NextResponse.json({ items });
 }
 
 export async function POST(request: Request) {
+  if (!enforceSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const rl = checkRateLimit(`apps:${session.user.id}`, 30);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "Database not configured" }, { status: 503 });
   }
 
-  const body = await request.json().catch(() => null);
-  const parsed = upsertAppSchema.safeParse(body);
+  const bodyResult = await readJsonWithLimit(request, 32_768);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.error },
+      { status: bodyResult.status }
+    );
+  }
+  const parsed = upsertAppSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json({ error: "Validation failed" }, { status: 400 });
+  }
+
+  const recruitmentExists = await prisma.recruitment.findUnique({
+    where: { id: parsed.data.recruitmentId },
+    select: { id: true },
+  });
+  if (!recruitmentExists) {
+    return NextResponse.json({ error: "Recruitment not found" }, { status: 404 });
   }
 
   const app = await prisma.userApplication.upsert({
@@ -82,6 +116,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!enforceSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

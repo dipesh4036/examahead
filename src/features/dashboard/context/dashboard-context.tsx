@@ -178,9 +178,29 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     [applications]
   );
 
-  // Hydrate authenticated user's workspace from Prisma-backed APIs
+  const pendingBookmarksRef = React.useRef<Set<string>>(new Set());
+
+  // Clear private state on logout / unauthenticated; hydrate when authenticated
   React.useEffect(() => {
+    if (sessionStatus === "unauthenticated") {
+      queueMicrotask(() => {
+        setBookmarkedIds([]);
+        setApplications([]);
+        setReadUpdateIds([]);
+        setBookmarkedUpdateIds([]);
+        setTrackedExamIds([]);
+        setSavedResourceIds([]);
+        setCompletedTopicIds([]);
+        setRecentResourceIds([]);
+        setNotifications([]);
+        setProfile(EMPTY_PROFILE);
+        setDocuments([]);
+        setNotificationPrefs(EMPTY_NOTIFICATION_PREFS);
+      });
+      return;
+    }
     if (sessionStatus !== "authenticated") return;
+    const controller = new AbortController();
     let cancelled = false;
     async function hydrate() {
       try {
@@ -192,12 +212,12 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           progressRes,
           docsRes,
         ] = await Promise.all([
-          fetch("/api/profile"),
-          fetch("/api/workspace/applications"),
-          fetch("/api/workspace/bookmarks"),
-          fetch("/api/workspace/notifications"),
-          fetch("/api/workspace/progress"),
-          fetch("/api/workspace/documents"),
+          fetch("/api/profile", { signal: controller.signal }),
+          fetch("/api/workspace/applications", { signal: controller.signal }),
+          fetch("/api/workspace/bookmarks", { signal: controller.signal }),
+          fetch("/api/workspace/notifications", { signal: controller.signal }),
+          fetch("/api/workspace/progress", { signal: controller.signal }),
+          fetch("/api/workspace/documents", { signal: controller.signal }),
         ]);
 
         if (cancelled) return;
@@ -273,6 +293,13 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
               stage: ApplicationStage;
               appliedDateIso?: string | null;
               notes?: string | null;
+              recruitment?: {
+                slug: string;
+                title: string;
+                titleGu?: string | null;
+                adNumber: string;
+                authority?: { code: string } | null;
+              } | null;
               history?: Array<{
                 id: string;
                 stage: ApplicationStage;
@@ -286,11 +313,16 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
               data.items.map((a) => ({
                 id: a.id,
                 recruitmentId: a.recruitmentId,
-                recruitmentSlug: a.recruitmentId,
-                title: a.recruitmentId,
-                titleGu: a.recruitmentId,
-                authorityShort: "GPSC",
-                adNumber: "",
+                recruitmentSlug: a.recruitment?.slug ?? a.recruitmentId,
+                title: a.recruitment?.title ?? "Tracked Recruitment",
+                titleGu: a.recruitment?.titleGu ?? a.recruitment?.title ?? "ભરતી",
+                authorityShort:
+                  (["GPSC", "GSSSB", "GPSSB", "GHC", "GPRB"].includes(
+                    a.recruitment?.authority?.code ?? ""
+                  )
+                    ? a.recruitment!.authority!.code
+                    : "GSSSB") as PersonalApplication["authorityShort"],
+                adNumber: a.recruitment?.adNumber ?? "",
                 stage: a.stage,
                 appliedDateIso: a.appliedDateIso ?? null,
                 notes: a.notes ?? "",
@@ -399,6 +431,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     hydrate();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [sessionStatus]);
 
@@ -435,19 +468,46 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const toggleBookmark = React.useCallback((id: string) => {
-    setBookmarkedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-    void fetch("/api/workspace/bookmarks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resourceType: "job", resourceId: id }),
-    });
-  }, []);
+  const toggleBookmark = React.useCallback(
+    (id: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const key = `job:${id}`;
+      if (pendingBookmarksRef.current.has(key)) return;
+      pendingBookmarksRef.current.add(key);
+
+      const wasSaved = bookmarkedIds.includes(id);
+      setBookmarkedIds((prev) =>
+        wasSaved ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+
+      void fetch("/api/workspace/bookmarks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resourceType: "job", resourceId: id }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Bookmark failed");
+        })
+        .catch(() => {
+          setBookmarkedIds((prev) =>
+            wasSaved
+              ? prev.includes(id)
+                ? prev
+                : [...prev, id]
+              : prev.filter((item) => item !== id)
+          );
+        })
+        .finally(() => {
+          pendingBookmarksRef.current.delete(key);
+        });
+    },
+    [bookmarkedIds, sessionStatus]
+  );
 
   const toggleApplied = React.useCallback(
     (recruitmentId: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const previous = applications;
       const existing = applications.find(
         (a) => a.recruitmentId === recruitmentId
       );
@@ -458,6 +518,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           ? "withdrawn"
           : "applied";
       const todayIso = new Date().toISOString().slice(0, 10);
+      const tempId = `temp-${Date.now()}`;
 
       setApplications((prev) => {
         const found = prev.find((a) => a.recruitmentId === recruitmentId);
@@ -478,12 +539,12 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
         return [
           ...prev,
           {
-            id: `app-${Date.now()}`,
+            id: tempId,
             recruitmentId,
             recruitmentSlug: recruitmentId,
-            title: recruitmentId,
-            titleGu: recruitmentId,
-            authorityShort: "GPSC",
+            title: "Tracked Recruitment",
+            titleGu: "ભરતી",
+            authorityShort: "GSSSB",
             adNumber: "",
             stage: "applied",
             appliedDateIso: todayIso,
@@ -508,9 +569,25 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           stage: nextStage,
           appliedDateIso: nextStage === "applied" ? todayIso : undefined,
         }),
-      });
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("Application update failed");
+          const json = (await res.json()) as {
+            application?: { id: string };
+          };
+          if (json.application?.id) {
+            setApplications((prev) =>
+              prev.map((a) =>
+                a.id === tempId ? { ...a, id: json.application!.id } : a
+              )
+            );
+          }
+        })
+        .catch(() => {
+          setApplications(previous);
+        });
     },
-    [applications]
+    [applications, sessionStatus]
   );
 
   const updateApplicationStage = React.useCallback(
@@ -576,12 +653,23 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     [applications]
   );
 
-  const removeApplication = React.useCallback((id: string) => {
-    setApplications((prev) => prev.filter((a) => a.id !== id));
-    void fetch(`/api/workspace/applications?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-  }, []);
+  const removeApplication = React.useCallback(
+    (id: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const previous = applications;
+      setApplications((prev) => prev.filter((a) => a.id !== id));
+      void fetch(`/api/workspace/applications?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Delete failed");
+        })
+        .catch(() => {
+          setApplications(previous);
+        });
+    },
+    [applications, sessionStatus]
+  );
 
   const markUpdateRead = React.useCallback((id: string) => {
     setReadUpdateIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -593,49 +681,138 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const toggleUpdateBookmark = React.useCallback((id: string) => {
-    setBookmarkedUpdateIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-    void fetch("/api/workspace/bookmarks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resourceType: "update", resourceId: id }),
-    });
-  }, []);
+  const toggleUpdateBookmark = React.useCallback(
+    (id: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const key = `update:${id}`;
+      if (pendingBookmarksRef.current.has(key)) return;
+      pendingBookmarksRef.current.add(key);
 
-  const toggleTrackedExam = React.useCallback((id: string) => {
-    setTrackedExamIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-    void fetch("/api/workspace/bookmarks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resourceType: "tracked_exam", resourceId: id }),
-    });
-  }, []);
+      const wasSaved = bookmarkedUpdateIds.includes(id);
+      setBookmarkedUpdateIds((prev) =>
+        wasSaved ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+      void fetch("/api/workspace/bookmarks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resourceType: "update", resourceId: id }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Update bookmark failed");
+        })
+        .catch(() => {
+          setBookmarkedUpdateIds((prev) =>
+            wasSaved
+              ? prev.includes(id)
+                ? prev
+                : [...prev, id]
+              : prev.filter((item) => item !== id)
+          );
+        })
+        .finally(() => {
+          pendingBookmarksRef.current.delete(key);
+        });
+    },
+    [bookmarkedUpdateIds, sessionStatus]
+  );
 
-  const toggleSavedResource = React.useCallback((id: string) => {
-    setSavedResourceIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-    void fetch("/api/workspace/bookmarks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resourceType: "syllabus", resourceId: id }),
-    });
-  }, []);
+  const toggleTrackedExam = React.useCallback(
+    (id: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const key = `tracked:${id}`;
+      if (pendingBookmarksRef.current.has(key)) return;
+      pendingBookmarksRef.current.add(key);
 
-  const toggleCompletedTopic = React.useCallback((id: string) => {
-    setCompletedTopicIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-    void fetch("/api/workspace/progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topicId: id }),
-    });
-  }, []);
+      const wasTracked = trackedExamIds.includes(id);
+      setTrackedExamIds((prev) =>
+        wasTracked ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+      void fetch("/api/workspace/bookmarks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resourceType: "tracked_exam", resourceId: id }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Track exam failed");
+        })
+        .catch(() => {
+          setTrackedExamIds((prev) =>
+            wasTracked
+              ? prev.includes(id)
+                ? prev
+                : [...prev, id]
+              : prev.filter((item) => item !== id)
+          );
+        })
+        .finally(() => {
+          pendingBookmarksRef.current.delete(key);
+        });
+    },
+    [sessionStatus, trackedExamIds]
+  );
+
+  const toggleSavedResource = React.useCallback(
+    (id: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const key = `resource:${id}`;
+      if (pendingBookmarksRef.current.has(key)) return;
+      pendingBookmarksRef.current.add(key);
+
+      const wasSaved = savedResourceIds.includes(id);
+      setSavedResourceIds((prev) =>
+        wasSaved ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+      void fetch("/api/workspace/bookmarks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resourceType: "syllabus", resourceId: id }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Save resource failed");
+        })
+        .catch(() => {
+          setSavedResourceIds((prev) =>
+            wasSaved
+              ? prev.includes(id)
+                ? prev
+                : [...prev, id]
+              : prev.filter((item) => item !== id)
+          );
+        })
+        .finally(() => {
+          pendingBookmarksRef.current.delete(key);
+        });
+    },
+    [savedResourceIds, sessionStatus]
+  );
+
+  const toggleCompletedTopic = React.useCallback(
+    (id: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const wasDone = completedTopicIds.includes(id);
+      setCompletedTopicIds((prev) =>
+        wasDone ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+      void fetch("/api/workspace/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topicId: id }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Topic progress failed");
+        })
+        .catch(() => {
+          setCompletedTopicIds((prev) =>
+            wasDone
+              ? prev.includes(id)
+                ? prev
+                : [...prev, id]
+              : prev.filter((item) => item !== id)
+          );
+        });
+    },
+    [completedTopicIds, sessionStatus]
+  );
 
   const recordRecentResource = React.useCallback((id: string) => {
     setRecentResourceIds((prev) =>
@@ -643,64 +820,108 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const toggleNotificationRead = React.useCallback((id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, unread: !n.unread } : n))
-    );
-    void fetch("/api/workspace/notifications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "mark_read", id }),
-    });
-  }, []);
+  const toggleNotificationRead = React.useCallback(
+    (id: string) => {
+      if (sessionStatus !== "authenticated") return;
+      const previous = notifications;
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, unread: !n.unread } : n))
+      );
+      void fetch("/api/workspace/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark_read", id }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Notification update failed");
+        })
+        .catch(() => {
+          setNotifications(previous);
+        });
+    },
+    [notifications, sessionStatus]
+  );
 
   const markAllNotificationsRead = React.useCallback(() => {
+    if (sessionStatus !== "authenticated") return;
+    const previous = notifications;
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
     void fetch("/api/workspace/notifications", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "mark_all_read" }),
-    });
-  }, []);
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Mark all read failed");
+      })
+      .catch(() => {
+        setNotifications(previous);
+      });
+  }, [notifications, sessionStatus]);
 
-  const updateProfile = React.useCallback((next: AspirantProfile) => {
-    setProfile(next);
-    void fetch("/api/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fullName: next.name,
-        dateOfBirth: next.dob,
-        gender: next.gender,
-        reservationCategory: next.category,
-        gujaratDomicile: next.gujaratDomicile,
-        computerQualification: next.computerQualification,
-        languages: next.languages,
-        educations: next.qualifications,
-        workExperience: next.workExperience,
-        certifications: next.certifications
-          .split(",")
-          .map((c) => c.trim())
-          .filter(Boolean),
-        preferredAuthorities: next.preferredAuthorities
-          .split(",")
-          .map((a) => a.trim())
-          .filter(Boolean),
-        examCategories: next.preferredExams
-          .split(",")
-          .map((e) => e.trim())
-          .filter(Boolean),
-        jobClasses: next.preferredJobClasses
-          .split(",")
-          .map((c) => c.trim())
-          .filter(Boolean),
-        preferredLocations: next.preferredLocations
-          .split(",")
-          .map((l) => l.trim())
-          .filter(Boolean),
-      }),
-    });
-  }, []);
+  const updateProfile = React.useCallback(
+    (next: AspirantProfile) => {
+      if (sessionStatus !== "authenticated") return;
+      const previous = profile;
+      setProfile(next);
+
+      const workExperiences = next.workExperience.trim()
+        ? [
+            {
+              role: next.workExperience.trim().slice(0, 120),
+              organization: "",
+              years: null,
+              isCurrent: false,
+            },
+          ]
+        : [];
+      const certifications = next.certifications
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .map((name) => ({ name: name.slice(0, 120), issuer: "", year: "" }));
+
+      void fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: next.name,
+          dateOfBirth: next.dob,
+          gender: next.gender,
+          reservationCategory: next.category,
+          gujaratDomicile: next.gujaratDomicile,
+          computerQualification: next.computerQualification,
+          languages: next.languages,
+          educations: next.qualifications,
+          workExperiences,
+          certifications,
+          preferredAuthorities: next.preferredAuthorities
+            .split(",")
+            .map((a) => a.trim())
+            .filter(Boolean),
+          examCategories: next.preferredExams
+            .split(",")
+            .map((e) => e.trim())
+            .filter(Boolean),
+          jobClasses: next.preferredJobClasses
+            .split(",")
+            .map((c) => c.trim())
+            .filter(Boolean),
+          preferredLocations: next.preferredLocations
+            .split(",")
+            .map((l) => l.trim())
+            .filter(Boolean),
+        }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Profile update failed");
+        })
+        .catch(() => {
+          setProfile(previous);
+        });
+    },
+    [profile, sessionStatus]
+  );
 
   const updateDocumentItem = React.useCallback(
     (

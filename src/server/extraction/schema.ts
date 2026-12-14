@@ -1,19 +1,26 @@
 import { z } from "zod";
 
+const isoDateNullable = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .nullable()
+  .catch(null);
+
 export const geminiExtractionSchema = z.object({
   adNumber: z.string().nullable(),
   title: z.string().min(1),
   qualificationSummary: z.string().nullable(),
-  minAge: z.number().int().nullable(),
-  maxAgeGeneral: z.number().int().nullable(),
+  minAge: z.number().int().min(14).max(70).nullable(),
+  maxAgeGeneral: z.number().int().min(14).max(80).nullable(),
   reservationNote: z.string().nullable(),
-  vacanciesTotal: z.number().int().nullable(),
+  vacanciesTotal: z.number().int().min(1).nullable(),
   salaryDisplay: z.string().nullable(),
   generalFee: z.string().nullable(),
-  applicationStartIso: z.string().nullable(),
-  applicationDeadlineIso: z.string().nullable(),
-  feeDeadlineIso: z.string().nullable(),
-  examDateIso: z.string().nullable(),
+  reservedFee: z.string().nullable().optional().default(null),
+  applicationStartIso: isoDateNullable,
+  applicationDeadlineIso: isoDateNullable,
+  feeDeadlineIso: isoDateNullable,
+  examDateIso: isoDateNullable,
   selectionStages: z.array(z.string()).default([]),
   syllabusTopics: z.array(z.string()).default([]),
   pdfPageEvidence: z.string().nullable(),

@@ -6,6 +6,7 @@ import {
 } from "@/server/extraction/gemini-extractor";
 import { ALL_SOURCE_ADAPTERS } from "@/server/sources/adapters";
 import {
+  downloadOfficialPdfSafely,
   isAllowedOfficialUrl,
   normalizeGujaratiText,
 } from "@/server/sources/http-client";
@@ -24,30 +25,87 @@ export interface SyncBatchReport {
 }
 
 function toSlug(input: string): string {
-  return input
+  const ascii = input
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 72);
+    .slice(0, 64);
+  if (ascii.length >= 4) return ascii;
+  return `rec-${computeSha256(input).slice(0, 10)}`;
+}
+
+/**
+ * Normalizes advertisement numbers across OJAS, GPSC, GPSC_OJAS, GSSSB, GPSSB.
+ * Examples:
+ * - "GPSC/202627/66" -> "66/2026-27"
+ * - "GSSSB/202627/469" -> "469/2026-27"
+ * - "469/202627" -> "469/2026-27"
+ * - "03/2026-27" -> "3/2026-27"
+ */
+export function normalizeAdNumber(
+  raw: string | null | undefined,
+): string | null {
+  if (!raw) return null;
+  const cleaned = normalizeGujaratiText(raw).trim().toUpperCase();
+  if (!cleaned) return null;
+
+  // Match PREFIX/YYYYYY/NUM (e.g. GPSC/202627/66 or GSSSB/202627/469)
+  const ojasMatch = cleaned.match(
+    /^(?:GPSC|GSSSB|GPSSB|GPRB)\/(\d{4})(\d{2})\/0*(\d{1,5})$/,
+  );
+  if (ojasMatch) {
+    return `${ojasMatch[3]}/${ojasMatch[1]}-${ojasMatch[2]}`;
+  }
+
+  // Match NUM/YYYYYY (e.g. 468/202627)
+  const compactMatch = cleaned.match(/^0*(\d{1,5})\/(\d{4})(\d{2})$/);
+  if (compactMatch) {
+    return `${compactMatch[1]}/${compactMatch[2]}-${compactMatch[3]}`;
+  }
+
+  // Match NUM/YYYY-YY (e.g. 03/2026-27 -> 3/2026-27)
+  const dashMatch = cleaned.match(/^0*(\d{1,5})\/(\d{4}-\d{2})$/);
+  if (dashMatch) {
+    return `${dashMatch[1]}/${dashMatch[2]}`;
+  }
+
+  return cleaned;
 }
 
 export function deduplicateDiscoveredItems(
-  items: RawDiscoveredItem[]
+  items: RawDiscoveredItem[],
 ): RawDiscoveredItem[] {
   const map = new Map<string, RawDiscoveredItem>();
   for (const item of items) {
-    const key = item.adNumber
-      ? `${item.authorityCode}::${item.adNumber.toUpperCase()}`
-      : `${item.authorityCode}::${toSlug(item.title)}`;
-    if (!map.has(key)) {
+    const normalizedAd = normalizeAdNumber(item.adNumber);
+    const normalizedTitle = normalizeGujaratiText(item.title);
+    const key =
+      item.kind === "recruitment"
+        ? normalizedAd
+          ? `${item.authorityCode}::REC::${normalizedAd}`
+          : `${item.authorityCode}::REC::${toSlug(normalizedTitle)}`
+        : `${item.authorityCode}::${item.kind.toUpperCase()}::${normalizedAd ?? "NOAD"}::${item.pdfUrl ?? computeSha256(normalizedTitle).slice(0, 12)}`;
+
+    const existing = map.get(key);
+    if (!existing) {
       map.set(key, {
         ...item,
-        title: normalizeGujaratiText(item.title),
+        adNumber: normalizedAd,
+        title: normalizedTitle,
+      });
+    } else {
+      // Merge complementary fields across portals (e.g. OJAS deadline + GPSC PDF)
+      map.set(key, {
+        ...existing,
+        pdfUrl: existing.pdfUrl ?? item.pdfUrl,
+        htmlDeadlineText: existing.htmlDeadlineText ?? item.htmlDeadlineText,
       });
     }
   }
   return Array.from(map.values());
 }
+
+const INGESTION_LOCK_KEY = 948271;
 
 /**
  * Bounded, idempotent ingestion pipeline:
@@ -80,13 +138,12 @@ export async function runIngestionBatch(options?: {
     };
   }
 
-  const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-  const activeRun = await prisma.scrapeRun.findFirst({
-    where: { status: "running", startedAt: { gte: tenMinutesAgo } },
-    select: { id: true },
-  });
-
-  if (activeRun) {
+  // Atomic distributed lock using PostgreSQL advisory lock
+  const lockRows = await prisma.$queryRaw<{ locked: boolean }[]>`
+    SELECT pg_try_advisory_lock(${INGESTION_LOCK_KEY}) AS locked
+  `;
+  const gotLock = Boolean(lockRows[0]?.locked);
+  if (!gotLock) {
     return {
       runStartedAt: startedAt.toISOString(),
       skippedOverlap: true,
@@ -99,166 +156,237 @@ export async function runIngestionBatch(options?: {
     };
   }
 
-  const adapters = options?.sourceCodes?.length
-    ? ALL_SOURCE_ADAPTERS.filter((a) => options.sourceCodes!.includes(a.code))
-    : ALL_SOURCE_ADAPTERS;
+  try {
+    const adapters = options?.sourceCodes?.length
+      ? ALL_SOURCE_ADAPTERS.filter((a) => options.sourceCodes!.includes(a.code))
+      : ALL_SOURCE_ADAPTERS;
 
-  const settled = await Promise.allSettled(
-    adapters.map((adapter) => adapter.discover())
-  );
-
-  let sourcesSucceeded = 0;
-  let recordsDiscovered = 0;
-  let recordsStored = 0;
-  let pdfsExtracted = 0;
-  const errors: { source: SourceCode; message: string }[] = [];
-
-  for (let i = 0; i < adapters.length; i++) {
-    const adapter = adapters[i];
-    const outcome = settled[i];
-
-    const dataSource = await prisma.dataSource.upsert({
-      where: { code: adapter.code },
-      create: {
-        code: adapter.code,
-        name: adapter.name,
-        priority: adapter.priority,
-        baseUrl: adapter.baseUrl,
-      },
-      update: { name: adapter.name, baseUrl: adapter.baseUrl },
-    });
-
-    const authority = await prisma.recruitingAuthority.upsert({
-      where: { code: adapter.code },
-      create: {
-        code: adapter.code,
-        name: adapter.name,
-        portalUrl: adapter.baseUrl,
-      },
-      update: {},
-    });
-
-    const runRecord = await prisma.scrapeRun.create({
-      data: {
-        sourceId: dataSource.id,
-        startedAt,
-        status: "running",
-      },
-    });
-
-    if (outcome.status === "rejected" || !outcome.value.ok) {
-      const errMsg =
-        outcome.status === "rejected"
-          ? String(outcome.reason)
-          : outcome.value.error ?? "Discovery failed";
-
-      errors.push({ source: adapter.code, message: errMsg });
-
-      await prisma.scrapeRun.update({
-        where: { id: runRecord.id },
-        data: {
-          finishedAt: new Date(),
-          status: "failed",
-          errorSummary: errMsg.slice(0, 300),
-        },
-      });
-
-      await prisma.dataSource.update({
-        where: { id: dataSource.id },
-        data: {
-          lastStatus: "failed",
-          consecutiveFailures: { increment: 1 },
-        },
-      });
-      continue;
-    }
-
-    sourcesSucceeded += 1;
-    const deduped = deduplicateDiscoveredItems(outcome.value.items).slice(
-      0,
-      maxItems
+    const settled = await Promise.allSettled(
+      adapters.map((adapter) => adapter.discover()),
     );
-    recordsDiscovered += deduped.length;
 
-    let storedForSource = 0;
-    for (const item of deduped) {
-      const adNo = item.adNumber ?? `AUTO-${toSlug(item.title).slice(0, 24)}`;
-      const slug = toSlug(`${adapter.code}-${adNo}`);
+    let sourcesSucceeded = 0;
+    let recordsDiscovered = 0;
+    let recordsStored = 0;
+    let pdfsExtracted = 0;
+    const errors: { source: SourceCode; message: string }[] = [];
 
-      if (item.kind === "corrigendum" || item.kind === "update") {
-        const lowerTitle = item.title.toLowerCase();
-        const updateCategory =
-          item.kind === "corrigendum"
-            ? "corrigendum"
-            : lowerTitle.includes("admit") || lowerTitle.includes("call letter")
-              ? "admit-cards"
-              : lowerTitle.includes("answer key") || lowerTitle.includes("response sheet")
-                ? "answer-keys"
-                : lowerTitle.includes("result") || lowerTitle.includes("selection list") || lowerTitle.includes("waiting list") || lowerTitle.includes("recommendation")
-                  ? "results"
-                  : lowerTitle.includes("document") || lowerTitle.includes("counselling") || lowerTitle.includes("scrutiny")
-                    ? "document-verification"
-                    : "exam-schedule";
-        const updateSlug = `${slug}-${updateCategory}-${toSlug(item.title).slice(0, 20)}`;
-        await prisma.recruitmentUpdate.upsert({
-          where: { slug: updateSlug },
-          create: {
-            slug: updateSlug,
-            authorityId: authority.id,
-            category: updateCategory,
-            title: item.title,
-            shortDescription: `${updateCategory.replace(/-/g, " ")} notice from ${adapter.name}`,
-            officialPdfUrl: item.pdfUrl ?? item.listingUrl,
-            sourceUrl: item.listingUrl,
-            verificationState: "NEEDS_REVIEW",
-          },
-          update: {
-            title: item.title,
-            officialPdfUrl: item.pdfUrl ?? item.listingUrl,
-            sourceUrl: item.listingUrl,
+    for (let i = 0; i < adapters.length; i++) {
+      const adapter = adapters[i];
+      const outcome = settled[i];
+
+      const dataSource = await prisma.dataSource.upsert({
+        where: { code: adapter.code },
+        create: {
+          code: adapter.code,
+          name: adapter.name,
+          priority: adapter.priority,
+          baseUrl: adapter.baseUrl,
+        },
+        update: { name: adapter.name, baseUrl: adapter.baseUrl },
+      });
+
+      const runRecord = await prisma.scrapeRun.create({
+        data: {
+          sourceId: dataSource.id,
+          startedAt,
+          status: "running",
+        },
+      });
+
+      if (outcome.status === "rejected" || !outcome.value.ok) {
+        const errMsg =
+          outcome.status === "rejected"
+            ? String(outcome.reason)
+            : outcome.value.error ?? "Discovery failed";
+
+        errors.push({ source: adapter.code, message: errMsg });
+
+        await prisma.scrapeRun.update({
+          where: { id: runRecord.id },
+          data: {
+            finishedAt: new Date(),
+            status: "failed",
+            errorSummary: errMsg.slice(0, 300),
           },
         });
-        storedForSource += 1;
+
+        await prisma.dataSource.update({
+          where: { id: dataSource.id },
+          data: {
+            lastStatus: "failed",
+            consecutiveFailures: { increment: 1 },
+          },
+        });
         continue;
       }
 
-      const recruitment = await prisma.recruitment.upsert({
-        where: {
-          authorityId_adNumber: {
-            authorityId: authority.id,
-            adNumber: adNo,
-          },
-        },
-        create: {
-          slug,
-          authorityId: authority.id,
-          adNumber: adNo,
-          title: item.title,
-          department: adapter.name,
-          sourceUrl: item.pdfUrl ?? item.listingUrl,
-          verificationState: "PENDING",
-          lastSyncedAt: new Date(),
-        },
-        update: {
-          lastSyncedAt: new Date(),
-        },
-      });
+      sourcesSucceeded += 1;
+      const deduped = deduplicateDiscoveredItems(outcome.value.items).slice(
+        0,
+        maxItems,
+      );
+      recordsDiscovered += deduped.length;
 
-      // Bounded Gemini PDF extraction + cross-check validation (with SSRF guard)
-      if (
-        item.pdfUrl &&
-        isAllowedOfficialUrl(item.pdfUrl) &&
-        isGeminiConfigured() &&
-        pdfsExtracted < maxPdfs
-      ) {
+      let storedForSource = 0;
+      for (const item of deduped) {
         try {
-          const pdfRes = await fetch(item.pdfUrl, {
-            signal: AbortSignal.timeout(10000),
+          const itemAuthCode = item.authorityCode || adapter.code;
+          const authority = await prisma.recruitingAuthority.upsert({
+            where: { code: itemAuthCode },
+            create: {
+              code: itemAuthCode,
+              name: itemAuthCode,
+              portalUrl: adapter.baseUrl,
+            },
+            update: {},
           });
-          if (pdfRes.ok) {
-            const buf = Buffer.from(await pdfRes.arrayBuffer());
-            if (buf.length > 0 && buf.length <= 4 * 1024 * 1024) {
-              const sha256 = computeSha256(buf);
+
+          const adNo =
+            item.adNumber ??
+            `AUTO-${computeSha256(`${itemAuthCode}:${item.title}`).slice(0, 12)}`;
+          const baseSlug = toSlug(`${itemAuthCode}-${adNo}`);
+
+          if (item.kind === "corrigendum" || item.kind === "update") {
+            const lowerTitle = item.title.toLowerCase();
+            const updateCategory =
+              item.kind === "corrigendum"
+                ? "corrigendum"
+                : lowerTitle.includes("admit") || lowerTitle.includes("call letter")
+                  ? "admit-cards"
+                  : lowerTitle.includes("answer key") ||
+                      lowerTitle.includes("response sheet")
+                    ? "answer-keys"
+                    : lowerTitle.includes("result") ||
+                        lowerTitle.includes("selection list") ||
+                        lowerTitle.includes("waiting list") ||
+                        lowerTitle.includes("recommendation")
+                      ? "results"
+                      : lowerTitle.includes("document") ||
+                          lowerTitle.includes("counselling") ||
+                          lowerTitle.includes("scrutiny")
+                        ? "document-verification"
+                        : "exam-schedule";
+
+            const linkedRecruitment = item.adNumber
+              ? await prisma.recruitment.findUnique({
+                  where: {
+                    authorityId_adNumber: {
+                      authorityId: authority.id,
+                      adNumber: item.adNumber,
+                    },
+                  },
+                  select: { id: true },
+                })
+              : null;
+
+            const uniqueUpdateHash = computeSha256(
+              `${itemAuthCode}:${updateCategory}:${item.pdfUrl ?? item.title}`,
+            ).slice(0, 10);
+            const updateSlug = `${baseSlug}-${updateCategory}-${uniqueUpdateHash}`;
+
+            await prisma.recruitmentUpdate.upsert({
+              where: { slug: updateSlug },
+              create: {
+                slug: updateSlug,
+                authorityId: authority.id,
+                recruitmentId: linkedRecruitment?.id ?? null,
+                category: updateCategory,
+                title: item.title,
+                shortDescription: `${updateCategory.replace(/-/g, " ")} notice from ${itemAuthCode}`,
+                officialPdfUrl: item.pdfUrl ?? item.listingUrl,
+                sourceUrl: item.listingUrl,
+                verificationState: "NEEDS_REVIEW",
+              },
+              update: {
+                title: item.title,
+                recruitmentId: linkedRecruitment?.id ?? undefined,
+                officialPdfUrl: item.pdfUrl ?? item.listingUrl,
+                sourceUrl: item.listingUrl,
+              },
+            });
+            storedForSource += 1;
+            continue;
+          }
+
+          const htmlDeadlineIso =
+            item.htmlDeadlineText &&
+            /^\d{4}-\d{2}-\d{2}$/.test(item.htmlDeadlineText)
+              ? item.htmlDeadlineText
+              : null;
+
+          const recruitment = await prisma.$transaction(async (tx) => {
+            const rec = await tx.recruitment.upsert({
+              where: {
+                authorityId_adNumber: {
+                  authorityId: authority.id,
+                  adNumber: adNo,
+                },
+              },
+              create: {
+                slug: baseSlug,
+                authorityId: authority.id,
+                adNumber: adNo,
+                title: item.title,
+                department: itemAuthCode,
+                sourceUrl: item.pdfUrl ?? item.listingUrl,
+                verificationState: "PENDING",
+                lastSyncedAt: new Date(),
+              },
+              update: {
+                lastSyncedAt: new Date(),
+              },
+            });
+
+            if (htmlDeadlineIso) {
+              const existingClose = await tx.importantDate.findFirst({
+                where: { recruitmentId: rec.id, kind: "application_close" },
+              });
+              if (!existingClose) {
+                await tx.importantDate.create({
+                  data: {
+                    recruitmentId: rec.id,
+                    kind: "application_close",
+                    dateIso: htmlDeadlineIso,
+                    certainty: "confirmed",
+                  },
+                });
+              }
+            }
+
+            if (item.pdfUrl) {
+              const existingDoc = await tx.recruitmentDocument.findFirst({
+                where: { recruitmentId: rec.id, url: item.pdfUrl },
+              });
+              if (!existingDoc) {
+                await tx.recruitmentDocument.create({
+                  data: {
+                    recruitmentId: rec.id,
+                    kind: "notification",
+                    title: item.title.slice(0, 180),
+                    url: item.pdfUrl,
+                    verificationState: "PENDING",
+                  },
+                });
+              }
+            }
+
+            return rec;
+          });
+
+          // Bounded Gemini PDF extraction + cross-check validation (with SSRF guard & streaming cap)
+          if (
+            item.pdfUrl &&
+            isAllowedOfficialUrl(item.pdfUrl) &&
+            isGeminiConfigured() &&
+            pdfsExtracted < maxPdfs
+          ) {
+            const pdfDownload = await downloadOfficialPdfSafely(item.pdfUrl, {
+              maxBytes: 4 * 1024 * 1024,
+              timeoutMs: 12_000,
+            });
+            if (pdfDownload.ok && pdfDownload.buffer) {
+              const sha256 = computeSha256(pdfDownload.buffer);
               const sourceDoc = await prisma.sourceDocument.upsert({
                 where: { sha256 },
                 create: {
@@ -269,115 +397,182 @@ export async function runIngestionBatch(options?: {
                 update: {},
               });
               const extraction = await extractRecruitmentFromPdfBytes(
-                buf,
-                sourceDoc.id
+                pdfDownload.buffer,
+                sourceDoc.id,
               );
               if (extraction.data) {
-                pdfsExtracted += 1;
+                if (!extraction.cached) {
+                  pdfsExtracted += 1;
+                }
                 const validation = validateExtractedRecruitment(
                   extraction.data,
-                  null
+                  htmlDeadlineIso,
                 );
 
-                await prisma.recruitment.update({
-                  where: { id: recruitment.id },
-                  data: {
-                    verificationState: validation.verificationState,
-                    pdfPageEvidence: extraction.data.pdfPageEvidence,
-                  },
-                });
-
-                if (extraction.data.vacanciesTotal !== null) {
-                  await prisma.vacancy.upsert({
-                    where: { recruitmentId: recruitment.id },
-                    create: {
-                      recruitmentId: recruitment.id,
-                      total: extraction.data.vacanciesTotal,
-                    },
-                    update: { total: extraction.data.vacanciesTotal },
-                  });
-                }
-
-                if (extraction.data.salaryDisplay) {
-                  await prisma.salary.upsert({
-                    where: { recruitmentId: recruitment.id },
-                    create: {
-                      recruitmentId: recruitment.id,
-                      displayLabel: extraction.data.salaryDisplay,
-                    },
-                    update: { displayLabel: extraction.data.salaryDisplay },
-                  });
-                }
-
-                if (extraction.data.qualificationSummary) {
-                  await prisma.eligibilityRule.upsert({
-                    where: { recruitmentId: recruitment.id },
-                    create: {
-                      recruitmentId: recruitment.id,
-                      educationSummary: extraction.data.qualificationSummary,
-                      minAge: extraction.data.minAge,
-                      maxAgeGeneral: extraction.data.maxAgeGeneral,
-                      cutoffDateIso: extraction.data.applicationDeadlineIso,
-                    },
-                    update: {
-                      educationSummary: extraction.data.qualificationSummary,
-                      minAge: extraction.data.minAge,
-                      maxAgeGeneral: extraction.data.maxAgeGeneral,
-                    },
-                  });
-                }
-
-                for (const issue of validation.issues) {
-                  await prisma.verificationIssue.create({
+                await prisma.$transaction(async (tx) => {
+                  await tx.recruitment.update({
+                    where: { id: recruitment.id },
                     data: {
-                      recruitmentId: recruitment.id,
-                      field: issue.field,
-                      severity: issue.severity,
-                      message: issue.message,
+                      verificationState: validation.verificationState,
+                      pdfPageEvidence: extraction.data!.pdfPageEvidence,
                     },
                   });
-                }
+
+                  if (extraction.data!.vacanciesTotal !== null) {
+                    await tx.vacancy.upsert({
+                      where: { recruitmentId: recruitment.id },
+                      create: {
+                        recruitmentId: recruitment.id,
+                        total: extraction.data!.vacanciesTotal,
+                      },
+                      update: { total: extraction.data!.vacanciesTotal },
+                    });
+                  }
+
+                  if (extraction.data!.salaryDisplay) {
+                    await tx.salary.upsert({
+                      where: { recruitmentId: recruitment.id },
+                      create: {
+                        recruitmentId: recruitment.id,
+                        displayLabel: extraction.data!.salaryDisplay,
+                      },
+                      update: { displayLabel: extraction.data!.salaryDisplay },
+                    });
+                  }
+
+                  if (extraction.data!.generalFee) {
+                    await tx.applicationFee.upsert({
+                      where: { recruitmentId: recruitment.id },
+                      create: {
+                        recruitmentId: recruitment.id,
+                        generalFee: extraction.data!.generalFee,
+                        reservedFee: extraction.data!.reservedFee ?? null,
+                      },
+                      update: {
+                        generalFee: extraction.data!.generalFee,
+                        reservedFee: extraction.data!.reservedFee ?? null,
+                      },
+                    });
+                  }
+
+                  if (extraction.data!.qualificationSummary) {
+                    await tx.eligibilityRule.upsert({
+                      where: { recruitmentId: recruitment.id },
+                      create: {
+                        recruitmentId: recruitment.id,
+                        educationSummary: extraction.data!.qualificationSummary,
+                        minAge: extraction.data!.minAge,
+                        maxAgeGeneral: extraction.data!.maxAgeGeneral,
+                        cutoffDateIso: extraction.data!.applicationDeadlineIso,
+                      },
+                      update: {
+                        educationSummary: extraction.data!.qualificationSummary,
+                        minAge: extraction.data!.minAge,
+                        maxAgeGeneral: extraction.data!.maxAgeGeneral,
+                        cutoffDateIso: extraction.data!.applicationDeadlineIso,
+                      },
+                    });
+                  }
+
+                  const datePairs: Array<{ kind: string; iso: string | null }> = [
+                    {
+                      kind: "application_start",
+                      iso: extraction.data!.applicationStartIso,
+                    },
+                    {
+                      kind: "application_close",
+                      iso: extraction.data!.applicationDeadlineIso,
+                    },
+                    {
+                      kind: "fee_deadline",
+                      iso: extraction.data!.feeDeadlineIso,
+                    },
+                    { kind: "exam", iso: extraction.data!.examDateIso },
+                  ];
+                  for (const dp of datePairs) {
+                    if (!dp.iso) continue;
+                    const exists = await tx.importantDate.findFirst({
+                      where: { recruitmentId: recruitment.id, kind: dp.kind },
+                    });
+                    if (!exists) {
+                      await tx.importantDate.create({
+                        data: {
+                          recruitmentId: recruitment.id,
+                          kind: dp.kind,
+                          dateIso: dp.iso,
+                          certainty:
+                            dp.kind === "application_close" &&
+                            htmlDeadlineIso === dp.iso
+                              ? "confirmed"
+                              : "tentative",
+                        },
+                      });
+                    }
+                  }
+
+                  await tx.verificationIssue.deleteMany({
+                    where: { recruitmentId: recruitment.id, resolved: false },
+                  });
+                  for (const issue of validation.issues) {
+                    await tx.verificationIssue.create({
+                      data: {
+                        recruitmentId: recruitment.id,
+                        field: issue.field,
+                        severity: issue.severity,
+                        message: issue.message,
+                      },
+                    });
+                  }
+                });
               }
             }
           }
-        } catch {
-          // Non-fatal PDF extraction error; recruitment record remains stored as PENDING
+
+          storedForSource += 1;
+        } catch (itemErr) {
+          errors.push({
+            source: adapter.code,
+            message:
+              itemErr instanceof Error
+                ? `Item error: ${itemErr.message}`
+                : "Item processing failed",
+          });
         }
       }
 
-      storedForSource += 1;
+      recordsStored += storedForSource;
+
+      await prisma.scrapeRun.update({
+        where: { id: runRecord.id },
+        data: {
+          finishedAt: new Date(),
+          status: "succeeded",
+          recordsDiscovered: deduped.length,
+          recordsPublished: storedForSource,
+        },
+      });
+
+      await prisma.dataSource.update({
+        where: { id: dataSource.id },
+        data: {
+          lastStatus: "succeeded",
+          lastSuccessAt: new Date(),
+          consecutiveFailures: 0,
+        },
+      });
     }
 
-    recordsStored += storedForSource;
-
-    await prisma.scrapeRun.update({
-      where: { id: runRecord.id },
-      data: {
-        finishedAt: new Date(),
-        status: "completed",
-        recordsDiscovered: deduped.length,
-        recordsPublished: storedForSource,
-      },
-    });
-
-    await prisma.dataSource.update({
-      where: { id: dataSource.id },
-      data: {
-        lastSuccessAt: new Date(),
-        lastStatus: "healthy",
-        consecutiveFailures: 0,
-      },
-    });
+    return {
+      runStartedAt: startedAt.toISOString(),
+      skippedOverlap: false,
+      sourcesAttempted: adapters.length,
+      sourcesSucceeded,
+      recordsDiscovered,
+      recordsStored,
+      pdfsExtracted,
+      errors,
+    };
+  } finally {
+    await prisma.$queryRaw`SELECT pg_advisory_unlock(${INGESTION_LOCK_KEY})`;
   }
-
-  return {
-    runStartedAt: startedAt.toISOString(),
-    skippedOverlap: false,
-    sourcesAttempted: adapters.length,
-    sourcesSucceeded,
-    recordsDiscovered,
-    recordsStored,
-    pdfsExtracted,
-    errors,
-  };
 }

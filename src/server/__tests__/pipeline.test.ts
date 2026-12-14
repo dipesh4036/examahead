@@ -70,6 +70,7 @@ describe("Phase 09 backend unit checks", () => {
         vacanciesTotal: 1250,
         salaryDisplay: "₹26,000",
         generalFee: "₹500",
+        reservedFee: null,
         applicationStartIso: "2026-11-20",
         applicationDeadlineIso: "2026-12-11",
         feeDeadlineIso: "2026-12-14",

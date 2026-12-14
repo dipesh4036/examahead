@@ -43,7 +43,7 @@ export function evaluateCandidateEligibility(
 ): EligibilityEvaluationResult {
   const checks: EligibilityCriterionResult[] = [];
 
-  // 1. Age on official cutoff date
+  // 1. Age on official cutoff date (category-specific relaxation + max age cap)
   if (rules.minAge === null || rules.maxAgeGeneral === null || !rules.cutoffDateIso) {
     checks.push({
       criterion: "Age on cutoff date",
@@ -58,11 +58,15 @@ export function evaluateCandidateEligibility(
     });
   } else {
     const age = calculateAgeOnDate(candidate.dateOfBirthIso, rules.cutoffDateIso);
-    const isReserved =
-      candidate.reservationCategory !== null &&
-      candidate.reservationCategory !== "General";
-    const maxAllowed =
-      rules.maxAgeGeneral + (isReserved ? rules.reservedAgeRelaxationYears : 0);
+    const cat = candidate.reservationCategory;
+    let relaxation: number | null = 0;
+    if (cat && cat !== "General") {
+      if (rules.categoryRelaxationYears && cat in rules.categoryRelaxationYears) {
+        relaxation = rules.categoryRelaxationYears[cat] ?? null;
+      } else {
+        relaxation = rules.reservedAgeRelaxationYears;
+      }
+    }
 
     if (age === null) {
       checks.push({
@@ -70,18 +74,32 @@ export function evaluateCandidateEligibility(
         status: "needs_verification",
         reason: "Invalid date of birth format.",
       });
-    } else if (age < rules.minAge || age > maxAllowed) {
+    } else if (cat && cat !== "General" && relaxation === null) {
       checks.push({
         criterion: "Age on cutoff date",
-        status: "not_eligible",
-        reason: `Calculated age (${age} yrs on ${rules.cutoffDateIso}) is outside ${rules.minAge}–${maxAllowed} yrs.`,
+        status: "needs_verification",
+        reason: `Category-specific age relaxation for ${cat} must be verified from the official notification.`,
       });
     } else {
-      checks.push({
-        criterion: "Age on cutoff date",
-        status: "eligible",
-        reason: `Age ${age} yrs on ${rules.cutoffDateIso} is within ${rules.minAge}–${maxAllowed} yrs.`,
-      });
+      const uncappedMax = rules.maxAgeGeneral + (relaxation ?? 0);
+      const maxAllowed =
+        rules.maxAgeCap !== null && rules.maxAgeCap !== undefined
+          ? Math.min(uncappedMax, rules.maxAgeCap)
+          : uncappedMax;
+
+      if (age < rules.minAge || age > maxAllowed) {
+        checks.push({
+          criterion: "Age on cutoff date",
+          status: "not_eligible",
+          reason: `Calculated age (${age} yrs on ${rules.cutoffDateIso}) is outside ${rules.minAge}–${maxAllowed} yrs.`,
+        });
+      } else {
+        checks.push({
+          criterion: "Age on cutoff date",
+          status: "eligible",
+          reason: `Age ${age} yrs on ${rules.cutoffDateIso} is within ${rules.minAge}–${maxAllowed} yrs.`,
+        });
+      }
     }
   }
 
@@ -182,7 +200,13 @@ export function evaluateCandidateEligibility(
   }
 
   // 6. Gujarat domicile
-  if (rules.domicileRequired) {
+  if (rules.domicileRequired === null) {
+    checks.push({
+      criterion: "Gujarat domicile",
+      status: "needs_verification",
+      reason: "Verify Gujarat domicile requirement in the official notification.",
+    });
+  } else if (rules.domicileRequired) {
     if (candidate.gujaratDomicile === null) {
       checks.push({
         criterion: "Gujarat domicile",
@@ -202,6 +226,35 @@ export function evaluateCandidateEligibility(
         reason: "Gujarat domicile confirmed.",
       });
     }
+  }
+
+  // 6b. Gender-specific recruitment check (e.g. Female Health Worker)
+  if (rules.allowedGenders && rules.allowedGenders.length > 0) {
+    if (!candidate.gender || candidate.gender === "prefer_not_to_say") {
+      checks.push({
+        criterion: "Gender criterion",
+        status: "needs_verification",
+        reason: `Restricted to ${rules.allowedGenders.join(", ")}; confirm gender in profile.`,
+      });
+    } else {
+      const ok = rules.allowedGenders.includes(candidate.gender);
+      checks.push({
+        criterion: "Gender criterion",
+        status: ok ? "eligible" : "not_eligible",
+        reason: ok
+          ? "Meets post gender requirement."
+          : `Post is restricted to ${rules.allowedGenders.join(", ")}.`,
+      });
+    }
+  }
+
+  // 6c. Physical / medical standards
+  if (rules.physicalMedicalReq) {
+    checks.push({
+      criterion: "Physical & medical standards",
+      status: "needs_verification",
+      reason: `Verify physical/medical standards: ${rules.physicalMedicalReq}`,
+    });
   }
 
   // 7. Required certifications (e.g. CCC, Typing)
@@ -240,6 +293,7 @@ export function evaluateCandidateEligibility(
 
 export function toCandidateEligibilityInput(profile: {
   dateOfBirth?: string | null;
+  gender?: string | null;
   reservationCategory?: string | null;
   gujaratDomicile?: boolean | null;
   computerQualification?: string | null;
@@ -277,8 +331,15 @@ export function toCandidateEligibilityInput(profile: {
     0,
   );
 
+  const validGender = ["male", "female", "other", "prefer_not_to_say"].includes(
+    profile.gender ?? ""
+  )
+    ? (profile.gender as CandidateEligibilityInput["gender"])
+    : null;
+
   return {
     dateOfBirthIso: profile.dateOfBirth ?? null,
+    gender: validGender,
     highestQualification,
     specializations,
     reservationCategory: validCat,

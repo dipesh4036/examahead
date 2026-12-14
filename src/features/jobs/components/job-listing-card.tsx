@@ -30,7 +30,12 @@ export function JobListingCard({
 }: JobListingCardProps) {
   const title = locale === "gu" ? job.titleGu : job.title;
   const qual = locale === "gu" ? job.qualificationShortGu : job.qualificationShort;
-  const ageRange = `${job.eligibility.ageMin}–${job.eligibility.ageMaxGeneral} yrs`;
+  const ageRange =
+    job.eligibility.ageMin !== null && job.eligibility.ageMaxGeneral !== null
+      ? `${job.eligibility.ageMin}–${job.eligibility.ageMaxGeneral} yrs`
+      : job.eligibility.ageMaxGeneral !== null
+        ? `Up to ${job.eligibility.ageMaxGeneral} yrs`
+        : "Not announced";
 
   return (
     <article
@@ -57,14 +62,17 @@ export function JobListingCard({
         </Link>
 
         <p className="text-xs text-muted-foreground">
-          {job.authority} — Class {job.jobClass}
+          {job.authority}
+          {job.jobClass !== null ? ` — Class ${job.jobClass}` : ""}
         </p>
 
         <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border-subtle pt-3 text-xs sm:grid-cols-3 lg:grid-cols-5">
           <div>
             <dt className="text-muted-foreground">Vacancies</dt>
             <dd className="font-mono font-semibold text-foreground tabular-nums">
-              {job.vacancies.total.toLocaleString("en-IN")}
+              {job.vacancies.total !== null
+                ? job.vacancies.total.toLocaleString("en-IN")
+                : "Not published"}
             </dd>
           </div>
           <div>

@@ -10,7 +10,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 
 export default function HomePage() {
@@ -25,11 +24,9 @@ export default function HomePage() {
               <ThemeToggle />
             </div>
           </div>
-          <CardTitle className="pt-4 font-serif text-2xl font-normal tracking-tight">
-            <h1 className="font-serif text-2xl font-normal tracking-tight">
-              ExamAhead Workspace &amp; Design System
-            </h1>
-          </CardTitle>
+          <h1 className="pt-4 font-serif text-2xl font-normal tracking-tight text-card-foreground">
+            ExamAhead Workspace &amp; Design System
+          </h1>
           <CardDescription>
             Development entry point for the Phase 03 application dashboard and the Forest &amp; Brass design system playground.
           </CardDescription>

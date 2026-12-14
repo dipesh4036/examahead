@@ -52,7 +52,9 @@ export function StickyApplySummary({
             <div className="flex items-baseline justify-between gap-2">
               <dt className="text-xs text-muted-foreground">Vacancies</dt>
               <dd className="font-mono text-sm font-semibold text-foreground tabular-nums">
-                {job.vacancies.total.toLocaleString("en-IN")}
+                {job.vacancies.total !== null
+                  ? job.vacancies.total.toLocaleString("en-IN")
+                  : "Not published"}
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-2">
@@ -129,7 +131,9 @@ export function StickyApplySummary({
             {job.dates.applicationDeadline.label ?? "Unannounced"}
           </span>
           <span className="text-[11px] text-muted-foreground">
-            {job.vacancies.total.toLocaleString("en-IN")} posts
+            {job.vacancies.total !== null
+              ? `${job.vacancies.total.toLocaleString("en-IN")} posts`
+              : "Vacancies not published"}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

@@ -125,17 +125,24 @@ export function filterAndSortJobs(
       return false;
     }
 
-    if (filters.salaryBand === "under_30k" && job.salary.monthlyNumericMin >= 30000) {
-      return false;
+    if (filters.salaryBand === "under_30k") {
+      if (job.salary.monthlyNumericMin === null || job.salary.monthlyNumericMin >= 30000) {
+        return false;
+      }
     }
-    if (
-      filters.salaryBand === "30k_50k" &&
-      (job.salary.monthlyNumericMin < 30000 || job.salary.monthlyNumericMin >= 50000)
-    ) {
-      return false;
+    if (filters.salaryBand === "30k_50k") {
+      if (
+        job.salary.monthlyNumericMin === null ||
+        job.salary.monthlyNumericMin < 30000 ||
+        job.salary.monthlyNumericMin >= 50000
+      ) {
+        return false;
+      }
     }
-    if (filters.salaryBand === "50k_plus" && job.salary.monthlyNumericMin < 50000) {
-      return false;
+    if (filters.salaryBand === "50k_plus") {
+      if (job.salary.monthlyNumericMin === null || job.salary.monthlyNumericMin < 50000) {
+        return false;
+      }
     }
 
     if (filters.experience === "fresher" && job.experienceRequiredFlag) {
@@ -153,12 +160,20 @@ export function filterAndSortJobs(
     }
 
     if (filters.deadlineWindow === "7_days") {
-      if (job.dates.daysRemaining === null || job.dates.daysRemaining > 7) {
+      if (
+        job.dates.daysRemaining === null ||
+        job.dates.daysRemaining < 0 ||
+        job.dates.daysRemaining > 7
+      ) {
         return false;
       }
     }
     if (filters.deadlineWindow === "30_days") {
-      if (job.dates.daysRemaining === null || job.dates.daysRemaining > 30) {
+      if (
+        job.dates.daysRemaining === null ||
+        job.dates.daysRemaining < 0 ||
+        job.dates.daysRemaining > 30
+      ) {
         return false;
       }
     }
@@ -173,14 +188,20 @@ export function filterAndSortJobs(
   return [...filtered].sort((a, b) => {
     switch (filters.sort) {
       case "closing_soon": {
-        const da = a.dates.daysRemaining ?? 9999;
-        const db = b.dates.daysRemaining ?? 9999;
+        const da =
+          a.dates.daysRemaining !== null && a.dates.daysRemaining >= 0
+            ? a.dates.daysRemaining
+            : 9999;
+        const db =
+          b.dates.daysRemaining !== null && b.dates.daysRemaining >= 0
+            ? b.dates.daysRemaining
+            : 9999;
         return da - db;
       }
       case "highest_salary":
-        return b.salary.monthlyNumericMin - a.salary.monthlyNumericMin;
+        return (b.salary.monthlyNumericMin ?? -1) - (a.salary.monthlyNumericMin ?? -1);
       case "most_vacancies":
-        return b.vacancies.total - a.vacancies.total;
+        return (b.vacancies.total ?? -1) - (a.vacancies.total ?? -1);
       case "eligibility":
         return (
           ELIGIBILITY_RANK[a.eligibility.overallStatus] -

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { getAdminEmails, isDatabaseConfigured } from "@/lib/env";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 import { runIngestionBatch } from "@/server/ingestion/pipeline";
 import type { SourceCode } from "@/server/sources/types";
 
@@ -19,6 +20,9 @@ const adminActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(request: Request) {
+  if (!enforceSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -51,8 +55,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = await request.json().catch(() => null);
-  const parsed = adminActionSchema.safeParse(body);
+  const bodyResult = await readJsonWithLimit(request, 16_384);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.error },
+      { status: bodyResult.status }
+    );
+  }
+  const parsed = adminActionSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   }

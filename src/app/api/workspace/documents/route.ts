@@ -3,6 +3,8 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 
 const upsertDocumentSchema = z.object({
   id: z.string().optional(),
@@ -30,16 +32,29 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!enforceSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const rl = checkRateLimit(`docs:${session.user.id}`, 30);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "Database not configured" }, { status: 503 });
   }
 
-  const body = await request.json().catch(() => null);
-  const parsed = upsertDocumentSchema.safeParse(body);
+  const bodyResult = await readJsonWithLimit(request, 32_768);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { error: bodyResult.error },
+      { status: bodyResult.status }
+    );
+  }
+  const parsed = upsertDocumentSchema.safeParse(bodyResult.data);
   if (!parsed.success) {
     return NextResponse.json({ error: "Validation failed" }, { status: 400 });
   }
@@ -78,6 +93,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!enforceSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -92,8 +110,11 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
   }
 
-  await prisma.documentChecklist.deleteMany({
+  const deleted = await prisma.documentChecklist.deleteMany({
     where: { id, userId: session.user.id },
   });
+  if (deleted.count === 0) {
+    return NextResponse.json({ error: "Document not found" }, { status: 404 });
+  }
   return NextResponse.json({ deleted: true });
 }

@@ -40,6 +40,7 @@ describe("Phase 10 security, SSRF, rate-limit & adapter tests", () => {
         vacanciesTotal: 1,
         salaryDisplay: "Pay Matrix Level-12",
         generalFee: "100",
+        reservedFee: null,
         applicationStartIso: "2026-12-01",
         applicationDeadlineIso: "2026-12-15",
         feeDeadlineIso: null,

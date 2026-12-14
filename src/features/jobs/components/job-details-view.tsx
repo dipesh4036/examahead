@@ -179,7 +179,9 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
           <div>
             <dt className="text-muted-foreground">Total vacancies</dt>
             <dd className="mt-0.5 font-mono text-sm font-semibold text-foreground tabular-nums">
-              {job.vacancies.total.toLocaleString("en-IN")}
+              {job.vacancies.total !== null
+                ? job.vacancies.total.toLocaleString("en-IN")
+                : "Not published"}
             </dd>
           </div>
           <div>
@@ -191,7 +193,11 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
           <div>
             <dt className="text-muted-foreground">Age limit</dt>
             <dd className="mt-0.5 font-mono font-medium text-foreground tabular-nums">
-              {job.eligibility.ageMin}–{job.eligibility.ageMaxGeneral} yrs
+              {job.eligibility.ageMin !== null && job.eligibility.ageMaxGeneral !== null
+                ? `${job.eligibility.ageMin}–${job.eligibility.ageMaxGeneral} yrs`
+                : job.eligibility.ageMaxGeneral !== null
+                  ? `Up to ${job.eligibility.ageMaxGeneral} yrs`
+                  : "Not announced"}
             </dd>
           </div>
           <div>
@@ -253,7 +259,8 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
               <div>
                 <dt className="text-muted-foreground">Employment type &amp; Class</dt>
                 <dd className="font-medium text-foreground capitalize">
-                  {job.employmentType} — Class {job.jobClass}
+                  {job.employmentType ?? "Not specified"}
+                  {job.jobClass !== null ? ` — Class ${job.jobClass}` : ""}
                 </dd>
               </div>
               <div>
@@ -394,7 +401,9 @@ export function JobDetailsView({ job }: { job: Recruitment }) {
                     {job.vacancies.st ?? "—"}
                   </TableCell>
                   <TableCell className="font-mono font-semibold tabular-nums">
-                    {job.vacancies.total.toLocaleString("en-IN")}
+                    {job.vacancies.total !== null
+                      ? job.vacancies.total.toLocaleString("en-IN")
+                      : "—"}
                   </TableCell>
                 </TableRow>
               </TableBody>

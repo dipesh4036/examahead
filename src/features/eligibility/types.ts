@@ -2,9 +2,11 @@ import type { EligibilityState } from "@/components/shared/status-badges";
 
 export type QualificationLevel = "10th" | "12th" | "graduate" | "postgraduate";
 export type ReservationCategory = "General" | "EWS" | "SEBC" | "SC" | "ST";
+export type CandidateGender = "male" | "female" | "other" | "prefer_not_to_say";
 
 export interface CandidateEligibilityInput {
   dateOfBirthIso: string | null;
+  gender?: CandidateGender | null;
   highestQualification: QualificationLevel | null;
   specializations: string[];
   reservationCategory: ReservationCategory | null;
@@ -17,13 +19,17 @@ export interface RecruitmentEligibilityRules {
   cutoffDateIso: string | null;
   minAge: number | null;
   maxAgeGeneral: number | null;
-  reservedAgeRelaxationYears: number;
+  reservedAgeRelaxationYears: number | null;
+  categoryRelaxationYears?: Partial<Record<ReservationCategory, number | null>>;
+  maxAgeCap?: number | null;
   requiredQualification: QualificationLevel | null;
   requiredSpecializations?: string[];
   allowedCategories?: ReservationCategory[];
+  allowedGenders?: ("male" | "female" | "other")[];
   minExperienceYears: number | null;
-  domicileRequired: boolean;
+  domicileRequired: boolean | null;
   requiredCertifications: string[];
+  physicalMedicalReq?: string | null;
 }
 
 export interface EligibilityCriterionResult {

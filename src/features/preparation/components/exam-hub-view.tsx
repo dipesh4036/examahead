@@ -140,7 +140,9 @@ export function ExamHubView({
               <div>
                 <dt className="text-muted-foreground">Vacancies</dt>
                 <dd className="font-mono text-sm font-semibold tabular-nums">
-                  {recruitment.vacancies.total.toLocaleString("en-IN")}
+                  {recruitment.vacancies.total !== null
+                    ? recruitment.vacancies.total.toLocaleString("en-IN")
+                    : "Not published"}
                 </dd>
               </div>
               <div>

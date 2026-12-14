@@ -26,7 +26,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: {
     strategy: isDatabaseConfigured() ? "database" : "jwt",
   },
-  secret: process.env.AUTH_SECRET ?? "development-fallback-secret-do-not-use-in-prod",
+  secret: process.env.AUTH_SECRET,
   providers: isGoogleOAuthConfigured()
     ? [
         Google({
