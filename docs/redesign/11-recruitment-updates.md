@@ -53,14 +53,21 @@
 
 ---
 
-## 4. Skill & Tool Audit Outputs
-- **Impeccable:** `impeccable context` binary returned `operation not permitted` in the terminal sandbox; per skill fallback instructions, `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `operate.md`, and `craft-floor.md` were read and applied directly.
-- **Hallmark `sloplint`:** Ran before (`0 FAIL, 2 REFLEX, 0 WARN`) and after (`--scope app --render --kept`); fixed `FAIL 19` em-dash copy in `job-details-view.tsx`. `render tier` skipped because `puppeteer-core` is not installed in the repo (Playwright with Chrome was used instead). `FAIL kept` on refactored handler strings reflects intentional replacement of inline `filterAndSortJobs` handlers with URL-synced handlers.
-- **Playwright Multi-Viewport Audit (`http://localhost:3100`):** Tested `320`, `360`, `390`, `430`, `768`, `1024`, `1280`, `1440`, `1920`px across `/jobs`, `/jobs/[slug]`, `/updates`, `/updates/[slug]`:
-  - `hasOptOut`: `false`
-  - `overflows`: `[]` (`0` horizontal overflows at all 9 viewports)
-  - `consoleErrors`: `[]`
-  - `pageErrors`: `[]`
+## 4. Skill & Tool Audit Evidence Table
+
+| Skill | Version / Path | Guidance Applied | Actual Checks Run | Findings Fixed | Blockers / Waivers |
+|---|---|---|---|---|---|
+| **Hallmark** | `Nutlope/hallmark` (`04977e15`) `.agents/skills/hallmark/SKILL.md` | App-scope redesign (`--scope app`), Forest & Brass token discipline, kept wiring | `sloplint.mjs ... --genre modern-minimal --scope app --render` | Fixed `FAIL 19` em-dash copy in `job-details-view.tsx` (`0 FAIL` after fix) | Render tier skipped (`puppeteer-core` absent; Playwright used). `4 REFLEX 26b` waived (`:active`/`:disabled` live in `Button` primitive) |
+| **Astryx** | `meta/astryx` (`983fec7c`) `.agents/skills/astryx/SKILL.md` | Component semantics, consistent accessible props (`aria-pressed`, `aria-label`, `SelectValue` labels) | Manual consistency audit against `src/components/ui/` | Fixed raw `<SelectValue />` values (`"latest"` / `"all"` -> `"Latest first"` / `"All boards"`) | No `@astryxdesign/*` runtime package installed per project constraint |
+| **21st** | `21st-dev/skill` (`b4a32b12`) `.agents/skills/21st/SKILL.md` | List-first workbench density & filter toolbar pattern alignment | Pattern comparison against existing Base UI primitives | Collapsed desktop filter rail by default; removed redundant mobile view toggle | No external 21st AI generation or registry publishing used (`₹0` / offline rule) |
+| **Unslop** | `heydamir/unslop` (`896748a3`) `.agents/skills/unslop/SKILL.md` | 9-pass refinement (spacing, color, copy, type, layout) within Modern Academic Workbench | Before/after visual inspection at `1440` and `390`px | Replaced `font-serif` detail headings with Geist Sans; removed duplicate paragraphs and repetitive missing-field rows | None |
+| **Hairline UI** | `.agents/skills/fix-*` (7 skills, SHA-256 recorded in `design-skill-workflow.md`) | `fix-mobile`, `fix-buttons`, `fix-dark-leaks`, `fix-scroll`, `fix-ui-lag`, `fix-3g`, `fix-ai-tells` | Playwright DOM/style checks at `390x844` & `844x390` + CSS audit | Added `text-base md:text-sm` on `Input` (`16px` mobile), `cursor-pointer` & `active:scale-[0.98]` with `scale` transition + `motion-reduce` on `Button`, tightened mobile `PageHeader` (`firstJobY390: 402.19px`) | None |
+| **Impeccable** | `pbakaus/impeccable` (`9196bd73`) `.agents/skills/impeccable/SKILL.md` | `Operate` mode for `/jobs` & `/updates`, `Read` mode for detail pages | Manual review against `PRODUCT.md`, `DESIGN.md`, `operate.md`, `craft-floor.md` | Fixed URL overlap (`break-all min-w-0`), guest auth prompts, and empty-state copy | `impeccable context` binary blocked by terminal sandbox (`operation not permitted`) |
+| **Stageshow** | `benjitaylor/skills` (`299140fa`) `.agents/skills/stageshow/SKILL.md` | Reserved for Phase 11.12 product walkthroughs | Verified no fake/simulated UI in functional pages | None needed | Intentionally deferred to Phase 11.12 |
+
+- **Playwright Multi-Viewport Audit (`http://localhost:3100`):**
+  - `320`–`1920`px (`320`, `360`, `390`, `430`, `768`, `1024`, `1280`, `1440`, `1920`) + `844x390` landscape: `overflows: []`, `hasOptOut: false`, `consoleErrors: []`, `pageErrors: []`.
+  - Mobile checks after Hairline UI fixes: `firstJobY390 = 402.19px` (down from `602.69px`), `inputFontSize390 = 16px`, `buttonCursor = "pointer"`.
 
 ---
 

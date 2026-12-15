@@ -205,9 +205,9 @@ export function JobDiscoveryView({
   const endItem = Math.min(total, currentPage * serverPageSize);
 
   return (
-    <PageContainer lang={locale} className="flex flex-col gap-3 sm:gap-4">
+    <PageContainer lang={locale} className="flex flex-col gap-2.5 sm:gap-4">
       <PageHeader
-        className="border-b-0 pb-0"
+        className="border-b-0 pb-0 [&>div>p]:hidden sm:[&>div>p]:block"
         title={locale === "gu" ? "ભરતી શોધો" : "Discover jobs"}
         description={
           locale === "gu"

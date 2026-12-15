@@ -1,5 +1,19 @@
 {
   "skills": {
+    "21st": {
+      "commit": "b4a32b12f7ed89c510b64e2eb67ada97ce0d2b83",
+      "computedHash": "c61e4d6aaa4c6465a98f4037c56678e6f772e13d1f35e50cb907e25d75c6bc8a",
+      "skillPath": "skills/21st/SKILL.md",
+      "source": "21st-dev/skill",
+      "sourceType": "github"
+    },
+    "astryx": {
+      "commit": "983fec7c908aaf12a34b1d24b27ef4942bdfeb17",
+      "computedHash": "2371b28458bf63a85e8fca1f9d06388863cb4bdda3c77e4cfae08042d0a1225f",
+      "skillPath": "plugins/astryx/skills/astryx/SKILL.md",
+      "source": "meta/astryx",
+      "sourceType": "github"
+    },
     "hallmark": {
       "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
       "computedHash": "e5d4ee5cf0af2dcc81a23ef49b587fbfd71236ff9f9df9da12d3bf347e26e572",
@@ -19,6 +33,13 @@
       "computedHash": "faaf72b41c206b98da5788093eb07fcdceb80dee90b5dc6dd921048196279474",
       "skillPath": "stageshow/SKILL.md",
       "source": "benjitaylor/skills",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "896748a3220f50b16070b065941d9abba9e9b4f3",
+      "computedHash": "304629915f4c8a94e67a467c3b4d2bfe25d092de900a08441aacf0737b7db604",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "heydamir/unslop",
       "sourceType": "github"
     }
   },
