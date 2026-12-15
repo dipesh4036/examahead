@@ -42,7 +42,7 @@ export function SettingsView() {
     <PageContainer lang={locale} className="flex flex-col gap-6">
       <PageHeader
         title={locale === "gu" ? "સેટિંગ્સ" : "Settings"}
-        description="Language, appearance, notification preferences, dashboard defaults, and local demo reset."
+        description="Language, appearance, notification preferences, and dashboard defaults."
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -130,11 +130,11 @@ export function SettingsView() {
         </section>
       </div>
 
-      {/* Privacy & Reset Demo Data */}
+      {/* Privacy & Local UI Preferences */}
       <section className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-5 sm:flex-row sm:items-center">
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold text-foreground">
-            Privacy &amp; UI Preferences
+            Privacy &amp; Local UI Preferences
           </h2>
           <p className="max-w-[65ch] text-xs leading-relaxed text-muted-foreground">
             Your profile, applications, bookmarks, and checklist are stored in your authenticated account database. Only harmless UI preferences (language and sidebar state) are stored in browser localStorage.
@@ -144,24 +144,24 @@ export function SettingsView() {
         <Dialog open={resetOpen} onOpenChange={setResetOpen}>
           <DialogTrigger
             render={
-              <Button type="button" variant="destructive" size="default">
+              <Button type="button" variant="outline" size="default" className="min-h-11 sm:min-h-10">
                 <RotateCcw className="size-4" aria-hidden="true" />
-                <span>Reset Demo Data</span>
+                <span>Reset UI Preferences</span>
               </Button>
             }
           />
           <DialogContent closeLabel="Cancel reset">
             <DialogHeader>
-              <DialogTitle>Reset all local demo data?</DialogTitle>
+              <DialogTitle>Reset local UI preferences?</DialogTitle>
               <DialogDescription>
-                This clears your local bookmarks, personal applications, checklist edits, and profile changes, restoring defaults.
+                This resets browser-local language and sidebar preferences to their defaults. Your account profile, applications, bookmarks, and checklist in the database are not affected.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <DialogClose render={<Button variant="outline">Cancel</Button>} />
               <Button
                 type="button"
-                variant="destructive"
+                variant="default"
                 onClick={() => {
                   resetDemoData();
                   setResetOpen(false);

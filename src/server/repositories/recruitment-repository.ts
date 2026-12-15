@@ -1440,3 +1440,264 @@ export async function listFrontendQuestionPapers(): Promise<FrontendQuestionPape
   const res = await listFrontendQuestionPapersPaginated({}, 100);
   return res.items;
 }
+
+export async function listUserApplicationResources(userId: string): Promise<{
+  jobs: FrontendRecruitment[];
+  examHubs: FrontendExamHub[];
+}> {
+  if (!isDatabaseConfigured() || !userId) {
+    return { jobs: [], examHubs: [] };
+  }
+
+  const apps = await prisma.userApplication.findMany({
+    where: { userId },
+    select: { recruitmentId: true },
+  });
+  const recruitmentIds = Array.from(new Set(apps.map((a) => a.recruitmentId)));
+  if (recruitmentIds.length === 0) {
+    return { jobs: [], examHubs: [] };
+  }
+
+  const todayIso = getTodayIstIso();
+  const [recruitmentRows, examRows] = await Promise.all([
+    prisma.recruitment.findMany({
+      where: { id: { in: recruitmentIds } },
+      include: {
+        authority: true,
+        vacancy: true,
+        salary: true,
+        applicationFee: true,
+        eligibilityRule: true,
+        importantDates: true,
+        documents: true,
+        updates: true,
+      },
+    }),
+    prisma.exam.findMany({
+      where: { recruitmentId: { in: recruitmentIds } },
+      include: {
+        authority: true,
+        recruitment: true,
+        syllabi: { select: { slug: true }, take: 1 },
+        calendarEvents: {
+          where: { dateIso: { gte: todayIso } },
+          orderBy: { dateIso: "asc" },
+          take: 1,
+        },
+        historicalCutoffs: { orderBy: { year: "desc" } },
+      },
+    }),
+  ]);
+
+  const examHubs: FrontendExamHub[] = examRows.map((row) => {
+    const nextEvent = row.calendarEvents[0];
+    return {
+      id: row.id,
+      slug: row.slug,
+      recruitmentId: row.recruitmentId ?? "",
+      recruitmentSlug: row.recruitment?.slug ?? "",
+      syllabusSlug: row.syllabi[0]?.slug ?? "",
+      title: row.title,
+      titleGu: row.titleGu ?? row.title,
+      authorityShort: toAuthorityShort(row.authority.code),
+      authorityFull: row.authority.name,
+      overview: row.overview ?? `${row.title} (${row.authority.name}).`,
+      overviewGu: row.titleGu ?? row.title,
+      nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
+      daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
+      historicalCutoffs: row.historicalCutoffs.map((c) => ({
+        year: c.year,
+        stage: c.stage,
+        generalMarks: c.generalMarks,
+        ewsMarks: c.ewsMarks,
+        sebcMarks: c.sebcMarks,
+        scMarks: c.scMarks,
+        stMarks: c.stMarks,
+        totalMarks: c.totalMarks,
+        verified: c.verified,
+        sourceNote: c.sourceNote ?? "Official record",
+      })),
+    };
+  });
+
+  return {
+    jobs: recruitmentRows.map((row) => mapDbRecruitmentToFrontend(row, null)),
+    examHubs,
+  };
+}
+
+export async function listUserSavedResources(userId: string): Promise<{
+  jobs: FrontendRecruitment[];
+  examHubs: FrontendExamHub[];
+  updates: FrontendUpdate[];
+  syllabi: FrontendSyllabus[];
+  papers: FrontendQuestionPaper[];
+}> {
+  if (!isDatabaseConfigured() || !userId) {
+    return { jobs: [], examHubs: [], updates: [], syllabi: [], papers: [] };
+  }
+
+  const [savedRows, trackedRows] = await Promise.all([
+    prisma.savedResource.findMany({
+      where: { userId },
+      select: { resourceType: true, resourceId: true },
+    }),
+    prisma.trackedExam.findMany({
+      where: { userId },
+      select: { recruitmentId: true },
+    }),
+  ]);
+
+  const jobIds = Array.from(
+    new Set(
+      savedRows
+        .filter((r) => r.resourceType === "job")
+        .map((r) => r.resourceId),
+    ),
+  );
+  const updateIds = Array.from(
+    new Set(
+      savedRows
+        .filter((r) => r.resourceType === "update")
+        .map((r) => r.resourceId),
+    ),
+  );
+  const resourceIds = Array.from(
+    new Set(
+      savedRows
+        .filter(
+          (r) =>
+            r.resourceType === "syllabus" || r.resourceType === "paper",
+        )
+        .map((r) => r.resourceId),
+    ),
+  );
+  const trackedRecruitmentIds = Array.from(
+    new Set(trackedRows.map((r) => r.recruitmentId)),
+  );
+
+  const todayIso = getTodayIstIso();
+
+  const [recruitmentRows, examRows, updateRows, syllabusRows, paperRows] =
+    await Promise.all([
+      jobIds.length > 0
+        ? prisma.recruitment.findMany({
+            where: { id: { in: jobIds } },
+            include: {
+              authority: true,
+              vacancy: true,
+              salary: true,
+              applicationFee: true,
+              eligibilityRule: true,
+              importantDates: true,
+              documents: true,
+              updates: true,
+            },
+          })
+        : Promise.resolve([]),
+      trackedRecruitmentIds.length > 0
+        ? prisma.exam.findMany({
+            where: { recruitmentId: { in: trackedRecruitmentIds } },
+            include: {
+              authority: true,
+              recruitment: true,
+              syllabi: { select: { slug: true }, take: 1 },
+              calendarEvents: {
+                where: { dateIso: { gte: todayIso } },
+                orderBy: { dateIso: "asc" },
+                take: 1,
+              },
+              historicalCutoffs: { orderBy: { year: "desc" } },
+            },
+          })
+        : Promise.resolve([]),
+      updateIds.length > 0
+        ? prisma.recruitmentUpdate.findMany({
+            where: { id: { in: updateIds } },
+            include: {
+              authority: true,
+              recruitment: {
+                select: { slug: true, adNumber: true, title: true },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      resourceIds.length > 0
+        ? prisma.syllabus.findMany({
+            where: { id: { in: resourceIds } },
+            include: {
+              exam: {
+                include: {
+                  authority: true,
+                  recruitment: { select: { id: true, adNumber: true } },
+                  stages: true,
+                },
+              },
+              subjects: { include: { topics: true } },
+            },
+          })
+        : Promise.resolve([]),
+      resourceIds.length > 0
+        ? prisma.questionPaper.findMany({
+            where: { id: { in: resourceIds } },
+            include: {
+              exam: {
+                include: { authority: true },
+              },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+  const examHubs: FrontendExamHub[] = examRows.map((row) => {
+    const nextEvent = row.calendarEvents[0];
+    return {
+      id: row.id,
+      slug: row.slug,
+      recruitmentId: row.recruitmentId ?? "",
+      recruitmentSlug: row.recruitment?.slug ?? "",
+      syllabusSlug: row.syllabi[0]?.slug ?? "",
+      title: row.title,
+      titleGu: row.titleGu ?? row.title,
+      authorityShort: toAuthorityShort(row.authority.code),
+      authorityFull: row.authority.name,
+      overview: row.overview ?? `${row.title} (${row.authority.name}).`,
+      overviewGu: row.titleGu ?? row.title,
+      nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
+      daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
+      historicalCutoffs: row.historicalCutoffs.map((c) => ({
+        year: c.year,
+        stage: c.stage,
+        generalMarks: c.generalMarks,
+        ewsMarks: c.ewsMarks,
+        sebcMarks: c.sebcMarks,
+        scMarks: c.scMarks,
+        stMarks: c.stMarks,
+        totalMarks: c.totalMarks,
+        verified: c.verified,
+        sourceNote: c.sourceNote ?? "Official record",
+      })),
+    };
+  });
+
+  return {
+    jobs: recruitmentRows.map((row) => mapDbRecruitmentToFrontend(row, null)),
+    examHubs,
+    updates: updateRows.map(mapDbUpdateToFrontend),
+    syllabi: syllabusRows.map(mapDbSyllabusToFrontend),
+    papers: paperRows.map((row) => ({
+      id: row.id,
+      recruitmentId: row.exam.recruitmentId ?? "",
+      examName: row.exam.title,
+      examNameGu: row.exam.titleGu ?? row.exam.title,
+      authorityShort: toAuthorityShort(row.exam.authority.code),
+      year: row.year,
+      subject: row.subject,
+      stage: row.stage,
+      officialPaperUrl: row.officialPaperUrl,
+      answerKeyUrl: row.answerKeyUrl,
+      answerKeyStatus: row.answerKeyUrl ? "Available" : "Not published",
+      verificationStatus: toVerificationStatus(row.verificationState),
+    })),
+  };
+}

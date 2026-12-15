@@ -15,7 +15,7 @@ interface ProfileNotificationsContextValue {
   toggleNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   profile: AspirantProfile;
-  updateProfile: (next: AspirantProfile) => void;
+  updateProfile: (next: AspirantProfile) => Promise<boolean>;
   documents: ChecklistDocumentItem[];
   updateDocumentItem: (
     id: string,
@@ -73,14 +73,17 @@ export function ProfileNotificationsProvider({
   const toggleNotificationRead = React.useCallback(
     (id: string) => {
       if (!authenticated) return;
+      const target = notifications.find((n) => n.id === id);
+      if (!target) return;
+      const nextUnread = !target.unread;
       const previous = notifications;
       setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, unread: !n.unread } : n))
+        prev.map((n) => (n.id === id ? { ...n, unread: nextUnread } : n))
       );
       void fetch("/api/workspace/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "mark_read", id }),
+        body: JSON.stringify({ action: "mark_read", id, unread: nextUnread }),
       })
         .then((res) => {
           if (!res.ok) throw new Error("Notification update failed");
@@ -116,8 +119,8 @@ export function ProfileNotificationsProvider({
   }, [authenticated, notifications, setWorkspaceError]);
 
   const updateProfile = React.useCallback(
-    (next: AspirantProfile) => {
-      if (!authenticated) return;
+    async (next: AspirantProfile): Promise<boolean> => {
+      if (!authenticated) return false;
       const previous = profile;
       setProfile(next);
 
@@ -137,45 +140,46 @@ export function ProfileNotificationsProvider({
         .filter(Boolean)
         .map((name) => ({ name: name.slice(0, 120), issuer: "", year: "" }));
 
-      void fetch("/api/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: next.name,
-          dateOfBirth: next.dob,
-          gender: next.gender,
-          reservationCategory: next.category,
-          gujaratDomicile: next.gujaratDomicile,
-          computerQualification: next.computerQualification,
-          languages: next.languages,
-          educations: next.qualifications,
-          workExperiences,
-          certifications,
-          preferredAuthorities: next.preferredAuthorities
-            .split(",")
-            .map((a) => a.trim())
-            .filter(Boolean),
-          examCategories: next.preferredExams
-            .split(",")
-            .map((e) => e.trim())
-            .filter(Boolean),
-          jobClasses: next.preferredJobClasses
-            .split(",")
-            .map((c) => c.trim())
-            .filter(Boolean),
-          preferredLocations: next.preferredLocations
-            .split(",")
-            .map((l) => l.trim())
-            .filter(Boolean),
-        }),
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error("Profile update failed");
-        })
-        .catch(() => {
-          setWorkspaceError("Unable to update profile. Restored previous state.");
-          setProfile(previous);
+      try {
+        const res = await fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fullName: next.name,
+            dateOfBirth: next.dob,
+            gender: next.gender,
+            reservationCategory: next.category,
+            gujaratDomicile: next.gujaratDomicile,
+            computerQualification: next.computerQualification,
+            languages: next.languages,
+            educations: next.qualifications,
+            workExperiences,
+            certifications,
+            preferredAuthorities: next.preferredAuthorities
+              .split(",")
+              .map((a) => a.trim())
+              .filter(Boolean),
+            examCategories: next.preferredExams
+              .split(",")
+              .map((e) => e.trim())
+              .filter(Boolean),
+            jobClasses: next.preferredJobClasses
+              .split(",")
+              .map((c) => c.trim())
+              .filter(Boolean),
+            preferredLocations: next.preferredLocations
+              .split(",")
+              .map((l) => l.trim())
+              .filter(Boolean),
+          }),
         });
+        if (!res.ok) throw new Error("Profile update failed");
+        return true;
+      } catch {
+        setWorkspaceError("Unable to update profile. Restored previous state.");
+        setProfile(previous);
+        return false;
+      }
     },
     [authenticated, profile, setWorkspaceError]
   );

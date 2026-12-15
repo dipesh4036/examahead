@@ -47,13 +47,14 @@ const EMPTY_HYDRATION: HydratedWorkspacePayload = {
 };
 
 export function DashboardProvider({ children }: { children: React.ReactNode }) {
-  const { status: sessionStatus } = useSession();
-  const authenticated = sessionStatus === "authenticated";
+  const { status: sessionStatus, data: sessionData } = useSession();
+  const sessionUserId = sessionData?.user?.id ?? null;
+  const authenticated = sessionStatus === "authenticated" && Boolean(sessionUserId);
   const [hydrated, setHydrated] =
     React.useState<HydratedWorkspacePayload>(EMPTY_HYDRATION);
 
   React.useEffect(() => {
-    if (sessionStatus === "unauthenticated") {
+    if (sessionStatus === "unauthenticated" || !sessionUserId) {
       queueMicrotask(() => setHydrated(EMPTY_HYDRATION));
       return;
     }
@@ -61,6 +62,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
 
     const controller = new AbortController();
     let cancelled = false;
+    queueMicrotask(() => setHydrated(EMPTY_HYDRATION));
 
     async function hydrate() {
       try {
@@ -88,7 +90,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       controller.abort();
     };
-  }, [sessionStatus]);
+  }, [sessionStatus, sessionUserId]);
 
   return (
     <WorkspaceErrorProvider>

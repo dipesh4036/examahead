@@ -3,13 +3,8 @@ import type { Metadata } from "next";
 import { ProtectedGate } from "@/components/shared/protected-gate";
 import { LoadingState } from "@/components/shared/state-panels";
 import { SavedResourcesView } from "@/features/workspace/components/saved-resources-view";
-import {
-  listFrontendExamHubs,
-  listFrontendQuestionPapers,
-  listFrontendRecruitments,
-  listFrontendSyllabi,
-  listFrontendUpdates,
-} from "@/server/repositories/recruitment-repository";
+import { getOptionalSessionUser } from "@/lib/dal";
+import { listUserSavedResources } from "@/server/repositories/recruitment-repository";
 
 export const metadata: Metadata = {
   title: "Saved Resources",
@@ -17,13 +12,10 @@ export const metadata: Metadata = {
 };
 
 async function SavedLoader() {
-  const [jobs, examHubs, updates, syllabi, papers] = await Promise.all([
-    listFrontendRecruitments(),
-    listFrontendExamHubs(),
-    listFrontendUpdates(),
-    listFrontendSyllabi(),
-    listFrontendQuestionPapers(),
-  ]);
+  const user = await getOptionalSessionUser();
+  const { jobs, examHubs, updates, syllabi, papers } = user
+    ? await listUserSavedResources(user.id)
+    : { jobs: [], examHubs: [], updates: [], syllabi: [], papers: [] };
   return (
     <SavedResourcesView
       jobs={jobs}

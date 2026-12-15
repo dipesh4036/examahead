@@ -214,7 +214,7 @@ export function PreparationOverviewView({
             <History className="size-4 text-primary" aria-hidden="true" />
             <h2 id="prep-recent" className="text-base font-semibold text-foreground">
               {isAuthenticated
-                ? "Recently Accessed Resources"
+                ? "Recently Accessed (This Session)"
                 : "Personal Study Tracking"}
             </h2>
           </div>
@@ -222,7 +222,7 @@ export function PreparationOverviewView({
           {!isAuthenticated ? (
             <div className="flex flex-col items-start gap-2.5 py-2 text-xs text-muted-foreground">
               <p>
-                Sign in to keep track of recently opened syllabi, question papers, and topic completion progress across sessions.
+                Sign in to save topic completion progress across sessions and view resources opened during your session.
               </p>
               <Link
                 href="/login?callbackUrl=%2Fpreparation"
@@ -233,7 +233,7 @@ export function PreparationOverviewView({
             </div>
           ) : recentSyllabi.length === 0 && recentPapers.length === 0 ? (
             <p className="py-2 text-xs text-muted-foreground">
-              Resources you open from the Syllabus or Papers library will appear here.
+              Resources you open during this session from the Syllabus or Papers library will appear here.
             </p>
           ) : (
             <div className="flex flex-col divide-y divide-border-subtle">

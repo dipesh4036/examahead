@@ -46,29 +46,48 @@ function computeCompleteness(profile: AspirantProfile): {
 export function ProfileView() {
   const { locale, profile, updateProfile } = useDashboard();
   const [edits, setEdits] = React.useState<AspirantProfile | null>(null);
+  const [nameTouched, setNameTouched] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const [savedNotice, setSavedNotice] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const draft = edits ?? profile;
   const setDraft = (
     updater: AspirantProfile | ((prev: AspirantProfile) => AspirantProfile)
   ) => {
+    setSaveError(null);
     setEdits((prev) =>
       typeof updater === "function" ? updater(prev ?? profile) : updater
     );
   };
 
+  const nameInvalid = draft.name.trim().length < 2;
   const nameError =
-    draft.name.trim().length < 2 ? "Name must be at least 2 characters." : undefined;
+    nameTouched && nameInvalid
+      ? "Name must be at least 2 characters."
+      : undefined;
+  const dobError =
+    draft.dob.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(draft.dob.trim())
+      ? "Enter a valid date (YYYY-MM-DD)."
+      : undefined;
 
   const completeness = computeCompleteness(draft);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (nameError) return;
-    updateProfile(draft);
-    setEdits(null);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2000);
+    setNameTouched(true);
+    if (nameInvalid || dobError || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    const ok = await updateProfile(draft);
+    setSaving(false);
+    if (ok) {
+      setEdits(null);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } else {
+      setSaveError("Could not save profile changes. Your unsaved edits are preserved.");
+    }
   };
 
   const addQualification = () => {
@@ -91,7 +110,7 @@ export function ProfileView() {
     <PageContainer lang={locale} className="flex flex-col gap-6">
       <PageHeader
         title={locale === "gu" ? "ઉમેદવાર પ્રોફાઇલ" : "Aspirant Profile"}
-        description="Informational eligibility profile. Demo profile only — do not enter Aadhaar, PAN, or sensitive personal records."
+        description="Used for informational eligibility matching. Never enter Aadhaar, PAN, or bank details."
         actions={
           <div className="flex items-center gap-3 rounded-md border border-border bg-card px-3.5 py-2 text-xs">
             <span className="text-muted-foreground">Completeness</span>
@@ -123,17 +142,24 @@ export function ProfileView() {
               <Input
                 id="prof-name"
                 value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                onChange={(e) => {
+                  setNameTouched(true);
+                  setDraft({ ...draft, name: e.target.value });
+                }}
+                onBlur={() => setNameTouched(true)}
                 aria-invalid={Boolean(nameError)}
+                className="min-h-11 text-base sm:min-h-10 sm:text-sm"
               />
             </FormField>
 
-            <FormField id="prof-dob" label="Date of birth">
+            <FormField id="prof-dob" label="Date of birth" error={dobError}>
               <Input
                 id="prof-dob"
                 type="date"
                 value={draft.dob}
                 onChange={(e) => setDraft({ ...draft, dob: e.target.value })}
+                aria-invalid={Boolean(dobError)}
+                className="min-h-11 text-base sm:min-h-10 sm:text-sm"
               />
             </FormField>
 
@@ -361,15 +387,25 @@ export function ProfileView() {
           </section>
         </div>
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {saveError ? (
+            <p role="alert" className="text-xs font-medium text-danger-foreground">
+              {saveError}
+            </p>
+          ) : null}
           {savedNotice ? (
             <Badge variant="success">
               <CheckCircle2 aria-hidden="true" />
-              <span>Profile saved locally</span>
+              <span>Profile saved</span>
             </Badge>
           ) : null}
-          <Button type="submit" variant="default" disabled={Boolean(nameError)}>
-            Save Profile
+          <Button
+            type="submit"
+            variant="default"
+            className="min-h-11 sm:min-h-10"
+            disabled={Boolean((nameTouched && nameInvalid) || dobError || saving)}
+          >
+            {saving ? "Saving..." : "Save Profile"}
           </Button>
         </div>
       </form>

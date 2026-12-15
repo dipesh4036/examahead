@@ -3,10 +3,8 @@ import type { Metadata } from "next";
 import { ProtectedGate } from "@/components/shared/protected-gate";
 import { LoadingState } from "@/components/shared/state-panels";
 import { ApplicationsView } from "@/features/workspace/components/applications-view";
-import {
-  listFrontendExamHubs,
-  listFrontendRecruitments,
-} from "@/server/repositories/recruitment-repository";
+import { getOptionalSessionUser } from "@/lib/dal";
+import { listUserApplicationResources } from "@/server/repositories/recruitment-repository";
 
 export const metadata: Metadata = {
   title: "My Applications",
@@ -14,10 +12,10 @@ export const metadata: Metadata = {
 };
 
 async function ApplicationsLoader() {
-  const [jobs, examHubs] = await Promise.all([
-    listFrontendRecruitments(),
-    listFrontendExamHubs(),
-  ]);
+  const user = await getOptionalSessionUser();
+  const { jobs, examHubs } = user
+    ? await listUserApplicationResources(user.id)
+    : { jobs: [], examHubs: [] };
   return <ApplicationsView jobs={jobs} examHubs={examHubs} />;
 }
 

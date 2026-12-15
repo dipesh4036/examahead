@@ -11,6 +11,7 @@ const patchNotificationSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("mark_read"),
     id: z.string().min(1),
+    unread: z.boolean().optional(),
   }),
   z.object({
     action: z.literal("update_prefs"),
@@ -89,7 +90,7 @@ export async function PATCH(request: Request) {
   if (parsed.data.action === "mark_read") {
     await prisma.userNotification.updateMany({
       where: { id: parsed.data.id, userId },
-      data: { unread: false },
+      data: { unread: parsed.data.unread ?? false },
     });
     return NextResponse.json({ ok: true });
   }
