@@ -126,7 +126,7 @@ export function MobileNavigation() {
           <SheetTrigger
             aria-label="Open more navigation items"
             className={cn(
-              "flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               moreActive ? "font-semibold text-primary" : "text-muted-foreground"
             )}
           >

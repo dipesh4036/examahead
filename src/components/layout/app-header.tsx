@@ -134,6 +134,45 @@ export function AppHeader() {
                   {locale === "gu" ? "ભરતીઓ" : "Jobs"}
                 </Link>
               </>
+            ) : pathname.startsWith("/updates/") ? (
+              <>
+                <ChevronRight
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Link
+                  href="/updates"
+                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {locale === "gu" ? "અપડેટ્સ" : "Updates"}
+                </Link>
+              </>
+            ) : pathname.startsWith("/exams/") ? (
+              <>
+                <ChevronRight
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Link
+                  href="/exams"
+                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {locale === "gu" ? "પરીક્ષાઓ" : "Exams"}
+                </Link>
+              </>
+            ) : pathname.startsWith("/preparation/") ? (
+              <>
+                <ChevronRight
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Link
+                  href="/preparation"
+                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {locale === "gu" ? "તૈયારી" : "Preparation"}
+                </Link>
+              </>
             ) : null}
             <ChevronRight
               className="size-3.5 shrink-0 text-muted-foreground"

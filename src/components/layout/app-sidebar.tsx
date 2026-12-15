@@ -115,11 +115,11 @@ export function AppSidebar() {
             }
             aria-label={`Toggle ${label} submenu`}
             aria-expanded={isExpanded}
-            className="hidden size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:inline-flex"
+            className="hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:inline-flex"
           >
             <ChevronDown
               className={cn(
-                "size-4 transition-transform duration-150",
+                "size-4 transition-transform duration-150 motion-reduce:transition-none",
                 isExpanded && "rotate-180"
               )}
               aria-hidden="true"

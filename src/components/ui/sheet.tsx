@@ -11,16 +11,16 @@ const SheetTrigger = DialogPrimitive.Trigger;
 const SheetClose = DialogPrimitive.Close;
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col bg-card text-card-foreground border-border shadow-lg transition-transform duration-200 outline-none",
+  "fixed z-50 flex flex-col bg-card text-card-foreground border-border shadow-lg transition-transform duration-200 motion-reduce:transition-none outline-none",
   {
     variants: {
       side: {
         right:
-          "inset-y-0 right-0 h-full w-[min(22rem,100vw)] border-l data-[ending-style]:translate-x-full data-[starting-style]:translate-x-full",
+          "inset-y-0 right-0 h-full w-[min(22rem,100%)] border-l data-[ending-style]:translate-x-full data-[starting-style]:translate-x-full",
         left:
-          "inset-y-0 left-0 h-full w-[min(20rem,100vw)] border-r data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full",
+          "inset-y-0 left-0 h-full w-[min(20rem,100%)] border-r data-[ending-style]:-translate-x-full data-[starting-style]:-translate-x-full",
         bottom:
-          "inset-x-0 bottom-0 max-h-[85vh] w-full rounded-t-xl border-t pb-[env(safe-area-inset-bottom)] data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full",
+          "inset-x-0 bottom-0 max-h-[85dvh] w-full rounded-t-xl border-t pb-[env(safe-area-inset-bottom)] data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full",
       },
     },
     defaultVariants: {
@@ -50,7 +50,7 @@ function SheetContent({
         {children}
         <DialogPrimitive.Close
           aria-label={closeLabel}
-          className="absolute top-3.5 right-3.5 inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute top-3.5 right-3.5 inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-5" aria-hidden="true" />
         </DialogPrimitive.Close>
@@ -79,7 +79,7 @@ function SheetBody({
   return (
     <div
       data-slot="sheet-body"
-      className={cn("flex-1 overflow-y-auto px-5 py-4", className)}
+      className={cn("flex-1 overflow-y-auto overscroll-contain px-5 py-4", className)}
       {...props}
     />
   );
