@@ -80,6 +80,12 @@ export function ExamCalendarView({
 
   const [selectedEvent, setSelectedEvent] =
     React.useState<ExamCalendarEvent | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = React.useState(false);
+
+  const activeFilterCount =
+    (state.authority !== "all" ? 1 : 0) +
+    (state.type !== "all" ? 1 : 0) +
+    (state.trackedOnly ? 1 : 0);
 
   const hasExplicitView = searchParams.has("view");
 
@@ -257,7 +263,14 @@ export function ExamCalendarView({
           ) : null}
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 md:col-span-6">
+        <div
+          className={cn(
+            "items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 md:col-span-6",
+            confirmedClashIds.size > 0 || sameDayConflictIds.size > 0
+              ? "flex"
+              : "hidden md:flex",
+          )}
+        >
           <div className="flex items-center gap-2.5">
             {confirmedClashIds.size > 0 || sameDayConflictIds.size > 0 ? (
               <AlertTriangle
@@ -324,32 +337,52 @@ export function ExamCalendarView({
             </Button>
           </div>
 
-          <div
-            className="flex items-center rounded-md border border-border bg-secondary p-0.5"
-            role="group"
-            aria-label="Calendar view"
-          >
-            {(["month", "week", "agenda"] as CalendarViewMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={state.view === mode}
-                onClick={() => updateState({ view: mode })}
-                className={cn(
-                  "min-h-9 cursor-pointer rounded-sm px-3 text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
-                  state.view === mode
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {mode}
-              </button>
-            ))}
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-10 md:hidden"
+              aria-expanded={mobileFiltersOpen}
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+            >
+              <span>
+                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+              </span>
+            </Button>
+
+            <div
+              className="flex items-center rounded-md border border-border bg-secondary p-0.5"
+              role="group"
+              aria-label="Calendar view"
+            >
+              {(["month", "week", "agenda"] as CalendarViewMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={state.view === mode}
+                  onClick={() => updateState({ view: mode })}
+                  className={cn(
+                    "min-h-9 cursor-pointer rounded-sm px-3 text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                    state.view === mode
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
+        <div
+          className={cn(
+            "flex-wrap items-center gap-2 border-t border-border-subtle pt-3",
+            mobileFiltersOpen ? "flex" : "hidden md:flex",
+          )}
+        >
           <div className="w-40">
             <Select
               value={state.authority}

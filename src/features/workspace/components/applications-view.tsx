@@ -218,8 +218,17 @@ export function ApplicationsView({
         }
       />
 
-      {/* Editorial summary strip */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border bg-card sm:grid-cols-4 sm:divide-y-0">
+      {applications.length === 0 && !hasFilters ? (
+        <EmptyState
+          title="No applications tracked yet"
+          description="Browse open recruitments and mark exams as Applied to track stages, deadlines, and personal notes."
+          actionLabel="Discover Jobs"
+          onAction={() => router.push("/jobs")}
+        />
+      ) : (
+        <>
+          {/* Editorial summary strip */}
+          <div className="grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border bg-card sm:grid-cols-4 sm:divide-y-0">
         <div className="flex flex-col gap-0.5 px-4 py-3">
           <span className="text-xs text-muted-foreground">Tracked</span>
           <span className="font-mono text-lg font-semibold text-foreground tabular-nums">
@@ -342,23 +351,14 @@ export function ApplicationsView({
         </div>
       </div>
 
-      {filtered.length === 0 ? (
-        hasFilters ? (
-          <EmptyState
-            title="No applications match your filters"
-            description="Adjust or clear your search and stage filters to view tracked applications."
-            actionLabel="Clear filters"
-            onAction={() => updateParams({ q: null, stage: null, board: null, page: "1" })}
-          />
-        ) : (
-          <EmptyState
-            title="No applications tracked yet"
-            description="Browse open recruitments and mark exams as Applied to track stages, deadlines, and personal notes."
-            actionLabel="Discover Jobs"
-            onAction={() => router.push("/jobs")}
-          />
-        )
-      ) : view === "table" ? (
+          {filtered.length === 0 ? (
+            <EmptyState
+              title="No applications match your filters"
+              description="Adjust or clear your search and stage filters to view tracked applications."
+              actionLabel="Clear filters"
+              onAction={() => updateParams({ q: null, stage: null, board: null, page: "1" })}
+            />
+          ) : view === "table" ? (
         <div className="flex flex-col gap-4">
           {/* Mobile stacked cards */}
           <div className="flex flex-col gap-3 md:hidden">
@@ -762,6 +762,8 @@ export function ApplicationsView({
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       {/* History Dialog */}

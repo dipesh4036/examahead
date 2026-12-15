@@ -166,7 +166,7 @@ export function ExamCalendar({
                 key={iso}
                 type="button"
                 onClick={() => setSelectedIso(iso)}
-                aria-label={`${iso}${dayEvents.length ? `, ${dayEvents.length} events` : ""}`}
+                aria-label={`${day} (${iso})${dayEvents.length ? `, ${dayEvents.length} events` : ""}`}
                 aria-pressed={isSelected}
                 className={cn(
                   "flex h-9 flex-col items-center justify-center gap-0.5 rounded-md border text-xs font-mono tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

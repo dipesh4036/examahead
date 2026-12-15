@@ -274,13 +274,16 @@ export function AppSidebar() {
         {caps.authenticated ? (
           <Link
             href={caps.onboardingCompleted ? "/me/profile" : "/onboarding"}
-            aria-label={displayName || "Profile"}
+            aria-label={sidebarCollapsed ? displayName || "Profile" : undefined}
             className={cn(
               "flex min-h-10 items-center gap-2.5 rounded-md p-1.5 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:justify-center",
               !sidebarCollapsed && "lg:justify-start"
             )}
           >
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
+            <div
+              aria-hidden="true"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
+            >
               {displayName
                 .split(" ")
                 .map((w) => w[0])

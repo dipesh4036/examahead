@@ -121,6 +121,10 @@ export function ProfileNotificationsProvider({
   const updateProfile = React.useCallback(
     async (next: AspirantProfile): Promise<boolean> => {
       if (!authenticated) return false;
+      if (!next.category || next.gujaratDomicile === null) {
+        setWorkspaceError("Please select your reservation category and domicile status before saving.");
+        return false;
+      }
       const previous = profile;
       setProfile(next);
 

@@ -241,6 +241,8 @@
     color-scheme: light dark;
     overflow-x: clip;
     scrollbar-gutter: stable;
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 5rem;
     scrollbar-color: var(--muted) transparent;
     scrollbar-width: thin;
   }

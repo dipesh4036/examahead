@@ -74,8 +74,8 @@ export interface AspirantProfile {
   name: string;
   dob: string;
   gender: "male" | "female" | "other" | "prefer_not_to_say";
-  category: "General" | "EWS" | "SEBC" | "SC" | "ST";
-  gujaratDomicile: boolean;
+  category: "General" | "EWS" | "SEBC" | "SC" | "ST" | "";
+  gujaratDomicile: boolean | null;
   qualifications: QualificationEntry[];
   certifications: string;
   workExperience: string;

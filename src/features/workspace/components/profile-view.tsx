@@ -71,12 +71,21 @@ export function ProfileView() {
       ? "Enter a valid date (YYYY-MM-DD)."
       : undefined;
 
+  const categoryError =
+    nameTouched && !draft.category
+      ? "Select your reservation category."
+      : undefined;
+  const domicileError =
+    nameTouched && draft.gujaratDomicile === null
+      ? "Confirm Gujarat domicile status."
+      : undefined;
+
   const completeness = computeCompleteness(draft);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setNameTouched(true);
-    if (nameInvalid || dobError || saving) return;
+    if (nameInvalid || dobError || !draft.category || draft.gujaratDomicile === null || saving) return;
     setSaving(true);
     setSaveError(null);
     const ok = await updateProfile(draft);
@@ -203,12 +212,14 @@ export function ProfileView() {
                 onValueChange={(val) =>
                   setDraft({
                     ...draft,
-                    category: (val ?? "General") as AspirantProfile["category"],
+                    category: (val ?? "") as AspirantProfile["category"],
                   })
                 }
               >
-                <SelectTrigger aria-label="Reservation category">
-                  <SelectValue>{draft.category}</SelectValue>
+                <SelectTrigger aria-label="Reservation category" aria-invalid={Boolean(categoryError)}>
+                  <SelectValue placeholder="Select category">
+                    {draft.category || "Select category"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="General">General</SelectItem>
@@ -218,16 +229,29 @@ export function ProfileView() {
                   <SelectItem value="ST">ST</SelectItem>
                 </SelectContent>
               </Select>
+              {categoryError ? (
+                <p className="text-xs text-danger-foreground">{categoryError}</p>
+              ) : null}
             </div>
           </div>
 
-          <Checkbox
-            label="Gujarat domicile resident"
-            checked={draft.gujaratDomicile}
-            onCheckedChange={(c) =>
-              setDraft({ ...draft, gujaratDomicile: Boolean(c) })
-            }
-          />
+          <div className="flex flex-col gap-1">
+            <Checkbox
+              label="Gujarat domicile resident"
+              checked={draft.gujaratDomicile === true}
+              onCheckedChange={(c) =>
+                setDraft({ ...draft, gujaratDomicile: Boolean(c) })
+              }
+            />
+            {draft.gujaratDomicile === null ? (
+              <p className="text-xs text-muted-foreground">
+                Domicile status not confirmed yet.
+              </p>
+            ) : null}
+            {domicileError ? (
+              <p className="text-xs text-danger-foreground">{domicileError}</p>
+            ) : null}
+          </div>
         </section>
 
         {/* Education */}

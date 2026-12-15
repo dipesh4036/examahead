@@ -12,13 +12,13 @@ export const EMPTY_PROFILE: AspirantProfile = {
   name: "",
   dob: "",
   gender: "prefer_not_to_say",
-  category: "General",
-  gujaratDomicile: true,
+  category: "",
+  gujaratDomicile: null,
   qualifications: [],
   certifications: "",
   workExperience: "",
   computerQualification: "",
-  languages: "Gujarati, English",
+  languages: "",
   preferredExams: "",
   preferredAuthorities: "",
   preferredJobClasses: "",
@@ -103,8 +103,8 @@ export async function fetchAuthenticatedWorkspace(
           (data.profile.gender as AspirantProfile["gender"]) ??
           "prefer_not_to_say",
         category:
-          (data.profile.category as AspirantProfile["category"]) ?? "General",
-        gujaratDomicile: data.profile.domicileGujarat ?? true,
+          (data.profile.category as AspirantProfile["category"]) ?? "",
+        gujaratDomicile: data.profile.domicileGujarat ?? null,
         qualifications: (data.profile.educations ?? []).map((e) => ({
           id: e.id,
           level: e.level,

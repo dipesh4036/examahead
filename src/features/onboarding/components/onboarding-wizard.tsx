@@ -363,8 +363,8 @@ export function OnboardingWizard({
             onClick={toggleLocale}
             aria-label={
               locale === "en"
-                ? "Switch language to Gujarati"
-                : "Switch language to English"
+                ? "ગુજરાતી — Switch language to Gujarati"
+                : "English — Switch language to English"
             }
           >
             <Languages className="size-4" aria-hidden="true" />

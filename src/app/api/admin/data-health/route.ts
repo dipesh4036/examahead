@@ -11,7 +11,7 @@ import type { SourceCode } from "@/server/sources/types";
 const adminActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("retry_source"),
-    sourceCode: z.string().min(2).max(20),
+    sourceCode: z.enum(["OJAS", "GPSC", "GPSC_OJAS", "GSSSB", "GPSSB"]),
   }),
   z.object({
     action: z.literal("verify_recruitment"),
@@ -75,21 +75,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, report });
   }
 
-  const rec = await prisma.recruitment.findUnique({
-    where: { id: parsed.data.recruitmentId },
-    select: {
-      id: true,
-      sourceUrl: true,
-      _count: { select: { documents: true } },
-    },
-  });
+  const [rec, docCount, unresolvedIssues] = await Promise.all([
+    prisma.recruitment.findUnique({
+      where: { id: parsed.data.recruitmentId },
+      select: { id: true, sourceUrl: true },
+    }),
+    prisma.recruitmentDocument.count({
+      where: { recruitmentId: parsed.data.recruitmentId },
+    }),
+    prisma.verificationIssue.count({
+      where: { recruitmentId: parsed.data.recruitmentId, resolved: false },
+    }),
+  ]);
   if (!rec) {
     return NextResponse.json(
       { error: "Recruitment record not found." },
       { status: 404 }
     );
   }
-  if (!rec.sourceUrl && rec._count.documents === 0) {
+  if (!rec.sourceUrl && docCount === 0) {
     return NextResponse.json(
       {
         error:
@@ -98,17 +102,23 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  if (unresolvedIssues > 0) {
+    return NextResponse.json(
+      {
+        error: `Cannot mark VERIFIED while ${unresolvedIssues} unresolved verification issue(s) remain.`,
+      },
+      { status: 409 }
+    );
+  }
 
-  await prisma.$transaction([
-    prisma.recruitment.update({
-      where: { id: parsed.data.recruitmentId },
-      data: { verificationState: "VERIFIED" },
-    }),
-    prisma.verificationIssue.updateMany({
-      where: { recruitmentId: parsed.data.recruitmentId },
-      data: { resolved: true },
-    }),
-  ]);
+  await prisma.recruitment.update({
+    where: { id: parsed.data.recruitmentId },
+    data: { verificationState: "VERIFIED" },
+  });
 
-  return NextResponse.json({ ok: true, verificationState: "VERIFIED" });
+  return NextResponse.json({
+    ok: true,
+    verificationState: "VERIFIED",
+    reviewedBy: session.user.email ?? session.user.id,
+  });
 }

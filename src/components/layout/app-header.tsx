@@ -194,22 +194,23 @@ export function AppHeader() {
             variant="ghost"
             size="sm"
             onClick={() => setCommandOpen(true)}
-            aria-label={
-              locale === "gu"
-                ? "ઝડપી શોધ ખોલો (Command + K)"
-                : "Open quick navigation and jobs search (Command + K)"
-            }
             className="min-h-11 min-w-11 gap-2 border border-border/80 bg-background/60 px-2.5 text-muted-foreground hover:bg-hover hover:text-foreground md:min-h-9 md:w-48 md:justify-between lg:w-60"
           >
             <span className="inline-flex items-center gap-2 truncate">
               <Search className="size-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only md:hidden">
+                {locale === "gu" ? "ઝડપી શોધ ખોલો" : "Open quick search"}
+              </span>
               <span className="hidden truncate text-xs md:inline">
                 {locale === "gu"
                   ? "પરીક્ષા કે ભરતી શોધો..."
                   : "Search jobs, pages..."}
               </span>
             </span>
-            <kbd className="hidden rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground md:inline">
+            <kbd
+              aria-hidden="true"
+              className="hidden rounded-sm border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground md:inline"
+            >
               ⌘K
             </kbd>
           </Button>
@@ -221,8 +222,8 @@ export function AppHeader() {
             onClick={toggleLocale}
             aria-label={
               locale === "en"
-                ? "Switch language to Gujarati"
-                : "Switch language to English"
+                ? "ગુજરાતી — Switch language to Gujarati"
+                : "English — Switch language to English"
             }
             className="min-h-11 min-w-11 gap-1.5 px-2 text-muted-foreground hover:text-foreground md:min-h-9 md:px-2.5"
           >

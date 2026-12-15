@@ -11,7 +11,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { useUiPreferences } from "@/features/dashboard/context/ui-preferences-context";
 
@@ -69,7 +68,7 @@ export function AuthErrorView({ errorCategory }: { errorCategory: string }) {
   const copy = SAFE_ERROR_COPY[key];
 
   return (
-    <div
+    <main
       lang={locale}
       className="flex min-h-dvh flex-col items-center justify-center bg-background bg-architectural-grid p-4"
     >
@@ -91,8 +90,8 @@ export function AuthErrorView({ errorCategory }: { errorCategory: string }) {
                 onClick={toggleLocale}
                 aria-label={
                   locale === "en"
-                    ? "Switch language to Gujarati"
-                    : "Switch language to English"
+                    ? "ગુજરાતી — Switch language to Gujarati"
+                    : "English — Switch language to English"
                 }
               >
                 <Languages className="size-4" aria-hidden="true" />
@@ -104,9 +103,9 @@ export function AuthErrorView({ errorCategory }: { errorCategory: string }) {
 
           <div className="mt-4 flex items-center gap-2 text-danger-foreground">
             <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
-            <CardTitle className="text-lg">
+            <h1 className="text-lg font-semibold leading-snug">
               {locale === "gu" ? "સાઇન-ઇન સમસ્યા" : "Authentication Issue"}
-            </CardTitle>
+            </h1>
           </div>
           <CardDescription>
             {locale === "gu" ? copy.labelGu : copy.labelEn}
@@ -133,6 +132,6 @@ export function AuthErrorView({ errorCategory }: { errorCategory: string }) {
           </Link>
         </CardFooter>
       </Card>
-    </div>
+    </main>
   );
 }
