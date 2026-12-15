@@ -20,8 +20,18 @@ declare module "next-auth" {
   }
 }
 
+const isProductionRuntime =
+  process.env.NODE_ENV === "production" &&
+  process.env.NEXT_PHASE !== "phase-production-build";
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  trustHost: true,
+  trustHost:
+    process.env.NODE_ENV !== "production" ||
+    Boolean(
+      process.env.VERCEL ||
+        process.env.AUTH_URL ||
+        process.env.AUTH_TRUST_HOST === "true"
+    ),
   adapter: isDatabaseConfigured() ? PrismaAdapter(prisma) : undefined,
   session: {
     strategy: isDatabaseConfigured() ? "database" : "jwt",
@@ -40,6 +50,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     error: "/auth/error",
   },
   callbacks: {
+    async signIn() {
+      if (
+        isProductionRuntime &&
+        (!isDatabaseConfigured() || !process.env.AUTH_SECRET)
+      ) {
+        return false;
+      }
+      return true;
+    },
     async session({ session, user, token }) {
       if (session.user) {
         session.user.id = user?.id ?? token?.sub ?? "";

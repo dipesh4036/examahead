@@ -34,6 +34,12 @@ export function sanitizeCallbackUrl(
     if (!parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) {
       return fallback;
     }
+    if (
+      parsed.pathname === "/login" ||
+      parsed.pathname === "/auth/error"
+    ) {
+      return fallback;
+    }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return fallback;

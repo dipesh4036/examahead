@@ -75,6 +75,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, report });
   }
 
+  const rec = await prisma.recruitment.findUnique({
+    where: { id: parsed.data.recruitmentId },
+    select: {
+      id: true,
+      sourceUrl: true,
+      _count: { select: { documents: true } },
+    },
+  });
+  if (!rec) {
+    return NextResponse.json(
+      { error: "Recruitment record not found." },
+      { status: 404 }
+    );
+  }
+  if (!rec.sourceUrl && rec._count.documents === 0) {
+    return NextResponse.json(
+      {
+        error:
+          "Cannot mark VERIFIED without an official source URL or attached source document.",
+      },
+      { status: 400 }
+    );
+  }
+
   await prisma.$transaction([
     prisma.recruitment.update({
       where: { id: parsed.data.recruitmentId },
@@ -86,5 +110,5 @@ export async function POST(request: Request) {
     }),
   ]);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, verificationState: "VERIFIED" });
 }

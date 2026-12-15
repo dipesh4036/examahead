@@ -90,7 +90,7 @@ export function AppHeader() {
     <>
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 backdrop-blur-xs md:h-16 md:gap-3 md:px-6">
         {/* Left: Mobile Logo + Desktop Breadcrumb */}
-        <div className="flex min-w-0 items-center gap-2 md:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
           <Link
             href={
               caps.authenticated && caps.onboardingCompleted
@@ -98,9 +98,9 @@ export function AppHeader() {
                 : "/jobs"
             }
             aria-label="ExamAhead home"
-            className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+            className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           >
-            <ExamAheadLogo className="[&>span:last-child]:max-[380px]:hidden" />
+            <ExamAheadLogo className="[&>span:last-child]:max-[480px]:hidden" />
           </Link>
 
           <nav
