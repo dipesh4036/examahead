@@ -2,29 +2,32 @@ import * as React from "react";
 import type { Metadata } from "next";
 import { LoadingState } from "@/components/shared/state-panels";
 import { PreparationOverviewView } from "@/features/preparation/components/preparation-overview-view";
+import { getOptionalSessionUser } from "@/lib/dal";
 import {
-  listFrontendExamHubs,
-  listFrontendQuestionPapers,
-  listFrontendSyllabi,
+  listFrontendExamHubsPaginated,
+  listFrontendQuestionPapersPaginated,
+  listFrontendSyllabiPaginated,
 } from "@/server/repositories/recruitment-repository";
 
 export const metadata: Metadata = {
   title: "Preparation Hub",
   description:
-    "Personalized Gujarat government exam preparation hub with followed exams, syllabus, and previous question papers.",
+    "Gujarat government exam preparation hub with exam hubs, syllabus, and previous question papers.",
 };
 
 async function PreparationLoader() {
-  const [hubs, syllabi, papers] = await Promise.all([
-    listFrontendExamHubs(),
-    listFrontendSyllabi(),
-    listFrontendQuestionPapers(),
+  const user = await getOptionalSessionUser();
+  const [hubsRes, syllabiRes, papersRes] = await Promise.all([
+    listFrontendExamHubsPaginated({}, 8),
+    listFrontendSyllabiPaginated({}, 12),
+    listFrontendQuestionPapersPaginated({}, 12),
   ]);
   return (
     <PreparationOverviewView
-      initialHubs={hubs}
-      initialSyllabi={syllabi}
-      initialPapers={papers}
+      initialHubs={hubsRes.items}
+      initialSyllabi={syllabiRes.items}
+      initialPapers={papersRes.items}
+      isAuthenticated={Boolean(user)}
     />
   );
 }

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LoadingState } from "@/components/shared/state-panels";
 import { SyllabusDetailView } from "@/features/preparation/components/syllabus-detail-view";
+import { getOptionalSessionUser } from "@/lib/dal";
 import { getFrontendSyllabusBySlug } from "@/server/repositories/recruitment-repository";
 
 export async function generateMetadata({
@@ -25,10 +26,18 @@ async function SyllabusDetailLoader({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const syllabus = await getFrontendSyllabusBySlug(slug);
+  const [syllabus, user] = await Promise.all([
+    getFrontendSyllabusBySlug(slug),
+    getOptionalSessionUser(),
+  ]);
   if (!syllabus) notFound();
 
-  return <SyllabusDetailView syllabus={syllabus} />;
+  return (
+    <SyllabusDetailView
+      syllabus={syllabus}
+      isAuthenticated={Boolean(user)}
+    />
+  );
 }
 
 export default function SyllabusDetailPage({

@@ -2,13 +2,15 @@ import * as React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LoadingState } from "@/components/shared/state-panels";
+import { toCandidateEligibilityInput } from "@/features/eligibility/engine";
 import { ExamHubView } from "@/features/preparation/components/exam-hub-view";
+import { getCurrentCandidateProfile, getOptionalSessionUser } from "@/lib/dal";
 import {
   getFrontendExamHubBySlug,
   getFrontendRecruitmentBySlug,
   getFrontendSyllabusBySlug,
-  listFrontendQuestionPapers,
-  listFrontendUpdates,
+  listFrontendQuestionPapersPaginated,
+  listFrontendUpdatesPaginated,
 } from "@/server/repositories/recruitment-repository";
 
 export async function generateMetadata({
@@ -27,22 +29,36 @@ export async function generateMetadata({
 
 async function ExamHubLoader({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const hub = await getFrontendExamHubBySlug(slug);
+  const [hub, user] = await Promise.all([
+    getFrontendExamHubBySlug(slug),
+    getOptionalSessionUser(),
+  ]);
   if (!hub) notFound();
 
-  const [recruitment, syllabus, allPapers, allUpdates] = await Promise.all([
+  const profile = user ? await getCurrentCandidateProfile(user.id) : null;
+  const candidateInput = profile ? toCandidateEligibilityInput(profile) : null;
+
+  const [recruitment, syllabus, papersRes, updatesRes] = await Promise.all([
     hub.recruitmentSlug
-      ? getFrontendRecruitmentBySlug(hub.recruitmentSlug)
+      ? getFrontendRecruitmentBySlug(hub.recruitmentSlug, candidateInput)
       : Promise.resolve(null),
     hub.syllabusSlug
       ? getFrontendSyllabusBySlug(hub.syllabusSlug)
       : Promise.resolve(null),
-    listFrontendQuestionPapers(),
-    listFrontendUpdates(),
+    hub.recruitmentId
+      ? listFrontendQuestionPapersPaginated({ q: hub.title }, 100)
+      : Promise.resolve({ items: [] }),
+    hub.recruitmentId
+      ? listFrontendUpdatesPaginated({ pageSize: 100 })
+      : Promise.resolve({ items: [] }),
   ]);
 
-  const papers = allPapers.filter((p) => p.recruitmentId === hub.recruitmentId);
-  const updates = allUpdates.filter((u) => u.recruitmentId === hub.recruitmentId);
+  const papers = hub.recruitmentId
+    ? papersRes.items.filter((p) => p.recruitmentId === hub.recruitmentId)
+    : [];
+  const updates = hub.recruitmentId
+    ? updatesRes.items.filter((u) => u.recruitmentId === hub.recruitmentId)
+    : [];
 
   return (
     <ExamHubView
@@ -51,6 +67,7 @@ async function ExamHubLoader({ params }: { params: Promise<{ slug: string }> }) 
       syllabus={syllabus}
       papers={papers}
       updates={updates}
+      isAuthenticated={Boolean(user)}
     />
   );
 }

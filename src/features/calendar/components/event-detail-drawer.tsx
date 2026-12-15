@@ -60,18 +60,22 @@ interface EventDetailDrawerProps {
   event: ExamCalendarEvent | null;
   onClose: () => void;
   locale: DashboardLocale;
+  isAuthenticated: boolean;
   isTracked: boolean;
   onToggleTrack: (recruitmentId: string) => void;
-  hasClash: boolean;
+  hasConfirmedClash: boolean;
+  hasSameDayConflict: boolean;
 }
 
 export function EventDetailDrawer({
   event,
   onClose,
   locale,
+  isAuthenticated,
   isTracked,
   onToggleTrack,
-  hasClash,
+  hasConfirmedClash,
+  hasSameDayConflict,
 }: EventDetailDrawerProps) {
   return (
     <Sheet open={Boolean(event)} onOpenChange={(open) => !open && onClose()}>
@@ -86,9 +90,11 @@ export function EventDetailDrawer({
                     ? STATUS_BADGE[event.status].labelGu
                     : STATUS_BADGE[event.status].label}
                 </Badge>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {event.adNumber}
-                </span>
+                {event.adNumber !== "N/A" ? (
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {event.adNumber}
+                  </span>
+                ) : null}
               </div>
               <SheetTitle className="pt-1">
                 {locale === "gu" ? event.titleGu : event.title}
@@ -103,14 +109,24 @@ export function EventDetailDrawer({
             </SheetHeader>
 
             <SheetBody className="flex flex-col gap-4 text-sm">
-              {hasClash ? (
+              {hasConfirmedClash ? (
                 <div
                   role="alert"
                   className="flex items-start gap-2.5 rounded-md border border-warning-foreground/30 bg-warning p-3 text-xs text-warning-foreground"
                 >
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <span>
-                    Schedule clash detected: another examination overlaps this date and time window.
+                    Confirmed schedule overlap: another examination overlaps this exact IST time window.
+                  </span>
+                </div>
+              ) : hasSameDayConflict ? (
+                <div
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-md border border-border bg-secondary p-3 text-xs text-foreground"
+                >
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-foreground" aria-hidden="true" />
+                  <span>
+                    Possible same-day conflict: another examination falls on this date without published start/end times.
                   </span>
                 </div>
               ) : null}
@@ -133,60 +149,86 @@ export function EventDetailDrawer({
               </div>
 
               <div className="flex flex-col gap-2">
-                <Link
-                  href={`/jobs/${event.recruitmentSlug}`}
-                  onClick={onClose}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
-                >
-                  <Calendar className="size-4" aria-hidden="true" />
-                  <span>View Related Recruitment</span>
-                </Link>
+                {event.recruitmentSlug ? (
+                  <Link
+                    href={`/jobs/${event.recruitmentSlug}`}
+                    onClick={onClose}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
+                  >
+                    <Calendar className="size-4" aria-hidden="true" />
+                    <span>View Related Recruitment</span>
+                  </Link>
+                ) : null}
 
                 <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant={isTracked ? "secondary" : "outline"}
-                    size="default"
-                    aria-pressed={isTracked}
-                    onClick={() => onToggleTrack(event.recruitmentId)}
-                  >
-                    <Bookmark
-                      className={cn("size-4", isTracked && "fill-primary text-primary")}
-                      aria-hidden="true"
-                    />
-                    <span>{isTracked ? "Tracked" : "Track Exam"}</span>
-                  </Button>
+                  {event.recruitmentId ? (
+                    isAuthenticated ? (
+                      <Button
+                        type="button"
+                        variant={isTracked ? "secondary" : "outline"}
+                        size="default"
+                        className="min-h-11 sm:min-h-10"
+                        aria-pressed={isTracked}
+                        onClick={() => onToggleTrack(event.recruitmentId)}
+                      >
+                        <Bookmark
+                          className={cn(
+                            "size-4",
+                            isTracked && "fill-primary text-primary",
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span>{isTracked ? "Tracked" : "Track Exam"}</span>
+                      </Button>
+                    ) : (
+                      <Link
+                        href="/login?callbackUrl=%2Fexams%2Fcalendar"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
+                      >
+                        Sign in to Track
+                      </Link>
+                    )
+                  ) : (
+                    <span className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-secondary px-3 text-xs text-muted-foreground sm:min-h-10">
+                      No linked job
+                    </span>
+                  )}
 
                   <Button
                     type="button"
                     variant="outline"
                     size="default"
+                    className="min-h-11 sm:min-h-10"
                     onClick={() =>
                       downloadIcsFile(
                         `${event.id}.ics`,
-                        generateIcsContent([event])
+                        generateIcsContent([event]),
                       )
                     }
                   >
                     <Download className="size-4" aria-hidden="true" />
-                    <span>Add .ics</span>
+                    <span>Export .ics</span>
                   </Button>
                 </div>
 
-                <a
-                  href={event.officialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 text-xs font-medium text-brass-text hover:underline"
-                >
-                  <span>Official Notification Portal</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
+                {event.officialUrl ? (
+                  <a
+                    href={event.officialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-link hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span>Open Official Source</span>
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
+                ) : null}
               </div>
             </SheetBody>
 
             <SheetFooter>
-              <SheetClose render={<Button variant="outline">Close</Button>} />
+              <SheetClose render={<Button variant="outline" className="w-full" />}>
+                Close
+              </SheetClose>
             </SheetFooter>
           </>
         ) : null}

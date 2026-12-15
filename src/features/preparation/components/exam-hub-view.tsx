@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
   Bookmark,
   BookOpen,
   ExternalLink,
@@ -44,15 +43,18 @@ export function ExamHubView({
   syllabus = null,
   papers = [],
   updates = [],
+  isAuthenticated = false,
 }: {
   hub: ExamHub;
   recruitment?: Recruitment | null;
   syllabus?: ExamSyllabus | null;
   papers?: QuestionPaper[];
   updates?: RecruitmentUpdate[];
+  isAuthenticated?: boolean;
 }) {
   const { locale, trackedExamIds, toggleTrackedExam } = useDashboard();
-  const isTracked = trackedExamIds.includes(hub.recruitmentId);
+  const canTrack = isAuthenticated && Boolean(hub.recruitmentId);
+  const isTracked = canTrack && trackedExamIds.includes(hub.recruitmentId);
 
   const timelineEvents: TimelineEvent[] = updates.map((u) => ({
     id: u.id,
@@ -89,35 +91,41 @@ export function ExamHubView({
                 </>
               ) : null}
             </div>
-            <h1 className="font-serif text-2xl leading-tight font-normal tracking-[-0.02em] text-foreground md:text-[34px]">
+            <h1
+              className={cn(
+                "text-2xl font-semibold tracking-[-0.02em] text-foreground md:text-[28px]",
+                locale === "gu" ? "leading-[1.65]" : "leading-[1.25]",
+              )}
+            >
               {locale === "gu" ? hub.titleGu : hub.title}
             </h1>
             <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
-              {locale === "gu" ? hub.overviewGu : hub.overview}
+              {hub.authorityFull}
             </p>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant={isTracked ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={isTracked}
-              onClick={() => toggleTrackedExam(hub.recruitmentId)}
-            >
-              <Bookmark
-                className={cn("size-4", isTracked && "fill-primary text-primary")}
-                aria-hidden="true"
-              />
-              <span>{isTracked ? "Tracked" : "Track Exam"}</span>
-            </Button>
+            {canTrack ? (
+              <Button
+                type="button"
+                variant={isTracked ? "secondary" : "outline"}
+                size="sm"
+                aria-pressed={isTracked}
+                onClick={() => toggleTrackedExam(hub.recruitmentId)}
+              >
+                <Bookmark
+                  className={cn("size-4", isTracked && "fill-primary text-primary")}
+                  aria-hidden="true"
+                />
+                <span>{isTracked ? "Tracked" : "Track Exam"}</span>
+              </Button>
+            ) : null}
             {recruitment ? (
               <Link
                 href={`/jobs/${recruitment.slug}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span>Recruitment Details</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             ) : null}
           </div>
@@ -148,7 +156,12 @@ export function ExamHubView({
               <div>
                 <dt className="text-muted-foreground">Age limit</dt>
                 <dd className="font-mono font-medium tabular-nums">
-                  {recruitment.eligibility.ageMin}–{recruitment.eligibility.ageMaxGeneral} yrs
+                  {recruitment.eligibility.ageMin !== null &&
+                  recruitment.eligibility.ageMaxGeneral !== null
+                    ? `${recruitment.eligibility.ageMin}–${recruitment.eligibility.ageMaxGeneral} yrs`
+                    : recruitment.eligibility.ageMaxGeneral !== null
+                      ? `Up to ${recruitment.eligibility.ageMaxGeneral} yrs`
+                      : "Not announced"}
                 </dd>
               </div>
             </dl>
@@ -206,34 +219,40 @@ export function ExamHubView({
             ) : null}
           </div>
 
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Stage</TableHead>
-                <TableHead>Papers / Subjects</TableHead>
-                <TableHead>Marks</TableHead>
-                <TableHead>Duration</TableHead>
-                <TableHead>Negative Marking</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recruitment.examPattern.map((p) => (
-                <TableRow key={p.stageName}>
-                  <TableCell className="font-medium">{p.stageName}</TableCell>
-                  <TableCell>{p.paperTitle}</TableCell>
-                  <TableCell className="font-mono tabular-nums">
-                    {p.totalMarks ?? "—"}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">
-                    {p.duration ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {p.negativeMarking ?? "None"}
-                  </TableCell>
+          {recruitment.examPattern.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Exam pattern details have not been extracted from the official notification yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Stage</TableHead>
+                  <TableHead>Papers / Subjects</TableHead>
+                  <TableHead>Marks</TableHead>
+                  <TableHead>Duration</TableHead>
+                  <TableHead>Negative Marking</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {recruitment.examPattern.map((p) => (
+                  <TableRow key={p.stageName}>
+                    <TableCell className="font-medium">{p.stageName}</TableCell>
+                    <TableCell>{p.paperTitle}</TableCell>
+                    <TableCell className="font-mono tabular-nums">
+                      {p.totalMarks ?? "—"}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">
+                      {p.duration ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {p.negativeMarking ?? "None"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </section>
       ) : null}
 

@@ -17,6 +17,14 @@ import {
   UPDATES_PAGE_SIZE,
   type UpdateFilterState,
 } from "@/features/updates/query";
+import {
+  EXAMS_PAGE_SIZE,
+  PAPERS_PAGE_SIZE,
+  SYLLABUS_PAGE_SIZE,
+  type DirectoryFilterState,
+  type PapersFilterState,
+} from "@/features/preparation/query";
+import { getTodayIstIso } from "@/lib/dates";
 
 export async function listVerifiedRecruitments(params?: {
   authorityCode?: string;
@@ -912,36 +920,109 @@ export async function getFrontendUpdateBySlug(
   return mapDbUpdateToFrontend(row);
 }
 
-export async function listFrontendCalendarEvents(): Promise<FrontendCalendarEvent[]> {
-  if (!isDatabaseConfigured()) return [];
-  const rows = await prisma.calendarEvent.findMany({
-    include: {
-      exam: { include: { authority: true } },
-      recruitment: { include: { authority: true } },
-    },
-    orderBy: { dateIso: "asc" },
-    take: 200,
-  });
+export interface PaginatedCalendarResult {
+  events: FrontendCalendarEvent[];
+  total: number;
+  requiresAuthForFilter?: "tracked" | null;
+}
 
-  return rows.map((row) => {
+export async function listFrontendCalendarEventsFiltered(options?: {
+  dateFromIso?: string;
+  dateToIso?: string;
+  authority?: string;
+  eventType?: string;
+  trackedOnly?: boolean;
+  userId?: string | null;
+}): Promise<PaginatedCalendarResult> {
+  if (!isDatabaseConfigured()) {
+    return { events: [], total: 0 };
+  }
+
+  if (options?.trackedOnly && !options?.userId) {
+    return { events: [], total: 0, requiresAuthForFilter: "tracked" };
+  }
+
+  let trackedRecruitmentIds: string[] = [];
+  if (options?.trackedOnly && options?.userId) {
+    const tracked = await prisma.trackedExam.findMany({
+      where: { userId: options.userId },
+      select: { recruitmentId: true },
+    });
+    trackedRecruitmentIds = tracked.map((t) => t.recruitmentId);
+    if (trackedRecruitmentIds.length === 0) {
+      return { events: [], total: 0 };
+    }
+  }
+
+  const authorityCondition: Prisma.CalendarEventWhereInput =
+    options?.authority && options.authority !== "all"
+      ? options.authority === "GPSC"
+        ? {
+            OR: [
+              { recruitment: { is: { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } } } },
+              { exam: { is: { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } } } },
+            ],
+          }
+        : {
+            OR: [
+              { recruitment: { is: { authority: { code: options.authority } } } },
+              { exam: { is: { authority: { code: options.authority } } } },
+            ],
+          }
+      : {};
+
+  const dateFilter: Prisma.StringFilter | undefined =
+    options?.dateFromIso || options?.dateToIso
+      ? {
+          ...(options?.dateFromIso ? { gte: options.dateFromIso } : {}),
+          ...(options?.dateToIso ? { lte: options.dateToIso } : {}),
+        }
+      : undefined;
+
+  const where: Prisma.CalendarEventWhereInput = {
+    ...(dateFilter ? { dateIso: dateFilter } : {}),
+    ...(options?.eventType && options.eventType !== "all"
+      ? { eventType: options.eventType }
+      : {}),
+    ...(options?.trackedOnly
+      ? { recruitmentId: { in: trackedRecruitmentIds } }
+      : {}),
+    ...authorityCondition,
+  };
+
+  const [rows, total] = await Promise.all([
+    prisma.calendarEvent.findMany({
+      where,
+      include: {
+        exam: { include: { authority: true } },
+        recruitment: { include: { authority: true } },
+      },
+      orderBy: [{ dateIso: "asc" }, { id: "asc" }],
+      take: 500,
+    }),
+    prisma.calendarEvent.count({ where }),
+  ]);
+
+  const validType: CalendarEventType[] = [
+    "application_start",
+    "application_close",
+    "fee_deadline",
+    "admit_card",
+    "exam",
+    "doc_verification",
+    "result",
+  ];
+  const validStatus: CalendarEventStatus[] = [
+    "confirmed",
+    "tentative",
+    "postponed",
+    "cancelled",
+  ];
+
+  const events: FrontendCalendarEvent[] = rows.map((row) => {
     const authCode =
       row.recruitment?.authority?.code ?? row.exam?.authority?.code ?? "GSSSB";
-    const validType: CalendarEventType[] = [
-      "application_start",
-      "application_close",
-      "fee_deadline",
-      "admit_card",
-      "exam",
-      "doc_verification",
-      "result",
-    ];
-    const validStatus: CalendarEventStatus[] = [
-      "confirmed",
-      "tentative",
-      "postponed",
-      "cancelled",
-    ];
-  return {
+    return {
       id: row.id,
       recruitmentId: row.recruitmentId ?? "",
       recruitmentSlug: row.recruitment?.slug ?? "",
@@ -964,25 +1045,79 @@ export async function listFrontendCalendarEvents(): Promise<FrontendCalendarEven
       verificationStatus: toVerificationStatus(row.verificationState),
     };
   });
+
+  return { events, total };
 }
 
-export async function listFrontendExamHubs(): Promise<FrontendExamHub[]> {
-  if (!isDatabaseConfigured()) return [];
+export async function listFrontendCalendarEvents(): Promise<FrontendCalendarEvent[]> {
+  const res = await listFrontendCalendarEventsFiltered();
+  return res.events;
+}
+
+export interface PaginatedExamHubsResult {
+  items: FrontendExamHub[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export async function listFrontendExamHubsPaginated(
+  filters?: Partial<DirectoryFilterState>,
+  pageSize: number = EXAMS_PAGE_SIZE,
+): Promise<PaginatedExamHubsResult> {
+  const page = Math.max(1, filters?.page ?? 1);
+  if (!isDatabaseConfigured()) {
+    return { items: [], total: 0, page: 1, pageSize, totalPages: 1 };
+  }
+  const q = filters?.q?.trim() ?? "";
+  const authority = filters?.authority ?? "all";
+
+  const where: Prisma.ExamWhereInput = {
+    ...(authority !== "all"
+      ? authority === "GPSC"
+        ? { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } }
+        : { authority: { code: authority } }
+      : {}),
+    ...(q
+      ? {
+          OR: [
+            { title: { contains: q, mode: "insensitive" } },
+            { titleGu: { contains: q, mode: "insensitive" } },
+            { overview: { contains: q, mode: "insensitive" } },
+            { authority: { name: { contains: q, mode: "insensitive" } } },
+            { authority: { code: { contains: q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
+  const total = await prisma.exam.count({ where });
+  const todayIso = getTodayIstIso();
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const effectivePage = Math.min(page, totalPages);
+
   const rows = await prisma.exam.findMany({
+    where,
     include: {
       authority: true,
       recruitment: true,
       syllabi: { select: { slug: true }, take: 1 },
-      calendarEvents: { orderBy: { dateIso: "asc" }, take: 1 },
+      calendarEvents: {
+        where: { dateIso: { gte: todayIso } },
+        orderBy: { dateIso: "asc" },
+        take: 1,
+      },
       historicalCutoffs: { orderBy: { year: "desc" } },
     },
-    orderBy: { createdAt: "desc" },
-    take: 50,
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    skip: (effectivePage - 1) * pageSize,
+    take: pageSize,
   });
 
-  return rows.map((row) => {
+  const items: FrontendExamHub[] = rows.map((row) => {
     const nextEvent = row.calendarEvents[0];
-  return {
+    return {
       id: row.id,
       slug: row.slug,
       recruitmentId: row.recruitmentId ?? "",
@@ -992,7 +1127,7 @@ export async function listFrontendExamHubs(): Promise<FrontendExamHub[]> {
       titleGu: row.titleGu ?? row.title,
       authorityShort: toAuthorityShort(row.authority.code),
       authorityFull: row.authority.name,
-      overview: row.overview ?? `${row.title} conducted by ${row.authority.name}.`,
+      overview: row.overview ?? `${row.title} (${row.authority.name}).`,
       overviewGu: row.titleGu ?? row.title,
       nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
       daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
@@ -1010,6 +1145,13 @@ export async function listFrontendExamHubs(): Promise<FrontendExamHub[]> {
       })),
     };
   });
+
+  return { items, total, page: effectivePage, pageSize, totalPages };
+}
+
+export async function listFrontendExamHubs(): Promise<FrontendExamHub[]> {
+  const res = await listFrontendExamHubsPaginated({}, 50);
+  return res.items;
 }
 
 export async function getFrontendExamHubBySlug(
@@ -1022,12 +1164,15 @@ export async function getFrontendExamHubBySlug(
       authority: true,
       recruitment: true,
       syllabi: { select: { slug: true }, take: 1 },
-      calendarEvents: { orderBy: { dateIso: "asc" }, take: 1 },
+      calendarEvents: {
+        orderBy: { dateIso: "asc" },
+      },
       historicalCutoffs: { orderBy: { year: "desc" } },
     },
   });
   if (!row) return null;
-  const nextEvent = row.calendarEvents[0];
+  const todayIso = getTodayIstIso();
+  const nextEvent = row.calendarEvents.find((e) => e.dateIso >= todayIso);
   return {
     id: row.id,
     slug: row.slug,
@@ -1038,7 +1183,7 @@ export async function getFrontendExamHubBySlug(
     titleGu: row.titleGu ?? row.title,
     authorityShort: toAuthorityShort(row.authority.code),
     authorityFull: row.authority.name,
-    overview: row.overview ?? `${row.title} conducted by ${row.authority.name}.`,
+    overview: row.overview ?? `${row.title} (${row.authority.name}).`,
     overviewGu: row.titleGu ?? row.title,
     nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
     daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
@@ -1057,26 +1202,21 @@ export async function getFrontendExamHubBySlug(
   };
 }
 
-export async function listFrontendSyllabi(): Promise<FrontendSyllabus[]> {
-  if (!isDatabaseConfigured()) return [];
-  const rows = await prisma.syllabus.findMany({
+function mapDbSyllabusToFrontend(
+  row: Prisma.SyllabusGetPayload<{
     include: {
       exam: {
         include: {
-          authority: true,
-          recruitment: { select: { id: true, adNumber: true } },
-          stages: true,
-        },
-      },
-      subjects: {
-        include: { topics: true },
-      },
-    },
-    orderBy: { lastUpdatedAt: "desc" },
-    take: 50,
-  });
-
-  return rows.map((row) => ({
+          authority: true;
+          recruitment: { select: { id: true; adNumber: true } };
+          stages: true;
+        };
+      };
+      subjects: { include: { topics: true } };
+    };
+  }>,
+): FrontendSyllabus {
+  return {
     id: row.id,
     slug: row.slug,
     recruitmentId: row.exam.recruitmentId ?? "",
@@ -1108,40 +1248,195 @@ export async function listFrontendSyllabi(): Promise<FrontendSyllabus[]> {
         })),
       },
     ],
-  }));
+  };
+}
+
+export interface PaginatedSyllabiResult {
+  items: FrontendSyllabus[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export async function listFrontendSyllabiPaginated(
+  filters?: Partial<DirectoryFilterState>,
+  pageSize: number = SYLLABUS_PAGE_SIZE,
+): Promise<PaginatedSyllabiResult> {
+  const page = Math.max(1, filters?.page ?? 1);
+  if (!isDatabaseConfigured()) {
+    return { items: [], total: 0, page: 1, pageSize, totalPages: 1 };
+  }
+  const q = filters?.q?.trim() ?? "";
+  const authority = filters?.authority ?? "all";
+
+  const where: Prisma.SyllabusWhereInput = {
+    ...(authority !== "all"
+      ? authority === "GPSC"
+        ? { exam: { is: { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } } } }
+        : { exam: { is: { authority: { code: authority } } } }
+      : {}),
+    ...(q
+      ? {
+          OR: [
+            { title: { contains: q, mode: "insensitive" } },
+            { exam: { is: { title: { contains: q, mode: "insensitive" } } } },
+            { exam: { is: { titleGu: { contains: q, mode: "insensitive" } } } },
+          ],
+        }
+      : {}),
+  };
+
+  const total = await prisma.syllabus.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const effectivePage = Math.min(page, totalPages);
+
+  const rows = await prisma.syllabus.findMany({
+    where,
+    include: {
+      exam: {
+        include: {
+          authority: true,
+          recruitment: { select: { id: true, adNumber: true } },
+          stages: true,
+        },
+      },
+      subjects: {
+        include: { topics: true },
+      },
+    },
+    orderBy: [{ lastUpdatedAt: "desc" }, { id: "asc" }],
+    skip: (effectivePage - 1) * pageSize,
+    take: pageSize,
+  });
+
+  return {
+    items: rows.map(mapDbSyllabusToFrontend),
+    total,
+    page: effectivePage,
+    pageSize,
+    totalPages,
+  };
+}
+
+export async function listFrontendSyllabi(): Promise<FrontendSyllabus[]> {
+  const res = await listFrontendSyllabiPaginated({}, 50);
+  return res.items;
 }
 
 export async function getFrontendSyllabusBySlug(
   slug: string,
 ): Promise<FrontendSyllabus | null> {
-  const all = await listFrontendSyllabi();
-  return all.find((s) => s.slug === slug) ?? null;
+  if (!isDatabaseConfigured()) return null;
+  const row = await prisma.syllabus.findUnique({
+    where: { slug },
+    include: {
+      exam: {
+        include: {
+          authority: true,
+          recruitment: { select: { id: true, adNumber: true } },
+          stages: true,
+        },
+      },
+      subjects: {
+        include: { topics: true },
+      },
+    },
+  });
+  if (!row) return null;
+  return mapDbSyllabusToFrontend(row);
 }
 
-export async function listFrontendQuestionPapers(): Promise<FrontendQuestionPaper[]> {
-  if (!isDatabaseConfigured()) return [];
+export interface PaginatedPapersResult {
+  items: FrontendQuestionPaper[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  availableYears: number[];
+}
+
+export async function listFrontendQuestionPapersPaginated(
+  filters?: Partial<PapersFilterState>,
+  pageSize: number = PAPERS_PAGE_SIZE,
+): Promise<PaginatedPapersResult> {
+  const page = Math.max(1, filters?.page ?? 1);
+  if (!isDatabaseConfigured()) {
+    return { items: [], total: 0, page: 1, pageSize, totalPages: 1, availableYears: [] };
+  }
+  const q = filters?.q?.trim() ?? "";
+  const authority = filters?.authority ?? "all";
+  const yearNum =
+    filters?.year && filters.year !== "all" && /^\d{4}$/.test(filters.year)
+      ? Number(filters.year)
+      : null;
+
+  const where: Prisma.QuestionPaperWhereInput = {
+    ...(authority !== "all"
+      ? authority === "GPSC"
+        ? { exam: { is: { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } } } }
+        : { exam: { is: { authority: { code: authority } } } }
+      : {}),
+    ...(yearNum !== null ? { year: yearNum } : {}),
+    ...(q
+      ? {
+          OR: [
+            { subject: { contains: q, mode: "insensitive" } },
+            { stage: { contains: q, mode: "insensitive" } },
+            { exam: { is: { title: { contains: q, mode: "insensitive" } } } },
+            { exam: { is: { titleGu: { contains: q, mode: "insensitive" } } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, yearGroups] = await Promise.all([
+    prisma.questionPaper.count({ where }),
+    prisma.questionPaper.findMany({
+      distinct: ["year"],
+      select: { year: true },
+      orderBy: { year: "desc" },
+    }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const effectivePage = Math.min(page, totalPages);
+
   const rows = await prisma.questionPaper.findMany({
+    where,
     include: {
       exam: {
         include: { authority: true },
       },
     },
-    orderBy: { year: "desc" },
-    take: 100,
+    orderBy: [{ year: "desc" }, { id: "asc" }],
+    skip: (effectivePage - 1) * pageSize,
+    take: pageSize,
   });
 
-  return rows.map((row) => ({
-    id: row.id,
-    recruitmentId: row.exam.recruitmentId ?? "",
-    examName: row.exam.title,
-    examNameGu: row.exam.titleGu ?? row.exam.title,
-    authorityShort: toAuthorityShort(row.exam.authority.code),
-    year: row.year,
-    subject: row.subject,
-    stage: row.stage,
-    officialPaperUrl: row.officialPaperUrl,
-    answerKeyUrl: row.answerKeyUrl,
-    answerKeyStatus: row.answerKeyUrl ? "Available" : "Not published",
-    verificationStatus: toVerificationStatus(row.verificationState),
-  }));
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      recruitmentId: row.exam.recruitmentId ?? "",
+      examName: row.exam.title,
+      examNameGu: row.exam.titleGu ?? row.exam.title,
+      authorityShort: toAuthorityShort(row.exam.authority.code),
+      year: row.year,
+      subject: row.subject,
+      stage: row.stage,
+      officialPaperUrl: row.officialPaperUrl,
+      answerKeyUrl: row.answerKeyUrl,
+      answerKeyStatus: row.answerKeyUrl ? "Available" : "Not published",
+      verificationStatus: toVerificationStatus(row.verificationState),
+    })),
+    total,
+    page: effectivePage,
+    pageSize,
+    totalPages,
+    availableYears: yearGroups.map((g) => g.year),
+  };
+}
+
+export async function listFrontendQuestionPapers(): Promise<FrontendQuestionPaper[]> {
+  const res = await listFrontendQuestionPapersPaginated({}, 100);
+  return res.items;
 }
