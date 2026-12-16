@@ -10,5 +10,12 @@ export async function GET(request: Request) {
   }
 
   const report = await runIngestionBatch({ maxItemsPerSource: 10 });
-  return NextResponse.json({ ok: true, report });
+  const healthy =
+    !report.skippedOverlap &&
+    report.sourcesSucceeded > 0 &&
+    report.errors.length === 0;
+  const status =
+    report.sourcesAttempted > 0 && report.sourcesSucceeded === 0 ? 503 : 200;
+
+  return NextResponse.json({ ok: healthy, report }, { status });
 }

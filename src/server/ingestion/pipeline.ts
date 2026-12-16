@@ -23,6 +23,7 @@ export interface SyncBatchReport {
   sourcesSucceeded: number;
   recordsDiscovered: number;
   recordsStored: number;
+  recordsQueued?: number;
   pdfsExtracted: number;
   errors: { source: SourceCode; message: string }[];
 }
@@ -204,6 +205,42 @@ export async function processPendingExtractionQueue(options?: {
       job.sourceDocumentId
     );
     if (result.data) {
+      if (options?.leaseOwner) {
+        const ownsBeforePublish = await verifyIngestionLeaseOwner(options.leaseOwner);
+        if (!ownsBeforePublish) throw new LeaseConflictError();
+      }
+      const sha256 = computeSha256(pdf.buffer);
+      const linkedRecs = await prisma.recruitment.findMany({
+        where: {
+          OR: [
+            { sourceUrl: job.sourceDocument.url },
+            { documents: { some: { url: job.sourceDocument.url } } },
+          ],
+        },
+        select: { id: true },
+      });
+      for (const rec of linkedRecs) {
+        const htmlClose = await prisma.importantDate.findFirst({
+          where: { recruitmentId: rec.id, kind: "application_close" },
+          select: { dateIso: true },
+        });
+        await publishExtractionToRecruitment({
+          recruitmentId: rec.id,
+          extracted: result.data,
+          htmlDeadlineIso: htmlClose?.dateIso ?? null,
+          sourceDocUrl: job.sourceDocument.url,
+          documentHash: sha256,
+          leaseOwner: options?.leaseOwner,
+        });
+      }
+      await prisma.extractionJob.update({
+        where: { id: job.id },
+        data: {
+          status: "succeeded",
+          errorMessage: null,
+          nextRetryAt: null,
+        },
+      });
       succeeded += 1;
     } else {
       const nextAttempts = job.attempts + 1;
@@ -231,6 +268,199 @@ export async function processPendingExtractionQueue(options?: {
     exhausted,
   });
   return { processed, succeeded, failed, exhausted };
+}
+
+export async function publishExtractionToRecruitment(params: {
+  recruitmentId: string;
+  extracted: NonNullable<Awaited<ReturnType<typeof extractRecruitmentFromPdfBytes>>["data"]>;
+  htmlDeadlineIso: string | null;
+  sourceDocUrl: string;
+  documentHash: string;
+  leaseOwner?: string;
+}): Promise<{ preservedVerified: boolean }> {
+  const {
+    recruitmentId,
+    extracted,
+    htmlDeadlineIso,
+    sourceDocUrl,
+    documentHash,
+    leaseOwner,
+  } = params;
+
+  const validation = validateExtractedRecruitment(extracted, htmlDeadlineIso, {
+    sourceDocUrl,
+    documentHash,
+  });
+
+  if (leaseOwner) {
+    const stillOwnsLease = await verifyIngestionLeaseOwner(leaseOwner);
+    if (!stillOwnsLease) {
+      throw new LeaseConflictError("Ingestion lease expired before publishing");
+    }
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const existingRec = await tx.recruitment.findUnique({
+      where: { id: recruitmentId },
+      select: { verificationState: true, fieldEvidenceJson: true },
+    });
+
+    if (existingRec?.verificationState === "VERIFIED") {
+      const priorEvidence =
+        existingRec.fieldEvidenceJson &&
+        typeof existingRec.fieldEvidenceJson === "object" &&
+        !Array.isArray(existingRec.fieldEvidenceJson)
+          ? (existingRec.fieldEvidenceJson as Record<string, unknown>)
+          : {};
+
+      await tx.recruitment.update({
+        where: { id: recruitmentId },
+        data: {
+          fieldEvidenceJson: {
+            ...priorEvidence,
+            _candidateExtraction: {
+              capturedAt: new Date().toISOString(),
+              sourceDocUrl,
+              documentHash,
+              pdfPageEvidence: extracted.pdfPageEvidence ?? null,
+              fieldEvidence: validation.fieldEvidence,
+            },
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+
+      const existingConflict = await tx.verificationIssue.findFirst({
+        where: {
+          recruitmentId,
+          field: "postExtractionConflict",
+          resolved: false,
+        },
+        select: { id: true },
+      });
+      if (!existingConflict) {
+        await tx.verificationIssue.create({
+          data: {
+            recruitmentId,
+            field: "postExtractionConflict",
+            severity: "warning",
+            message:
+              "New extraction arrived for an already VERIFIED record; verified fields were preserved and candidate evidence was stored for review.",
+          },
+        });
+      }
+      return { preservedVerified: true };
+    }
+
+    await tx.recruitment.update({
+      where: { id: recruitmentId },
+      data: {
+        verificationState: validation.verificationState,
+        pdfPageEvidence: extracted.pdfPageEvidence,
+        fieldEvidenceJson:
+          validation.fieldEvidence as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    if (extracted.vacanciesTotal !== null) {
+      await tx.vacancy.upsert({
+        where: { recruitmentId },
+        create: {
+          recruitmentId,
+          total: extracted.vacanciesTotal,
+        },
+        update: { total: extracted.vacanciesTotal },
+      });
+    }
+
+    if (extracted.salaryDisplay) {
+      await tx.salary.upsert({
+        where: { recruitmentId },
+        create: {
+          recruitmentId,
+          displayLabel: extracted.salaryDisplay,
+        },
+        update: { displayLabel: extracted.salaryDisplay },
+      });
+    }
+
+    if (extracted.generalFee) {
+      await tx.applicationFee.upsert({
+        where: { recruitmentId },
+        create: {
+          recruitmentId,
+          generalFee: extracted.generalFee,
+          reservedFee: extracted.reservedFee ?? null,
+        },
+        update: {
+          generalFee: extracted.generalFee,
+          reservedFee: extracted.reservedFee ?? null,
+        },
+      });
+    }
+
+    if (extracted.qualificationSummary || extracted.ageCutoffDateIso) {
+      await tx.eligibilityRule.upsert({
+        where: { recruitmentId },
+        create: {
+          recruitmentId,
+          educationSummary: extracted.qualificationSummary,
+          minAge: extracted.minAge,
+          maxAgeGeneral: extracted.maxAgeGeneral,
+          ageCutoffDateIso: extracted.ageCutoffDateIso ?? null,
+          cutoffDateIso: extracted.ageCutoffDateIso ?? null,
+        },
+        update: {
+          educationSummary: extracted.qualificationSummary ?? undefined,
+          minAge: extracted.minAge,
+          maxAgeGeneral: extracted.maxAgeGeneral,
+          ageCutoffDateIso: extracted.ageCutoffDateIso ?? null,
+          cutoffDateIso: extracted.ageCutoffDateIso ?? null,
+        },
+      });
+    }
+
+    const datePairs: Array<{ kind: string; iso: string | null }> = [
+      { kind: "application_start", iso: extracted.applicationStartIso },
+      { kind: "application_close", iso: extracted.applicationDeadlineIso },
+      { kind: "fee_deadline", iso: extracted.feeDeadlineIso },
+      { kind: "exam", iso: extracted.examDateIso },
+    ];
+    for (const dp of datePairs) {
+      if (!dp.iso) continue;
+      const exists = await tx.importantDate.findFirst({
+        where: { recruitmentId, kind: dp.kind },
+      });
+      if (!exists) {
+        await tx.importantDate.create({
+          data: {
+            recruitmentId,
+            kind: dp.kind,
+            dateIso: dp.iso,
+            certainty:
+              dp.kind === "application_close" && htmlDeadlineIso === dp.iso
+                ? "confirmed"
+                : "tentative",
+          },
+        });
+      }
+    }
+
+    await tx.verificationIssue.deleteMany({
+      where: { recruitmentId, resolved: false },
+    });
+    for (const issue of validation.issues) {
+      await tx.verificationIssue.create({
+        data: {
+          recruitmentId,
+          field: issue.field,
+          severity: issue.severity,
+          message: issue.message,
+        },
+      });
+    }
+
+    return { preservedVerified: false };
+  });
 }
 
 export async function acquireIngestionLease(
@@ -341,7 +571,10 @@ export async function runIngestionBatch(options?: {
     for (let i = 0; i < adapters.length; i++) {
       const adapter = adapters[i];
       const outcome = settled[i];
-      await renewIngestionLease(leaseOwner);
+      const renewed = await renewIngestionLease(leaseOwner);
+      if (!renewed) {
+        throw new LeaseConflictError("Ingestion lease lost before processing source");
+      }
 
       const dataSource = await prisma.dataSource.upsert({
         where: { code: adapter.code },
@@ -590,148 +823,43 @@ export async function runIngestionBatch(options?: {
                 if (!extraction.cached) {
                   pdfsExtracted += 1;
                 }
-                const validation = validateExtractedRecruitment(
-                  extraction.data,
+                await publishExtractionToRecruitment({
+                  recruitmentId: recruitment.id,
+                  extracted: extraction.data,
                   htmlDeadlineIso,
-                  {
-                    sourceDocUrl: item.pdfUrl,
-                    documentHash: sha256,
-                  },
-                );
-
-                // Prevent stale workers from publishing if lease was lost
-                const stillOwnsLease = await verifyIngestionLeaseOwner(leaseOwner);
-                if (!stillOwnsLease) {
-                  throw new LeaseConflictError("Ingestion lease expired before publishing");
-                }
-
-                await prisma.$transaction(async (tx) => {
-                  const existingRec = await tx.recruitment.findUnique({
-                    where: { id: recruitment.id },
-                    select: { verificationState: true },
-                  });
-                  await tx.recruitment.update({
-                    where: { id: recruitment.id },
-                    data: {
-                      ...(existingRec?.verificationState !== "VERIFIED"
-                        ? { verificationState: validation.verificationState }
-                        : {}),
-                      pdfPageEvidence: extraction.data!.pdfPageEvidence,
-                      fieldEvidenceJson:
-                        validation.fieldEvidence as unknown as Prisma.InputJsonValue,
-                    },
-                  });
-
-                  if (extraction.data!.vacanciesTotal !== null) {
-                    await tx.vacancy.upsert({
-                      where: { recruitmentId: recruitment.id },
-                      create: {
-                        recruitmentId: recruitment.id,
-                        total: extraction.data!.vacanciesTotal,
-                      },
-                      update: { total: extraction.data!.vacanciesTotal },
-                    });
-                  }
-
-                  if (extraction.data!.salaryDisplay) {
-                    await tx.salary.upsert({
-                      where: { recruitmentId: recruitment.id },
-                      create: {
-                        recruitmentId: recruitment.id,
-                        displayLabel: extraction.data!.salaryDisplay,
-                      },
-                      update: { displayLabel: extraction.data!.salaryDisplay },
-                    });
-                  }
-
-                  if (extraction.data!.generalFee) {
-                    await tx.applicationFee.upsert({
-                      where: { recruitmentId: recruitment.id },
-                      create: {
-                        recruitmentId: recruitment.id,
-                        generalFee: extraction.data!.generalFee,
-                        reservedFee: extraction.data!.reservedFee ?? null,
-                      },
-                      update: {
-                        generalFee: extraction.data!.generalFee,
-                        reservedFee: extraction.data!.reservedFee ?? null,
-                      },
-                    });
-                  }
-
-                  if (extraction.data!.qualificationSummary || extraction.data!.ageCutoffDateIso) {
-                    await tx.eligibilityRule.upsert({
-                      where: { recruitmentId: recruitment.id },
-                      create: {
-                        recruitmentId: recruitment.id,
-                        educationSummary: extraction.data!.qualificationSummary,
-                        minAge: extraction.data!.minAge,
-                        maxAgeGeneral: extraction.data!.maxAgeGeneral,
-                        ageCutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
-                        cutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
-                      },
-                      update: {
-                        educationSummary:
-                          extraction.data!.qualificationSummary ?? undefined,
-                        minAge: extraction.data!.minAge,
-                        maxAgeGeneral: extraction.data!.maxAgeGeneral,
-                        ageCutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
-                        cutoffDateIso: extraction.data!.ageCutoffDateIso ?? null,
-                      },
-                    });
-                  }
-
-                  const datePairs: Array<{ kind: string; iso: string | null }> = [
-                    {
-                      kind: "application_start",
-                      iso: extraction.data!.applicationStartIso,
-                    },
-                    {
-                      kind: "application_close",
-                      iso: extraction.data!.applicationDeadlineIso,
-                    },
-                    {
-                      kind: "fee_deadline",
-                      iso: extraction.data!.feeDeadlineIso,
-                    },
-                    { kind: "exam", iso: extraction.data!.examDateIso },
-                  ];
-                  for (const dp of datePairs) {
-                    if (!dp.iso) continue;
-                    const exists = await tx.importantDate.findFirst({
-                      where: { recruitmentId: recruitment.id, kind: dp.kind },
-                    });
-                    if (!exists) {
-                      await tx.importantDate.create({
-                        data: {
-                          recruitmentId: recruitment.id,
-                          kind: dp.kind,
-                          dateIso: dp.iso,
-                          certainty:
-                            dp.kind === "application_close" &&
-                            htmlDeadlineIso === dp.iso
-                              ? "confirmed"
-                              : "tentative",
-                        },
-                      });
-                    }
-                  }
-
-                  await tx.verificationIssue.deleteMany({
-                    where: { recruitmentId: recruitment.id, resolved: false },
-                  });
-                  for (const issue of validation.issues) {
-                    await tx.verificationIssue.create({
-                      data: {
-                        recruitmentId: recruitment.id,
-                        field: issue.field,
-                        severity: issue.severity,
-                        message: issue.message,
-                      },
-                    });
-                  }
+                  sourceDocUrl: item.pdfUrl,
+                  documentHash: sha256,
+                  leaseOwner,
                 });
               }
+            }
+          } else if (item.pdfUrl && isAllowedOfficialUrl(item.pdfUrl)) {
+            // Enqueue deferred extraction so remaining PDFs are never starved
+            const pendingHash = `pending-${computeSha256(item.pdfUrl)}`;
+            const sourceDoc = await prisma.sourceDocument.upsert({
+              where: { sha256: pendingHash },
+              create: {
+                sourceId: dataSource.id,
+                url: item.pdfUrl,
+                sha256: pendingHash,
+              },
+              update: {},
+            });
+            const existingJob = await prisma.extractionJob.findFirst({
+              where: {
+                sourceDocumentId: sourceDoc.id,
+                status: { in: ["pending", "running", "succeeded"] },
+              },
+              select: { id: true },
+            });
+            if (!existingJob) {
+              await prisma.extractionJob.create({
+                data: {
+                  sourceDocumentId: sourceDoc.id,
+                  model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+                  status: "pending",
+                },
+              });
             }
           }
 

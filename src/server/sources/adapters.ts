@@ -36,6 +36,8 @@ const BOILERPLATE_TITLE_PATTERNS = [
   /meet hon'ble chairman/i,
   /willing to work as scribe/i,
   /help desk numbers/i,
+  /^apply now$/i,
+  /^duplicate marksheet/i,
 ];
 
 function isBoilerplateTitle(title: string): boolean {
@@ -92,31 +94,37 @@ export function classifyDocumentKind(text: string): ClassifiedDocumentKind {
   return "notice";
 }
 
-function classifyItemKind(
+export function classifyItemKind(
   text: string,
 ): RawDiscoveredItem["kind"] {
-  const lower = text.toLowerCase();
+  const lower = normalizeGujaratiText(text).toLowerCase();
   if (
-    lower.includes("corrigendum") ||
-    lower.includes("સુધારા") ||
-    lower.includes("શુદ્ધિપત્ર")
-  ) {
-    return "corrigendum";
-  }
-  if (
+    lower.includes("ineligibility list") ||
+    lower.includes("eligibility list") ||
     lower.includes("provisional") ||
     lower.includes("recommendation") ||
     lower.includes("waiting list") ||
     lower.includes("selection list") ||
     lower.includes("સિલેકશન લીસ્ટ") ||
     lower.includes("document upload") ||
+    lower.includes("પ્રમાણપત્ર ચકાસણી") ||
+    lower.includes("ડોક્યુમેન્ટ") ||
     lower.includes("counselling") ||
+    lower.includes("scrutiny") ||
+    lower.includes("interview") ||
     lower.includes("mains written examination schedule") ||
+    lower.includes("date of mains") ||
+    lower.includes("practical (skill) test") ||
+    lower.includes("call letter") ||
+    lower.includes("admit card") ||
+    lower.includes("important notice") ||
     lower.includes("exam syallbus") ||
     lower.includes("exam syllabus") ||
-    lower.includes("ineligibility list") ||
     lower.includes("answer key") ||
     lower.includes("response sheet") ||
+    lower.includes("opt-out") ||
+    lower.includes("opt – out") ||
+    lower.includes("સ્વૈચ્છિક પરત ખેંચવા") ||
     lower.includes("common guidlines") ||
     lower.includes("guidelines") ||
     lower.includes("centre") ||
@@ -125,9 +133,18 @@ function classifyItemKind(
     lower.includes("અગત્યની સૂચના") ||
     lower.includes("કેન્દ્ર") ||
     lower.includes("કેન્‍દ્ર") ||
-    lower.includes("પરીક્ષાની")
+    lower.includes("પરીક્ષા")
   ) {
     return "update";
+  }
+  if (
+    lower.includes("corrigendum") ||
+    lower.includes("સુધારા") ||
+    lower.includes("શુદ્ધિપત્ર") ||
+    lower.includes("અરજી સમયગાળો લંબાવવા") ||
+    lower.includes("જગ્યામાં વધારો")
+  ) {
+    return "corrigendum";
   }
   if (
     lower.includes("detailed advertisement") ||
