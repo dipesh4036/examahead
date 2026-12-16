@@ -1,0 +1,92 @@
+/* ExamAhead — Modern Academic Workbench (Forest & Brass) look for Stageshow */
+/* Tokens synchronized with DESIGN.md and src/config/design-tokens.ts */
+
+.look-examahead .ss-stage {
+  --ss-canvas: #f7f5ee;
+  --ss-surface: #fcfbf7;
+  --ss-chrome: #efece2;
+  --ss-well: #eaece2;
+  --ss-raised: #fcfbf7;
+  --ss-line: #d8ddd1;
+  --ss-line-faint: #e6e8de;
+
+  --ss-text-strong: #1b2620;
+  --ss-text: #1b2620;
+  --ss-text-faint: #4a5850;
+  --ss-icon: #233b2e;
+  --ss-icon-faint: #4a5850;
+
+  --ss-accent: #233b2e;
+  --ss-accent-2: #192c22;
+  --ss-accent-soft: #e7f2eb;
+  --ss-accent-text: #fcfbf7;
+
+  --ss-success: #1d5435;
+  --ss-success-soft: #e7f2eb;
+  --ss-success-text: #1d5435;
+  --ss-warning: #785212;
+  --ss-warning-soft: #fbf4df;
+  --ss-warning-text: #785212;
+  --ss-danger: #991b1b;
+  --ss-danger-soft: #fcebec;
+  --ss-danger-text: #991b1b;
+
+  --ss-brass: #b59b62;
+  --ss-brass-text: #6d5829;
+
+  --ss-ink-1: #e4e6dc;
+  --ss-ink-2: #d8ddd1;
+  --ss-ink-3: #c4cbbd;
+  --ss-ink-4: #9ea898;
+  --ss-ink-5: #4a5850;
+
+  --ss-font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ss-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ss-radius-sm: 4px;
+  --ss-radius-md: 6px;
+  --ss-radius-lg: 8px;
+  --ss-radius-window: 10px;
+  --ss-control: 34px;
+  --ss-row: 28px;
+}
+
+.look-examahead .ss-stage[data-theme="dark"] {
+  --ss-canvas: #0f1612;
+  --ss-surface: #16201b;
+  --ss-chrome: #121b16;
+  --ss-well: #1d2922;
+  --ss-raised: #1d2922;
+  --ss-line: #27362e;
+  --ss-line-faint: #1f2c25;
+
+  --ss-text-strong: #eceae0;
+  --ss-text: #eceae0;
+  --ss-text-faint: #a3b0a6;
+  --ss-icon: #c8b07a;
+  --ss-icon-faint: #a3b0a6;
+
+  --ss-accent: #c8b07a;
+  --ss-accent-2: #d7c394;
+  --ss-accent-soft: #24342b;
+  --ss-accent-text: #151e19;
+
+  --ss-success: #8ce0ae;
+  --ss-success-soft: #173123;
+  --ss-success-text: #8ce0ae;
+  --ss-warning: #f2c97d;
+  --ss-warning-soft: #332914;
+  --ss-warning-text: #f2c97d;
+  --ss-danger: #f5a3a3;
+  --ss-danger-soft: #391b1e;
+  --ss-danger-text: #f5a3a3;
+
+  --ss-brass: #b59b62;
+  --ss-brass-text: #d7c394;
+
+  --ss-ink-1: #1d2922;
+  --ss-ink-2: #24342b;
+  --ss-ink-3: #2f4237;
+  --ss-ink-4: #465b4e;
+  --ss-ink-5: #a3b0a6;
+}

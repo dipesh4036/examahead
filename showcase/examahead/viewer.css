@@ -1,0 +1,137 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f7f5ee;
+  color: #1b2620;
+}
+
+.ea-capture-root {
+  margin: 0;
+  padding: 0;
+  display: block;
+  width: 100%;
+  background: transparent;
+}
+
+.ea-viewer {
+  min-height: 100dvh;
+  padding: 24px 16px 48px;
+  background: #f7f5ee;
+  color: #1b2620;
+}
+
+.ea-viewer[data-theme="dark"] {
+  background: #0f1612;
+  color: #eceae0;
+}
+
+.ea-viewer__header,
+.ea-viewer__tabs,
+.ea-viewer__desc,
+.ea-viewer__stage-wrap {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+
+.ea-viewer__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #d8ddd1;
+}
+
+.ea-viewer[data-theme="dark"] .ea-viewer__header {
+  border-bottom-color: #27362e;
+}
+
+.ea-viewer__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.ea-viewer__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #4a5850;
+}
+
+.ea-viewer[data-theme="dark"] .ea-viewer__subtitle {
+  color: #a3b0a6;
+}
+
+.ea-viewer__controls,
+.ea-viewer__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ea-viewer__tabs {
+  margin-top: 16px;
+}
+
+.ea-viewer__btn,
+.ea-viewer__tab {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid #768278;
+  background: #fcfbf7;
+  color: #1b2620;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ea-viewer[data-theme="dark"] .ea-viewer__btn,
+.ea-viewer[data-theme="dark"] .ea-viewer__tab {
+  background: #16201b;
+  color: #eceae0;
+  border-color: #6d7d72;
+}
+
+.ea-viewer__tab[aria-pressed="true"] {
+  background: #233b2e;
+  color: #fcfbf7;
+  border-color: #233b2e;
+}
+
+.ea-viewer[data-theme="dark"] .ea-viewer__tab[aria-pressed="true"] {
+  background: #c8b07a;
+  color: #151e19;
+  border-color: #c8b07a;
+}
+
+.ea-viewer__btn:focus-visible,
+.ea-viewer__tab:focus-visible {
+  outline: 2px solid #233b2e;
+  outline-offset: 2px;
+}
+
+.ea-viewer__desc {
+  margin-top: 12px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #4a5850;
+}
+
+.ea-viewer[data-theme="dark"] .ea-viewer__desc {
+  color: #a3b0a6;
+}
+
+.ea-viewer__stage-wrap {
+  display: flex;
+  justify-content: flex-start;
+  overflow: hidden;
+}
