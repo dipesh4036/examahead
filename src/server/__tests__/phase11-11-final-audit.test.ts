@@ -7,14 +7,23 @@ function readRepoFile(relPath: string): string {
 }
 
 describe("Phase 11.11: Final Design, Admin Evidence & Dashboard Contracts", () => {
-  test("admin data-health requires field-level evidence, conditional updatedAt concurrency, and persists _adminReview", () => {
+  test("admin data-health requires corroborated field-level evidence transactionally, conditional updatedAt concurrency, and persists _adminReview", () => {
     const adminApi = readRepoFile("src/app/api/admin/data-health/route.ts");
     expect(adminApi).toContain("expectedUpdatedAt");
-    expect(adminApi).toContain("hasFieldEvidence");
+    expect(adminApi).toContain("hasQualityFieldEvidence");
+    expect(adminApi).toContain("prisma.$transaction");
     expect(adminApi).toContain("_adminReview");
-    expect(adminApi).toContain("prisma.recruitment.updateMany");
+    expect(adminApi).toContain("tx.recruitment.updateMany");
     expect(adminApi).toContain("updated.count === 0");
     expect(adminApi).toContain("status: 409");
+  });
+
+  test("workspace-api handles string or array languages and uses Promise.allSettled", () => {
+    const api = readRepoFile(
+      "src/features/dashboard/context/workspace-api.ts"
+    );
+    expect(api).toContain("Array.isArray(data.profile.languages)");
+    expect(api).toContain("Promise.allSettled");
   });
 
   test("UpcomingDeadlinesPanel caps default display to 3 urgent/earliest items and links to full calendar", () => {

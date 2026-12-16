@@ -29,7 +29,7 @@
 
 4. **P0 — Admin Verification Integrity (`src/app/api/admin/data-health/route.ts`, `src/server/repositories/recruitment-repository.ts`, `src/features/admin/components/data-health-view.tsx`)**
    - **Root Cause:** `verify_recruitment` previously allowed `VERIFIED` based on `sourceUrl` presence + 0 open issues without checking field-level evidence or persisting reviewer audit history.
-   - **Fix:** Required `pdfPageEvidence` or non-empty `fieldEvidenceJson` (`400` if absent), enforced conditional `updatedAt` concurrency (`updateMany` -> `409 Conflict` on stale revision), and persisted `_adminReview: { reviewedBy, reviewedAt, note }` inside `fieldEvidenceJson`.
+   - **Fix (Phase 11.11 + 11.11.1):** Enforced `hasQualityFieldEvidence` requiring at least one field in `fieldEvidenceJson` with `status === "verified"` or `"corroborated"` (ignoring `_adminReview`) OR non-empty `pdfPageEvidence` paired with `docCount > 0` (`400` if absent). Wrapped lookup, `recruitmentDocument.count`, `verificationIssue.count`, conditional `tx.recruitment.updateMany` (`expectedUpdatedAt` -> `409 Conflict` on stale revision), and `_adminReview: { reviewedBy, reviewedAt, note }` persistence inside `prisma.$transaction`.
 
 5. **Macro Visual Hierarchy (`src/features/dashboard/components/upcoming-deadlines-panel.tsx`, `src/features/calendar/components/exam-calendar-view.tsx`)**
    - Capped `UpcomingDeadlinesPanel` default display to the top 3 urgent/earliest items with a `"View full calendar"` link (`/exams/calendar`), balancing the top 12-column row with `EligibilityOverview`.
@@ -58,13 +58,15 @@
 | `bun run arch:check` | **PASS** | 197 files scanned, 0 cycles, 0 boundary violations, 0 unsafe casts |
 | `bunx prisma generate && bunx next typegen && bunx tsc --noEmit` | **PASS** | 0 TypeScript errors |
 | `bun run lint` | **PASS** | 0 ESLint errors/warnings |
-| `bun test` | **CONDITIONAL** | `94 pass, 1 fail` (`phase10-3` Neon DB lease test failed because Neon DNS `ep-polished-feather-biepbb64-pooler.c-5.ap-southeast-1.aws.neon.tech` became unreachable locally; `phase11-11-final-audit.test.ts` 3/3 pass; CI runs with DB-free unit suites) |
-| `bun run build` | **PASS** | 43/43 routes built |
-| Playwright 60-check Audit (`task-3560`) | **PASS (pre-final 2-line fix)** | `totalChecks: 60`, `overflowCount: 0`, `consoleErrorsCount: 0`, `crossAccountDeleteStatus: 404`, `designSystemProdStatus: 307`, `notFoundStatus: 404`; post-edit re-run **BLOCKED** by local Neon DNS outage (`NEON_UNREACHABLE`) |
+| `bun test` | **FAIL (DB-dependent test)** | `95 pass, 1 fail` (564 assertions across 19 files): `phase11-11-final-audit.test.ts` 4/4 pass (including `hasQualityFieldEvidence` + `prisma.$transaction` + `workspace-api` hydration); `phase10-3` Neon DB lease test failed (`ENOTFOUND` on `ep-polished-feather-biepbb64-pooler.c-5.ap-southeast-1.aws.neon.tech:5432`) |
+| `bun run build` | **PASS (with offline DB probe errors)** | 43/43 routes compiled and built; static/prerender probes logged `Can't reach database server` due to local Neon DNS `ENOTFOUND` |
+| Playwright 60-check Audit (`task-3560`) | **PASS (pre-final 2-line + 11.11.1 edits)** | `totalChecks: 60`, `overflowCount: 0`, `consoleErrorsCount: 0`, `crossAccountDeleteStatus: 404`, `designSystemProdStatus: 307`, `notFoundStatus: 404`; post-edit re-run **BLOCKED** by local Neon DNS outage (`ENOTFOUND`) |
+| GitHub Remote Push (`origin main`) | **BLOCKED** | `gh` CLI is currently authenticated as `test24257657` instead of `dipesh4036`, so `git ls-remote origin HEAD` returns `remote: Repository not found` |
 | Firefox & WebKit Engines | **BLOCKED** | Not installed locally |
 | Real Interactive Google OAuth & Physical VoiceOver/TalkBack | **BLOCKED** | Requires owner local browser OAuth credentials and physical mobile device |
 
 ### Owner Pre-Launch Checklist
-1. Restore network/DNS to Neon and re-run `node scripts/audit-phase-11-11.mjs` to generate a post-edit `phase-11.11-matrix.json` with `0` axe violations.
-2. Perform interactive Google OAuth sign-in, 5-step onboarding, logout, and two-account isolation check on `localhost:3000` and production Vercel URL.
-3. Spot-check VoiceOver (iOS) / TalkBack (Android) on `/dashboard`, `/jobs`, `/exams/calendar`, and `/me/applications`.
+1. Authenticate GitHub CLI as `dipesh4036` (`gh auth login --hostname github.com --web` and `gh auth setup-git`), then run `git push origin main`.
+2. Restore network/DNS to Neon (`ep-polished-feather-biepbb64-pooler.c-5.ap-southeast-1.aws.neon.tech:5432`), verify `SELECT 1`, and re-run `bun test` (requiring 96/96 pass) plus `node scripts/audit-phase-11-11.mjs` against the final build to generate a post-edit `phase-11.11-matrix.json` with `0` axe violations.
+3. Perform interactive Google OAuth sign-in, 5-step onboarding, logout, and two-account isolation check on `localhost:3000` and production Vercel URL.
+4. Spot-check VoiceOver (iOS) / TalkBack (Android) on `/dashboard`, `/jobs`, `/exams/calendar`, and `/me/applications`.
