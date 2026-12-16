@@ -1,0 +1,35 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+function readRepoFile(relPath: string): string {
+  return readFileSync(path.join(process.cwd(), relPath), "utf8");
+}
+
+describe("Phase 11.11: Final Design, Admin Evidence & Dashboard Contracts", () => {
+  test("admin data-health requires field-level evidence, conditional updatedAt concurrency, and persists _adminReview", () => {
+    const adminApi = readRepoFile("src/app/api/admin/data-health/route.ts");
+    expect(adminApi).toContain("expectedUpdatedAt");
+    expect(adminApi).toContain("hasFieldEvidence");
+    expect(adminApi).toContain("_adminReview");
+    expect(adminApi).toContain("prisma.recruitment.updateMany");
+    expect(adminApi).toContain("updated.count === 0");
+    expect(adminApi).toContain("status: 409");
+  });
+
+  test("UpcomingDeadlinesPanel caps default display to 3 urgent/earliest items and links to full calendar", () => {
+    const panel = readRepoFile(
+      "src/features/dashboard/components/upcoming-deadlines-panel.tsx"
+    );
+    expect(panel).toContain("deadlines.slice(0, 3)");
+    expect(panel).toContain('href="/exams/calendar"');
+  });
+
+  test("calendar mobile toggle syncs active state to agenda when no explicit view param is present", () => {
+    const cal = readRepoFile(
+      "src/features/calendar/components/exam-calendar-view.tsx"
+    );
+    expect(cal).toContain('!hasExplicitView ? "agenda" : state.view');
+    expect(cal).toContain("mobileActive");
+  });
+});

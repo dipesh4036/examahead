@@ -62,7 +62,7 @@ export function UpcomingDeadlinesPanel({
             className="border-0 p-3"
           />
         ) : (
-          deadlines.map((item) => {
+          deadlines.slice(0, 3).map((item) => {
             const remainingLabel =
               item.daysRemaining === 0
                 ? locale === "gu"
@@ -125,7 +125,7 @@ export function UpcomingDeadlinesPanel({
                   </span>
                   <Link
                     href={`/jobs/${item.slug}`}
-                    aria-label={`View details for ${item.title}`}
+                    aria-label={`${locale === "gu" ? "વિગતો" : "Details"}: ${item.title}`}
                     className="inline-flex min-h-8 items-center gap-0.5 text-xs font-medium text-link hover:underline"
                   >
                     <span>{locale === "gu" ? "વિગતો" : "Details"}</span>
@@ -137,6 +137,26 @@ export function UpcomingDeadlinesPanel({
           })
         )}
       </div>
+
+      {deadlines.length > 3 ? (
+        <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-3 text-xs">
+          <span className="text-muted-foreground">
+            Showing <span className="font-mono tabular-nums">3</span> of{" "}
+            <span className="font-mono tabular-nums">{deadlines.length}</span>
+          </span>
+          <Link
+            href="/exams/calendar"
+            className="inline-flex min-h-8 items-center gap-1 font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+          >
+            <span>
+              {locale === "gu"
+                ? "બધી અંતિમ તારીખો જુઓ"
+                : "View full calendar"}
+            </span>
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      ) : null}
     </section>
   );
 }

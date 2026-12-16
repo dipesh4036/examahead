@@ -16,6 +16,8 @@ const adminActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("verify_recruitment"),
     recruitmentId: z.string().min(1),
+    expectedUpdatedAt: z.string().datetime().optional(),
+    reviewNote: z.string().max(300).optional(),
   }),
 ]);
 
@@ -78,7 +80,13 @@ export async function POST(request: Request) {
   const [rec, docCount, unresolvedIssues] = await Promise.all([
     prisma.recruitment.findUnique({
       where: { id: parsed.data.recruitmentId },
-      select: { id: true, sourceUrl: true },
+      select: {
+        id: true,
+        sourceUrl: true,
+        pdfPageEvidence: true,
+        fieldEvidenceJson: true,
+        updatedAt: true,
+      },
     }),
     prisma.recruitmentDocument.count({
       where: { recruitmentId: parsed.data.recruitmentId },
@@ -102,6 +110,23 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  const hasFieldEvidence =
+    Boolean(rec.pdfPageEvidence && rec.pdfPageEvidence.trim()) ||
+    Boolean(
+      rec.fieldEvidenceJson &&
+        typeof rec.fieldEvidenceJson === "object" &&
+        !Array.isArray(rec.fieldEvidenceJson) &&
+        Object.keys(rec.fieldEvidenceJson).length > 0
+    );
+  if (!hasFieldEvidence) {
+    return NextResponse.json(
+      {
+        error:
+          "Cannot mark VERIFIED without extracted field-level evidence or PDF page reference.",
+      },
+      { status: 400 }
+    );
+  }
   if (unresolvedIssues > 0) {
     return NextResponse.json(
       {
@@ -111,14 +136,49 @@ export async function POST(request: Request) {
     );
   }
 
-  await prisma.recruitment.update({
-    where: { id: parsed.data.recruitmentId },
-    data: { verificationState: "VERIFIED" },
+  const reviewedAt = new Date().toISOString();
+  const reviewedBy = session.user.email ?? session.user.id;
+  const existingEvidence =
+    rec.fieldEvidenceJson &&
+    typeof rec.fieldEvidenceJson === "object" &&
+    !Array.isArray(rec.fieldEvidenceJson)
+      ? (rec.fieldEvidenceJson as Record<string, unknown>)
+      : {};
+
+  const updated = await prisma.recruitment.updateMany({
+    where: {
+      id: parsed.data.recruitmentId,
+      ...(parsed.data.expectedUpdatedAt
+        ? { updatedAt: new Date(parsed.data.expectedUpdatedAt) }
+        : {}),
+    },
+    data: {
+      verificationState: "VERIFIED",
+      fieldEvidenceJson: {
+        ...existingEvidence,
+        _adminReview: {
+          reviewedBy,
+          reviewedAt,
+          note: parsed.data.reviewNote?.trim() || "Evidence reviewed",
+        },
+      },
+    },
   });
+
+  if (updated.count === 0) {
+    return NextResponse.json(
+      {
+        error:
+          "Record was modified since you loaded it. Refresh and review the latest revision.",
+      },
+      { status: 409 }
+    );
+  }
 
   return NextResponse.json({
     ok: true,
     verificationState: "VERIFIED",
-    reviewedBy: session.user.email ?? session.user.id,
+    reviewedBy,
+    reviewedAt,
   });
 }

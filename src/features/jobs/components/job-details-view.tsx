@@ -548,7 +548,7 @@ export function JobDetailsView({
             {job.selectionStages.length === 0 && job.examPattern.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 Detailed selection stages and exam pattern have not been extracted from the official notification yet. Refer to the{" "}
-                <a href="#documents" className="text-link hover:underline">
+                <a href="#documents" className="text-link underline underline-offset-4 hover:text-primary">
                   official documents below
                 </a>
                 .
@@ -613,11 +613,11 @@ export function JobDetailsView({
             ) : (
               <p className="text-xs text-muted-foreground">
                 Official syllabus topics are not yet attached to this notice.{" "}
-                <Link href="/preparation/syllabus" className="text-link hover:underline">
+                <Link href="/preparation/syllabus" className="text-link underline underline-offset-4 hover:text-primary">
                   Browse official syllabi
                 </Link>{" "}
                 or{" "}
-                <Link href="/preparation/papers" className="text-link hover:underline">
+                <Link href="/preparation/papers" className="text-link underline underline-offset-4 hover:text-primary">
                   previous question papers
                 </Link>
                 .

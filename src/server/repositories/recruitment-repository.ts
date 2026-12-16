@@ -107,7 +107,17 @@ export async function getDataHealthSnapshot() {
       where: {
         verificationState: { in: ["PENDING", "NEEDS_REVIEW"] },
       },
-      include: { authority: { select: { code: true } } },
+      select: {
+        id: true,
+        title: true,
+        adNumber: true,
+        verificationState: true,
+        sourceUrl: true,
+        pdfPageEvidence: true,
+        fieldEvidenceJson: true,
+        updatedAt: true,
+        authority: { select: { code: true } },
+      },
       orderBy: { updatedAt: "desc" },
       take: 20,
     }),

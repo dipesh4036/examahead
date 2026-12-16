@@ -51,13 +51,13 @@ export async function fetchAuthenticatedWorkspace(
   signal: AbortSignal,
 ): Promise<Partial<HydratedWorkspacePayload>> {
   const [
-    profileRes,
-    appsRes,
-    bookmarksRes,
-    notifRes,
-    progressRes,
-    docsRes,
-  ] = await Promise.all([
+    profileSettled,
+    appsSettled,
+    bookmarksSettled,
+    notifSettled,
+    progressSettled,
+    docsSettled,
+  ] = await Promise.allSettled([
     fetch("/api/profile", { signal }),
     fetch("/api/workspace/applications", { signal }),
     fetch("/api/workspace/bookmarks", { signal }),
@@ -66,9 +66,20 @@ export async function fetchAuthenticatedWorkspace(
     fetch("/api/workspace/documents", { signal }),
   ]);
 
+  const profileRes =
+    profileSettled.status === "fulfilled" ? profileSettled.value : null;
+  const appsRes = appsSettled.status === "fulfilled" ? appsSettled.value : null;
+  const bookmarksRes =
+    bookmarksSettled.status === "fulfilled" ? bookmarksSettled.value : null;
+  const notifRes =
+    notifSettled.status === "fulfilled" ? notifSettled.value : null;
+  const progressRes =
+    progressSettled.status === "fulfilled" ? progressSettled.value : null;
+  const docsRes = docsSettled.status === "fulfilled" ? docsSettled.value : null;
+
   const result: Partial<HydratedWorkspacePayload> = {};
 
-  if (profileRes.ok) {
+  if (profileRes?.ok) {
     const data = (await profileRes.json()) as {
       profile?: {
         fullName?: string | null;
@@ -114,7 +125,9 @@ export async function fetchAuthenticatedWorkspace(
         })),
         workExperience: data.profile.experienceSummary ?? "",
         computerQualification: data.profile.computerQualification ?? "",
-        languages: (data.profile.languages ?? []).join(", "),
+        languages: Array.isArray(data.profile.languages)
+          ? data.profile.languages.join(", ")
+          : (data.profile.languages ?? ""),
         certifications: (data.profile.certifications ?? [])
           .map((c) => c.name)
           .join(", "),
@@ -130,7 +143,7 @@ export async function fetchAuthenticatedWorkspace(
     }
   }
 
-  if (appsRes.ok) {
+  if (appsRes?.ok) {
     const data = (await appsRes.json()) as {
       items?: Array<{
         id: string;
@@ -174,7 +187,7 @@ export async function fetchAuthenticatedWorkspace(
     }
   }
 
-  if (bookmarksRes.ok) {
+  if (bookmarksRes?.ok) {
     const data = (await bookmarksRes.json()) as {
       jobIds?: string[];
       updateIds?: string[];
@@ -187,7 +200,7 @@ export async function fetchAuthenticatedWorkspace(
     result.trackedExamIds = data.trackedExamIds ?? [];
   }
 
-  if (notifRes.ok) {
+  if (notifRes?.ok) {
     const data = (await notifRes.json()) as {
       notifications?: Array<{
         id: string;
@@ -219,14 +232,14 @@ export async function fetchAuthenticatedWorkspace(
     }
   }
 
-  if (progressRes.ok) {
+  if (progressRes?.ok) {
     const data = (await progressRes.json()) as {
       completedTopicIds?: string[];
     };
     result.completedTopicIds = data.completedTopicIds ?? [];
   }
 
-  if (docsRes.ok) {
+  if (docsRes?.ok) {
     const data = (await docsRes.json()) as {
       items?: Array<{
         id: string;

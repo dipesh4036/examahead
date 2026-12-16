@@ -191,7 +191,7 @@ export function RecommendedJobs({
                       href={job.officialUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`Open official source for ${job.title}`}
+                      aria-label={`${locale === "gu" ? "સત્તાવાર" : "Source"}: ${job.title}`}
                       className="inline-flex min-h-11 items-center gap-1 rounded-md border border-control-border/60 bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
                     >
                       <span>{locale === "gu" ? "સત્તાવાર" : "Source"}</span>

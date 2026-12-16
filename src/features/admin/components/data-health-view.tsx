@@ -58,6 +58,9 @@ interface DataHealthSnapshot {
     adNumber: string;
     verificationState: string;
     sourceUrl?: string | null;
+    pdfPageEvidence?: string | null;
+    fieldEvidenceJson?: unknown;
+    updatedAt?: Date | string;
     authority: { code: string };
   }[];
   failedExtractions?: {
@@ -142,7 +145,11 @@ export function DataHealthView({ snapshot }: { snapshot: DataHealthSnapshot }) {
   const triggerAction = async (
     payload:
       | { action: "retry_source"; sourceCode: string }
-      | { action: "verify_recruitment"; recruitmentId: string },
+      | {
+          action: "verify_recruitment";
+          recruitmentId: string;
+          expectedUpdatedAt?: string;
+        },
     key: string,
     successText: string
   ) => {
@@ -395,7 +402,16 @@ export function DataHealthView({ snapshot }: { snapshot: DataHealthSnapshot }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {snapshot.pendingVerification.map((rec) => (
+                  {snapshot.pendingVerification.map((rec) => {
+                    const hasEvidence =
+                      Boolean(rec.pdfPageEvidence?.trim()) ||
+                      Boolean(
+                        rec.fieldEvidenceJson &&
+                          typeof rec.fieldEvidenceJson === "object" &&
+                          !Array.isArray(rec.fieldEvidenceJson) &&
+                          Object.keys(rec.fieldEvidenceJson).length > 0
+                      );
+                    return (
                     <TableRow key={rec.id}>
                       <TableCell className="font-mono text-xs">
                         {rec.authority.code}
@@ -415,7 +431,7 @@ export function DataHealthView({ snapshot }: { snapshot: DataHealthSnapshot }) {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 rounded text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <span>Official</span>
+                            <span>{hasEvidence ? "Evidence" : "Official (no PDF)"}</span>
                             <ExternalLink className="size-3" aria-hidden="true" />
                           </a>
                         ) : (
@@ -427,7 +443,7 @@ export function DataHealthView({ snapshot }: { snapshot: DataHealthSnapshot }) {
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={Boolean(busyId) || !rec.sourceUrl}
+                          disabled={Boolean(busyId) || !rec.sourceUrl || !hasEvidence}
                           onClick={() => setConfirmVerify(rec)}
                         >
                           <CheckCircle2 className="size-3.5" aria-hidden="true" />
@@ -435,7 +451,8 @@ export function DataHealthView({ snapshot }: { snapshot: DataHealthSnapshot }) {
                         </Button>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -550,7 +567,13 @@ export function DataHealthView({ snapshot }: { snapshot: DataHealthSnapshot }) {
                     const target = confirmVerify;
                     setConfirmVerify(null);
                     void triggerAction(
-                      { action: "verify_recruitment", recruitmentId: target.id },
+                      {
+                        action: "verify_recruitment",
+                        recruitmentId: target.id,
+                        expectedUpdatedAt: target.updatedAt
+                          ? new Date(target.updatedAt).toISOString()
+                          : undefined,
+                      },
                       target.id,
                       `Marked ${target.adNumber} as VERIFIED.`
                     );
