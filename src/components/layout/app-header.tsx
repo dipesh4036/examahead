@@ -103,88 +103,97 @@ export function AppHeader() {
             <ExamAheadLogo className="[&>span:last-child]:max-[480px]:hidden" />
           </Link>
 
-          <nav
-            aria-label="Breadcrumb"
-            className="hidden min-w-0 items-center gap-1.5 text-sm md:flex"
-          >
-            <Link
-              href={
-                caps.authenticated && caps.onboardingCompleted
-                  ? "/dashboard"
-                  : "/jobs"
-              }
-              className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {caps.authenticated && caps.onboardingCompleted
-                ? locale === "gu"
-                  ? "ડેશબોર્ડ"
-                  : "Dashboard"
-                : "ExamAhead"}
-            </Link>
-            {pathname.startsWith("/jobs/") ? (
-              <>
-                <ChevronRight
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Link
-                  href="/jobs"
-                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {locale === "gu" ? "ભરતીઓ" : "Jobs"}
-                </Link>
-              </>
-            ) : pathname.startsWith("/updates/") ? (
-              <>
-                <ChevronRight
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Link
-                  href="/updates"
-                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {locale === "gu" ? "અપડેટ્સ" : "Updates"}
-                </Link>
-              </>
-            ) : pathname.startsWith("/exams/") ? (
-              <>
-                <ChevronRight
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Link
-                  href="/exams"
-                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {locale === "gu" ? "પરીક્ષાઓ" : "Exams"}
-                </Link>
-              </>
-            ) : pathname.startsWith("/preparation/") ? (
-              <>
-                <ChevronRight
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Link
-                  href="/preparation"
-                  className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {locale === "gu" ? "તૈયારી" : "Preparation"}
-                </Link>
-              </>
-            ) : null}
-            <ChevronRight
-              className="size-3.5 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
+          {pathname === "/dashboard" ? (
             <span
               aria-current="page"
-              className="truncate font-semibold text-foreground"
+              className="hidden truncate text-sm font-semibold text-foreground md:inline"
             >
               {activeLabel}
             </span>
-          </nav>
+          ) : (
+            <nav
+              aria-label="Breadcrumb"
+              className="hidden min-w-0 items-center gap-1.5 text-sm md:flex"
+            >
+              <Link
+                href={
+                  caps.authenticated && caps.onboardingCompleted
+                    ? "/dashboard"
+                    : "/jobs"
+                }
+                className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {caps.authenticated && caps.onboardingCompleted
+                  ? locale === "gu"
+                    ? "હોમ"
+                    : "Home"
+                  : "ExamAhead"}
+              </Link>
+              {pathname.startsWith("/jobs/") ? (
+                <>
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Link
+                    href="/jobs"
+                    className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {locale === "gu" ? "ભરતી" : "Jobs"}
+                  </Link>
+                </>
+              ) : pathname.startsWith("/updates/") ? (
+                <>
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Link
+                    href="/updates"
+                    className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {locale === "gu" ? "અપડેટ્સ" : "Updates"}
+                  </Link>
+                </>
+              ) : pathname.startsWith("/exams/") ? (
+                <>
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Link
+                    href="/exams"
+                    className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {locale === "gu" ? "પરીક્ષાઓ" : "Exams"}
+                  </Link>
+                </>
+              ) : pathname.startsWith("/preparation/") ? (
+                <>
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Link
+                    href="/preparation"
+                    className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {locale === "gu" ? "તૈયારી" : "Study"}
+                  </Link>
+                </>
+              ) : null}
+              <ChevronRight
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span
+                aria-current="page"
+                className="truncate font-semibold text-foreground"
+              >
+                {activeLabel}
+              </span>
+            </nav>
+          )}
         </div>
 
         {/* Right: Quick Search, Language, Theme, Session Actions */}
@@ -203,8 +212,8 @@ export function AppHeader() {
               </span>
               <span className="hidden truncate text-xs md:inline">
                 {locale === "gu"
-                  ? "પરીક્ષા કે ભરતી શોધો..."
-                  : "Search jobs, pages..."}
+                  ? "ભરતી શોધો..."
+                  : "Search jobs..."}
               </span>
             </span>
             <kbd
@@ -258,7 +267,7 @@ export function AppHeader() {
                     >
                       <Bell className="size-4" aria-hidden="true" />
                       {unreadCount > 0 ? (
-                        <span className="absolute top-2 right-2 size-2 rounded-full bg-brass" />
+                        <span className="absolute top-2 right-2 size-2 rounded-full bg-primary" />
                       ) : null}
                     </Button>
                   }
@@ -272,7 +281,7 @@ export function AppHeader() {
                       <button
                         type="button"
                         onClick={markAllNotificationsRead}
-                        className="rounded-sm text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="rounded-sm text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {locale === "gu" ? "બધી વાંચેલી કરો" : "Mark all read"}
                       </button>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import {
-  DASHBOARD_NAV_ITEMS,
   getMobilePrimaryNavItems,
   getQuickSearchLinks,
   getVisibleNavItems,
@@ -46,8 +45,8 @@ describe("Phase 11.4 application shell, capabilities & URL-driven navigation", (
     expect(guestMobile.map((i) => i.id)).toEqual([
       "discover-jobs",
       "latest-updates",
-      "exams",
       "exam-calendar",
+      "preparation",
     ]);
 
     const userMobile = getMobilePrimaryNavItems({
@@ -57,16 +56,18 @@ describe("Phase 11.4 application shell, capabilities & URL-driven navigation", (
     expect(userMobile.map((i) => i.id)).toEqual([
       "overview",
       "discover-jobs",
-      "latest-updates",
-      "exams",
+      "exam-calendar",
+      "preparation",
     ]);
   });
 
   it("derives active submenu item strictly from URL authority parameter", () => {
-    const jobsNav = DASHBOARD_NAV_ITEMS.find((i) => i.id === "discover-jobs")!;
-    const children = jobsNav.children!;
-    const allSub = children.find((c) => c.id === "jobs-all")!;
-    const gpscSub = children.find((c) => c.id === "jobs-gpsc")!;
+    const subItems = [
+      { id: "jobs-all", label: "All Recruitment", labelGu: "બધી ભરતી", href: "/jobs" },
+      { id: "jobs-gpsc", label: "GPSC", labelGu: "GPSC", href: "/jobs?authority=GPSC", authorityParam: "GPSC" },
+    ];
+    const allSub = subItems[0];
+    const gpscSub = subItems[1];
 
     expect(isNavSubItemActive(allSub, "/jobs", null)).toBe(true);
     expect(isNavSubItemActive(gpscSub, "/jobs", null)).toBe(false);

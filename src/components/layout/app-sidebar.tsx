@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  ChevronDown,
   LogIn,
   PanelLeftClose,
   PanelLeftOpen,
@@ -20,9 +19,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
+  getDesktopPrimaryNavItems,
   getVisibleNavItems,
   isNavItemActive,
-  isNavSubItemActive,
   NAV_GROUPS,
   type NavGroupId,
   type SidebarNavItem,
@@ -36,12 +35,15 @@ export function AppSidebar() {
 
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const currentAuthority = searchParams.get("authority");
-  const isJobsRoute = pathname.startsWith("/jobs");
 
-  const [manualSubmenu, setManualSubmenu] = React.useState<
-    Record<string, boolean>
-  >({});
+  const primaryItems = React.useMemo(
+    () =>
+      getDesktopPrimaryNavItems({
+        authenticated: caps.authenticated,
+        onboardingCompleted: caps.onboardingCompleted,
+      }),
+    [caps.authenticated, caps.onboardingCompleted]
+  );
 
   const visibleItems = React.useMemo(
     () =>
@@ -53,13 +55,18 @@ export function AppSidebar() {
     [caps.authenticated, caps.onboardingCompleted, caps.isAdmin]
   );
 
-  const groupedSections: NavGroupId[] = caps.authenticated
+  const primaryIds = React.useMemo(
+    () => new Set(primaryItems.map((item) => item.id)),
+    [primaryItems]
+  );
+
+  const secondaryGroups: NavGroupId[] = caps.authenticated
     ? caps.onboardingCompleted
       ? caps.isAdmin
-        ? ["discover", "prepare", "workspace", "account", "admin"]
-        : ["discover", "prepare", "workspace", "account"]
-      : ["discover", "prepare"]
-    : ["discover", "prepare"];
+        ? ["workspace", "prepare", "admin"]
+        : ["workspace", "prepare"]
+      : ["prepare"]
+    : ["prepare"];
 
   const fullPath = searchParams.toString()
     ? `${pathname}?${searchParams.toString()}`
@@ -73,60 +80,30 @@ export function AppSidebar() {
     const Icon = item.icon;
     const label = locale === "gu" ? item.labelGu : item.label;
     const isActive = isNavItemActive(item, pathname);
-    const hasChildren = Boolean(item.children && item.children.length > 0);
-    const isExpanded =
-      item.id === "discover-jobs"
-        ? manualSubmenu[item.id] ?? isJobsRoute
-        : Boolean(manualSubmenu[item.id]);
 
     const linkContent = (
-      <div className="flex items-center gap-1">
-        <Link
-          href={item.href}
-          aria-current={isActive ? "page" : undefined}
-          aria-label={label}
+      <Link
+        href={item.href}
+        aria-current={isActive ? "page" : undefined}
+        aria-label={label}
+        className={cn(
+          "flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:justify-center md:px-0",
+          !sidebarCollapsed && "lg:justify-start lg:px-2.5",
+          isActive
+            ? "bg-selected font-medium text-selected-foreground"
+            : "font-normal text-sidebar-foreground hover:bg-hover"
+        )}
+      >
+        <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+        <span
           className={cn(
-            "flex min-h-9 flex-1 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:justify-center md:px-0",
-            !sidebarCollapsed && "lg:justify-start lg:px-2.5",
-            isActive
-              ? "bg-selected font-semibold text-selected-foreground"
-              : "text-sidebar-foreground hover:bg-hover"
+            "truncate md:hidden",
+            !sidebarCollapsed && "lg:inline"
           )}
         >
-          <Icon className="size-4 shrink-0" aria-hidden="true" />
-          <span
-            className={cn(
-              "truncate md:hidden",
-              !sidebarCollapsed && "lg:inline"
-            )}
-          >
-            {label}
-          </span>
-        </Link>
-
-        {!sidebarCollapsed && hasChildren ? (
-          <button
-            type="button"
-            onClick={() =>
-              setManualSubmenu((prev) => ({
-                ...prev,
-                [item.id]: !isExpanded,
-              }))
-            }
-            aria-label={`Toggle ${label} submenu`}
-            aria-expanded={isExpanded}
-            className="hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:inline-flex"
-          >
-            <ChevronDown
-              className={cn(
-                "size-4 transition-transform duration-150 motion-reduce:transition-none",
-                isExpanded && "rotate-180"
-              )}
-              aria-hidden="true"
-            />
-          </button>
-        ) : null}
-      </div>
+          {label}
+        </span>
+      </Link>
     );
 
     return (
@@ -139,34 +116,6 @@ export function AppSidebar() {
         ) : (
           linkContent
         )}
-
-        {!sidebarCollapsed && hasChildren && isExpanded ? (
-          <div className="ml-4 hidden flex-col gap-0.5 border-l border-sidebar-border pl-2.5 lg:flex">
-            {item.children?.map((sub) => {
-              const subLabel = locale === "gu" ? sub.labelGu : sub.label;
-              const subActive = isNavSubItemActive(
-                sub,
-                pathname,
-                currentAuthority
-              );
-              return (
-                <Link
-                  key={sub.id}
-                  href={sub.href}
-                  aria-current={subActive ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-8 items-center rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                    subActive
-                      ? "bg-selected font-semibold text-selected-foreground"
-                      : "text-muted-foreground hover:bg-hover hover:text-foreground"
-                  )}
-                >
-                  <span className="truncate">{subLabel}</span>
-                </Link>
-              );
-            })}
-          </div>
-        ) : null}
       </div>
     );
   };
@@ -176,7 +125,7 @@ export function AppSidebar() {
       aria-label="Primary sidebar navigation"
       className={cn(
         "hidden md:flex md:w-16 md:shrink-0 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar",
-        sidebarCollapsed ? "lg:w-16" : "lg:w-60"
+        sidebarCollapsed ? "lg:w-16" : "lg:w-[var(--shell-sidebar-width)]"
       )}
     >
       {/* Top logo & collapse toggle (collapse control shown at lg+) */}
@@ -224,15 +173,21 @@ export function AppSidebar() {
       ) : null}
 
       {/* Navigation groups */}
-      <nav className="flex flex-1 flex-col gap-4 overflow-y-auto p-2.5">
-        {groupedSections.map((groupId, idx) => {
-          const items = visibleItems.filter((i) => i.group === groupId);
+      <nav aria-label="Sidebar sections" className="flex flex-1 flex-col gap-4 overflow-y-auto p-2.5">
+        <div className="flex flex-col gap-1">
+          {primaryItems.map(renderNavItem)}
+        </div>
+
+        {secondaryGroups.map((groupId) => {
+          const items = visibleItems.filter(
+            (i) => i.group === groupId && !primaryIds.has(i.id)
+          );
           if (items.length === 0) return null;
           const groupMeta = NAV_GROUPS[groupId];
           return (
             <div
               key={groupId}
-              className={cn(idx > 0 && "border-t border-sidebar-border pt-3")}
+              className="border-t border-sidebar-border pt-3"
             >
               {!sidebarCollapsed ? (
                 <p className="mb-1.5 hidden px-2.5 text-xs font-medium text-muted-foreground lg:block">

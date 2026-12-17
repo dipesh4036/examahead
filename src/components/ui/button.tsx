@@ -11,6 +11,8 @@ const buttonVariants = cva(
       variant: {
         default:
           "bg-primary text-primary-foreground hover:bg-primary-hover",
+        brand:
+          "[background-image:var(--brand-gradient)] text-[var(--brand-gradient-foreground)] hover:opacity-95",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-hover border-border",
         outline:

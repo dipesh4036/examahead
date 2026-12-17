@@ -24,11 +24,11 @@ import {
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 
 const MOBILE_SHORT_LABELS: Record<string, { en: string; gu: string }> = {
-  overview: { en: "Overview", gu: "ઝાંખી" },
+  overview: { en: "Home", gu: "હોમ" },
   "discover-jobs": { en: "Jobs", gu: "ભરતી" },
   "latest-updates": { en: "Updates", gu: "અપડેટ" },
-  exams: { en: "Exams", gu: "પરીક્ષા" },
   "exam-calendar": { en: "Calendar", gu: "કેલેન્ડર" },
+  preparation: { en: "Study", gu: "તૈયારી" },
 };
 
 export function MobileNavigation() {
@@ -112,7 +112,7 @@ export function MobileNavigation() {
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 isActive ? "font-semibold text-primary" : "text-muted-foreground"
               )}
             >
@@ -126,7 +126,7 @@ export function MobileNavigation() {
           <SheetTrigger
             aria-label="Open more navigation items"
             className={cn(
-              "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               moreActive ? "font-semibold text-primary" : "text-muted-foreground"
             )}
           >

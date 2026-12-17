@@ -32,12 +32,12 @@ export function UpcomingDeadlinesPanel({
             id="deadlines-heading"
             className="text-base font-semibold text-foreground"
           >
-            {locale === "gu" ? "આગામી અંતિમ તારીખો" : "Priority Deadlines"}
+            {locale === "gu" ? "છેલ્લી તારીખ નજીક" : "Closing Soon"}
           </h2>
           <p className="text-xs text-muted-foreground">
             {locale === "gu"
-              ? "નજીકની અરજી અને પરીક્ષાની તારીખો (IST)"
-              : "Sorted by earliest confirmed or extracted IST deadline"}
+              ? "આગામી 7 દિવસમાં બંધ થતી ખુલ્લી અરજીઓ (IST)"
+              : "Open applications closing within 7 days (IST)"}
           </p>
         </div>
         <Badge variant="neutral" className="font-mono tabular-nums">

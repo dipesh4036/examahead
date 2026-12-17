@@ -35,7 +35,7 @@ export function ApplicationShell({
 
               <React.Suspense
                 fallback={
-                  <div className="hidden shrink-0 border-r border-sidebar-border bg-sidebar md:block md:w-16 lg:w-60" />
+                  <div className="hidden shrink-0 border-r border-sidebar-border bg-sidebar md:block md:w-16 lg:w-[var(--shell-sidebar-width)]" />
                 }
               >
                 <AppSidebar />

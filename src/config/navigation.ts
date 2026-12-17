@@ -27,8 +27,8 @@ export interface NavGroupMeta {
 
 export const NAV_GROUPS: Record<NavGroupId, NavGroupMeta> = {
   discover: { id: "discover", label: "Discover", labelGu: "શોધો" },
-  prepare: { id: "prepare", label: "Prepare", labelGu: "તૈયારી" },
-  workspace: { id: "workspace", label: "My Workspace", labelGu: "મારું કાર્યસ્થળ" },
+  prepare: { id: "prepare", label: "Explore", labelGu: "વધુ" },
+  workspace: { id: "workspace", label: "My activity", labelGu: "મારી પ્રવૃત્તિ" },
   account: { id: "account", label: "Account", labelGu: "ખાતું" },
   admin: { id: "admin", label: "Admin", labelGu: "એડમિન" },
 };
@@ -59,44 +59,15 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
   {
     id: "discover-jobs",
     label: "Jobs",
-    labelGu: "ભરતીઓ",
+    labelGu: "ભરતી",
     href: "/jobs",
     icon: Briefcase,
     group: "discover",
-    children: [
-      {
-        id: "jobs-all",
-        label: "All Recruitment",
-        labelGu: "બધી ભરતી",
-        href: "/jobs",
-      },
-      {
-        id: "jobs-gpsc",
-        label: "GPSC",
-        labelGu: "GPSC",
-        href: "/jobs?authority=GPSC",
-        authorityParam: "GPSC",
-      },
-      {
-        id: "jobs-gsssb",
-        label: "GSSSB",
-        labelGu: "GSSSB",
-        href: "/jobs?authority=GSSSB",
-        authorityParam: "GSSSB",
-      },
-      {
-        id: "jobs-gpssb",
-        label: "GPSSB",
-        labelGu: "GPSSB",
-        href: "/jobs?authority=GPSSB",
-        authorityParam: "GPSSB",
-      },
-    ],
   },
   {
     id: "latest-updates",
-    label: "Latest Updates",
-    labelGu: "તાજા અપડેટ્સ",
+    label: "Updates",
+    labelGu: "અપડેટ્સ",
     href: "/updates",
     icon: Newspaper,
     group: "discover",
@@ -121,7 +92,7 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
   // Prepare (Public)
   {
     id: "preparation",
-    label: "Preparation",
+    label: "Study",
     labelGu: "તૈયારી",
     href: "/preparation",
     icon: BookOpen,
@@ -144,11 +115,11 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     group: "prepare",
   },
 
-  // My Workspace (Authenticated + Onboarded)
+  // My activity (Authenticated + Onboarded)
   {
     id: "overview",
-    label: "Overview",
-    labelGu: "ઝાંખી",
+    label: "Home",
+    labelGu: "હોમ",
     href: "/dashboard",
     icon: LayoutDashboard,
     group: "workspace",
@@ -167,8 +138,8 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
   },
   {
     id: "saved-jobs",
-    label: "Saved Resources",
-    labelGu: "સાચવેલા સંસાધનો",
+    label: "Saved",
+    labelGu: "સાચવેલું",
     href: "/me/saved",
     icon: Bookmark,
     group: "workspace",
@@ -246,31 +217,52 @@ export function getVisibleNavItems(options: {
   });
 }
 
+export function getDesktopPrimaryNavItems(options: {
+  authenticated: boolean;
+  onboardingCompleted?: boolean;
+}): SidebarNavItem[] {
+  const onboarded = options.authenticated && (options.onboardingCompleted ?? false);
+  const ids = onboarded
+    ? ["overview", "discover-jobs", "latest-updates", "exam-calendar", "preparation"]
+    : ["discover-jobs", "latest-updates", "exam-calendar", "preparation"];
+  return ids
+    .map((id) => DASHBOARD_NAV_ITEMS.find((item) => item.id === id))
+    .filter((item): item is SidebarNavItem => Boolean(item));
+}
+
 export function getMobilePrimaryNavItems(options: {
   authenticated: boolean;
   onboardingCompleted?: boolean;
 }): SidebarNavItem[] {
   const onboarded = options.authenticated && (options.onboardingCompleted ?? false);
   const ids = onboarded
-    ? ["overview", "discover-jobs", "latest-updates", "exams"]
-    : ["discover-jobs", "latest-updates", "exams", "exam-calendar"];
+    ? ["overview", "discover-jobs", "exam-calendar", "preparation"]
+    : ["discover-jobs", "latest-updates", "exam-calendar", "preparation"];
   return ids
     .map((id) => DASHBOARD_NAV_ITEMS.find((item) => item.id === id))
     .filter((item): item is SidebarNavItem => Boolean(item));
 }
 
-export function isNavItemActive(item: SidebarNavItem, pathname: string): boolean {
+function normalizePathname(pathname: string): string {
+  if (pathname.length > 1) {
+    return pathname.replace(/\/+$/, "");
+  }
+  return pathname;
+}
+
+export function isNavItemActive(item: SidebarNavItem, rawPathname: string): boolean {
+  const pathname = normalizePathname(rawPathname);
   if (item.id === "overview") return pathname === "/dashboard";
-  if (item.id === "discover-jobs") return pathname.startsWith("/jobs");
-  if (item.id === "latest-updates") return pathname.startsWith("/updates");
+  if (item.id === "discover-jobs") return pathname === "/jobs" || pathname.startsWith("/jobs/");
+  if (item.id === "latest-updates") return pathname === "/updates" || pathname.startsWith("/updates/");
   if (item.id === "exams") {
     return (
       pathname === "/exams" ||
       (pathname.startsWith("/exams/") && !pathname.startsWith("/exams/calendar"))
     );
   }
-  if (item.id === "exam-calendar") return pathname.startsWith("/exams/calendar");
-  if (item.id === "preparation") return pathname === "/preparation";
+  if (item.id === "exam-calendar") return pathname === "/exams/calendar" || pathname.startsWith("/exams/calendar/");
+  if (item.id === "preparation") return pathname === "/preparation" || pathname.startsWith("/preparation/");
   if (item.id === "prep-syllabus") return pathname.startsWith("/preparation/syllabus");
   if (item.id === "prep-papers") return pathname.startsWith("/preparation/papers");
   if (item.id === "my-applications") return pathname === "/me/applications";
@@ -393,14 +385,15 @@ const BREADCRUMB_RULES: Array<{
   { match: (p) => p === "/me/documents", en: "Document Checklist", gu: "દસ્તાવેજ ચેકલિસ્ટ" },
   { match: (p) => p === "/settings", en: "Settings", gu: "સેટિંગ્સ" },
   { match: (p) => p.startsWith("/admin/data-health"), en: "Data Health", gu: "ડેટા હેલ્થ" },
-  { match: (p) => p === "/dashboard", en: "Overview", gu: "ઝાંખી" },
+  { match: (p) => p === "/dashboard", en: "Home", gu: "હોમ" },
 ];
 
 export function resolveBreadcrumbLabel(
-  pathname: string,
+  rawPathname: string,
   locale: "en" | "gu"
 ): string {
+  const pathname = normalizePathname(rawPathname);
   const found = BREADCRUMB_RULES.find((r) => r.match(pathname));
   if (found) return locale === "gu" ? found.gu : found.en;
-  return locale === "gu" ? "ઝાંખી" : "Overview";
+  return locale === "gu" ? "હોમ" : "Home";
 }

@@ -1,53 +1,38 @@
-# ExamAhead Frontend Design Workflow
+# ExamAhead Design Skill Workflow
 
-Every UI/UX task, new route, redesign, responsive fix, or visual review in ExamAhead MUST follow this workflow and consult all installed design skill sets while preserving one shared design system (`DESIGN.md`, `PRODUCT.md`, `ARCHITECTURE.md`).
+**Active Production Theme (Phase 12.2.2+):** Deep Teal (`DESIGN.md`, `src/app/globals.css`, `src/config/design-tokens.ts`).
+**Primary External Component Collection:** **ReUI** (`https://reui.io/`, `@reui` in `components.json`, MIT open-source, `base-nova` Base UI flavor). `21st.dev` is retired as a required source (kept as historical/optional asset only; no 21st login/token required).
+**Engineering Workflow:** **Superpowers** (`https://github.com/obra/superpowers`, MIT, `.agents/skills/using-superpowers/SKILL.md`): `brainstorming`, `writing-plans`, `test-driven-development` (RED→GREEN→REFACTOR), `systematic-debugging`, `requesting-code-review`, `verification-before-completion`.
 
 ---
 
-## 1. Installed Skill Inventory & Provenance
+## 1. Mandatory Five Skill Families & Provenance
 
-### Project-Local Skills (`skills-lock.json`)
-| Skill | Source | Commit | Installation Path | Primary Role |
+| Family | Source | Canonical Project-Local Path | Recorded Revision / Checksum | License / Notes |
 |---|---|---|---|---|
-| **Hallmark** | `Nutlope/hallmark` | `04977e15f3dfd6ee4b74c887dac3eb52665d6c92` | `.agents/skills/hallmark/SKILL.md` | Art direction, visual craft, token discipline, app-scope `sloplint` & `--kept` wiring review |
-| **Astryx** | `meta/astryx` | `983fec7c908aaf12a34b1d24b27ef4942bdfeb17` | `.agents/skills/astryx/SKILL.md` | Component semantics, prop conventions, accessible interaction patterns (reference-only; no `@astryxdesign` runtime install) |
-| **21st** | `21st-dev/skill` | `b4a32b12f7ed89c510b64e2eb67ada97ce0d2b83` | `.agents/skills/21st/SKILL.md` | Reference/pattern discovery (`find`, `check`); adapted to ExamAhead tokens without hosted AI generation or publish commands |
-| **Unslop** | `heydamir/unslop` (CC BY 4.0, Damir Sokolovsky) | `896748a3220f50b16070b065941d9abba9e9b4f3` | `.agents/skills/unslop/SKILL.md` | Anti-AI-slop audit & 9-pass refinement (spacing, color, icons, copy, type, layout, details, visuals, motion) |
-| **Impeccable** | `pbakaus/impeccable` | `9196bd73e0dd7c6b949ace432922ed1fbc1236e8` | `.agents/skills/impeccable/SKILL.md` | Product UX & accessibility (`Operate` mode for work screens, `Read` mode for detail pages) |
-| **Stageshow** | `benjitaylor/skills` | `299140fafd08df55a9c234e610c3f64af3f45531` | `.agents/skills/stageshow/SKILL.md` | Product walkthroughs & showcases only (Phase 11.12); never replaces functional app screens |
+| **21st.dev** | `https://github.com/21st-dev/skill` | `.agents/skills/21st/SKILL.md` | `b4a32b12f7ed89c510b64e2eb67ada97ce0d2b83` (`sha256: cc5a8f248ca297c3caa6c795c9fe97499348219f7959f924137e9d77d85e3ec4`) | Discovery via `npx -y @21st-dev/cli find` (requires `21st login` / `TWENTYFIRST_TOKEN` for code retrieval). |
+| **Hallmark** | `https://github.com/Nutlope/hallmark` | `.agents/skills/hallmark/SKILL.md` | `04977e15f3dfd6ee4b74c887dac3eb52665d6c92` (`sha256: 25a1ff92d925b2389e8409f42fb8ad7e033fceca8b5d1f07ed4ca4c28da53dc3`) | App-scope direction + `node .agents/skills/hallmark/scripts/sloplint.mjs <target> --scope app --json`. |
+| **Astryx** | `https://github.com/meta/astryx` | `.agents/skills/astryx/SKILL.md` | `983fec7c908aaf12a34b1d24b27ef4942bdfeb17` (`sha256: 5376cf9d0db6ef35f058348d2fa2fd30305be9e42c4585ba61de1f668fe61818`) | Component semantics & accessibility reference only. Never install `@astryxdesign` runtime packages. |
+| **Unslop** | `https://github.com/heydamir/unslop` | `.agents/skills/unslop/SKILL.md` | `896748a3220f50b16070b065941d9abba9e9b4f3` (`sha256: 722481fe9782dcfb28f66620a208a105c53c22560d6fc609cdde5dee3f43962d`) | **CC BY 4.0** (Damir Sokolovsky / `@heydamir`) — preserve attribution. Nine-pass ordered review. |
+| **Hairline UI** | `https://hairlineui.com/skills` | `.agents/skills/fix-*/SKILL.md` | 7 modules verified (see below) | Device, dark-mode, scroll, button, UI lag, 3G, and AI-tell hardening. |
 
-### Hairline UI Repair Skills (`.agents/skills/fix-*`)
-Downloaded from official raw Markdown endpoints (`https://hairlineui.com/skills/<slug>.md`, MIT License):
+### Hairline UI Seven Mandatory Modules
+1. `fix-mobile` (`.agents/skills/fix-mobile/SKILL.md`, `sha256: 34974e0d9b2d97baaf5975f05302c909747ec555ff384c441694a2d92d0ba74d`)
+2. `fix-dark-leaks` (`.agents/skills/fix-dark-leaks/SKILL.md`, `sha256: e545657ea16c78cfc9841f777ae6f322b0943f828965d24fc8e8fc5e0de9d05c`)
+3. `fix-scroll` (`.agents/skills/fix-scroll/SKILL.md`, `sha256: 165e65520b7827ad64b49360aefe9e337be63bfab57213d77b792fb66c41da81`)
+4. `fix-buttons` (`.agents/skills/fix-buttons/SKILL.md`, `sha256: 51285674b066422e0e049d26223a47b9f03d73dd987cfa6e9cf2348c30f0683d`)
+5. `fix-ui-lag` (`.agents/skills/fix-ui-lag/SKILL.md`, `sha256: 16d2bb7b3609d0b6aa46eaf47cbc93d79721de8114a3ad5d97e0842ba2303ac9`)
+6. `fix-3g` (`.agents/skills/fix-3g/SKILL.md`, `sha256: 01f80874e02c79d5afcb2fb92430474373d09028c3585de50286a1dfd444a07d`)
+7. `fix-ai-tells` (`.agents/skills/fix-ai-tells/SKILL.md`, `sha256: 4fa0c2e9137e1450bb612f8813d336238e8573e0e5b0357f7d6ccaddf44eb0`)
 
-| Skill | Official URL | SHA-256 | Focus |
-|---|---|---|---|
-| `fix-mobile` | `https://hairlineui.com/skills/fix-mobile.md` | `34974e0d9b2d97baaf5975f05302c909747ec555ff384c441694a2d92d0ba74d` | 320–390px overflow, >=16px mobile inputs, `100dvh`/safe-area, 44px tap targets |
-| `fix-dark-leaks` | `https://hairlineui.com/skills/fix-dark-leaks.md` | `e545657ea16c78cfc9841f777ae6f322b0943f828965d24fc8e8fc5e0de9d05c` | `color-scheme: dark`, FOUC, unpaired light colors, contrast |
-| `fix-scroll` | `https://hairlineui.com/skills/fix-scroll.md` | `165e65520b7827ad64b49360aefe9e337be63bfab57213d77b792fb66c41da81` | `overflow: clip`, `position: sticky`, `scrollbar-gutter: stable`, `overscroll-contain` |
-| `fix-buttons` | `https://hairlineui.com/skills/fix-buttons.md` | `51285674b066422e0e049d26223a47b9f03d73dd987cfa6e9cf2348c30f0683d` | `cursor-pointer`, Tailwind v4 `active:scale` transition, `focus-visible`, double-submit |
-| `fix-ui-lag` | `https://hairlineui.com/skills/fix-ui-lag.md` | `16d2bb7b3609d0b6aa46eaf47cbc93d79721de8114a3ad5d97e0842ba2303ac9` | 4x CPU throttle smoothness, no `transition-all`, no layout-property transitions |
-| `fix-3g` | `https://hairlineui.com/skills/fix-3g.md` | `01f80874e02c79d5afcb2fb92430474373d09028c3585de50286a1dfd444a07d` | Pending vs empty states, unsized media CLS, hydration dead-zones |
-| `fix-ai-tells` | `https://hairlineui.com/skills/fix-ai-tells.md` | `4fa0c2e913737e1450bb612f8813d336238e8573e0e5b0357f7d6ccaddf44eb0` | 25 objective AI tells (buzzwords, fake stats, em-dash spam, glows, gradient H1) |
+Preserved companion skills: `impeccable` (product UX/accessibility QA) and `stageshow` (isolated product previews and walkthroughs only).
 
 ---
 
-## 2. Precedence & Conflict Resolution
+## 2. Mandatory Five-Step Execution Order (Phase 12.2.x)
 
-1. **User requirements, factual correctness, security, and functioning routes** take highest priority. Never weaken auth, CSRF, DAL, or data honesty to satisfy a visual rule.
-2. **`PRODUCT.md` and `DESIGN.md` (Modern Academic Workbench — Forest & Brass)** define the locked palette, typography (`Geist Sans`, `Noto Sans Gujarati`, `Geist Mono`), spacing, and radii.
-3. **Complementary skill guidance:**
-   - **Astryx:** Consult component anatomy, accessible states, and prop consistency only; keep ExamAhead's Tailwind v4 + shadcn/Base UI stack without installing `@astryxdesign/*`.
-   - **21st:** Use `find` / `check` for reference patterns when needed; never use paid hosted AI generation (`21st-ai`) or public registry sync (`21st-design-sync`, `21st-registry`).
-   - **Unslop:** Follow its 9-pass refinement order within the agreed Modern Academic Workbench direction.
-   - **Stageshow:** Reserved exclusively for product showcase/walkthrough surfaces (Phase 11.12).
-
----
-
-## 3. Mandatory Execution Order
-
-1. **Baseline:** Read `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, `skills-lock.json`, and prior `docs/redesign/` files. Inspect the live app and capture before screenshots across desktop, tablet, mobile, light/dark, and Gujarati.
-2. **Direction:** Apply Hallmark (`--scope app`), Impeccable (`Operate` / `Read`), and Unslop (`Audit` + `Direction`) while preserving Forest & Brass brand assets.
-3. **Patterns:** Consult Astryx component semantics and 21st references where needed, adapting to existing `src/components/ui/` and `src/components/shared/` primitives.
-4. **Build:** Fix data/query contracts before composing UI. Apply Hallmark, Impeccable, and Unslop's ordered refinement passes.
-5. **Harden:** Apply Hairline UI checks (`fix-mobile`, `fix-dark-leaks`, `fix-scroll`, `fix-buttons`, `fix-ui-lag`, `fix-3g`, `fix-ai-tells`).
-6. **Verify:** Run Hallmark `sloplint --scope app --render --kept`, Playwright multi-viewport checks (`320`–`1920`px), `bun run arch:check`, `tsc --noEmit`, `lint`, `bun test`, and `bun run build`. Record exact commands, outputs, waivers, and blockers in `docs/redesign/`.
+1. **Read contracts:** Read `PRODUCT.md`, `DESIGN.md`, `ARCHITECTURE.md`, and actual screen/repository contracts before proposing or editing UI.
+2. **Search & retrieve 21st.dev components:** Use `npx -y @21st-dev/cli find` / `get` for free/public components and record URL, author/slug, license, and dependencies before choosing. If unauthenticated or blocked, record `BLOCKED` rather than substituting invented components.
+3. **Hallmark + Astryx direction & anatomy:** Apply Hallmark app-scope direction (`sloplint.mjs`) and Astryx component anatomy/accessibility semantics without installing `@astryxdesign` runtime packages.
+4. **Unslop + Hairline ordered review:** Run Unslop's 9-pass review (spacing, color, icons, copy, type, layout, details, visuals, motion) and Hairline's 7 checks (`fix-mobile`, `fix-dark-leaks`, `fix-scroll`, `fix-buttons`, `fix-ui-lag`, `fix-3g`, `fix-ai-tells`) where relevant.
+5. **Verify actual screen behavior:** Check keyboard/focus, EN/GU wrapping, light/dark parity, mobile 320px/390px, desktop 1440px, `bun run arch:check`, `bunx tsc --noEmit`, `bun run lint`, `bun test`, `bun run build`, and rendered screenshots. Report real tool outputs only.

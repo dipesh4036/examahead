@@ -37,7 +37,7 @@ function parseCssBlock(css: string, selector: string): Record<string, string> {
   return out;
 }
 
-describe("Phase 11.3 design token sync & WCAG 2.2 AA contrast", () => {
+describe("Phase 12.2.2 Deep Teal design token sync & WCAG 2.2 AA contrast", () => {
   it("keeps src/config/design-tokens.ts and src/app/globals.css 100% synchronized", () => {
     const css = readFileSync(
       path.join(process.cwd(), "src/app/globals.css"),
@@ -58,7 +58,11 @@ describe("Phase 11.3 design token sync & WCAG 2.2 AA contrast", () => {
         ["--primary", tokens.primary],
         ["--primary-foreground", tokens.primaryForeground],
         ["--primary-hover", tokens.primaryHover],
+        ["--brand-gradient-start", tokens.brandGradientStart],
+        ["--brand-gradient-end", tokens.brandGradientEnd],
+        ["--brand-gradient-foreground", tokens.brandGradientForeground],
         ["--muted-foreground", tokens.mutedForeground],
+        ["--secondary-meta", tokens.secondaryMeta],
         ["--brass", tokens.brass],
         ["--brass-text", tokens.brassText],
         ["--link", tokens.link],
@@ -92,6 +96,10 @@ describe("Phase 11.3 design token sync & WCAG 2.2 AA contrast", () => {
       expect(contrastRatio(t.mutedForeground, t.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.mutedForeground, t.card)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.primaryForeground, t.primary)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.brandGradientForeground, t.brandGradientStart)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.brandGradientForeground, t.brandGradientEnd)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.secondaryMeta, t.background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.secondaryMeta, t.card)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.brassText, t.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.brassText, t.card)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.link, t.background)).toBeGreaterThanOrEqual(4.5);

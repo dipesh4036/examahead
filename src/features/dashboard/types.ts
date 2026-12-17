@@ -2,6 +2,66 @@ import type {
   EligibilityState,
   RecruitmentStatus,
 } from "@/components/shared/status-badges";
+import type {
+  ClosingSoonRecruitment,
+  RankedNewRecruitment,
+} from "@/features/dashboard/utils/home-feed";
+
+export type FeedStatus = "ready" | "empty" | "error";
+
+export interface DashboardHomeFeeds {
+  todayIstIso: string;
+  lastCheckedIst: string | null;
+  newRecruitments: {
+    status: FeedStatus;
+    items: RankedNewRecruitment[];
+    totalCount: number;
+    hasMore: boolean;
+  };
+  closingSoon: {
+    status: FeedStatus;
+    items: ClosingSoonRecruitment[];
+    totalCount: number;
+    hasMore: boolean;
+  };
+  latestUpdates: {
+    status: FeedStatus;
+    items: Array<{
+      id: string;
+      slug: string;
+      title: string;
+      titleGu: string;
+      authority: string;
+      relatedExam: string;
+      publishedLabel: string;
+      adNumber: string;
+      typeLabel: string;
+      typeLabelGu: string;
+      category:
+        | "admit_card"
+        | "result"
+        | "answer_key"
+        | "corrigendum"
+        | "exam_schedule"
+        | "doc_verification";
+      officialUrl: string;
+    }>;
+  };
+  upcomingExams: {
+    status: FeedStatus;
+    items: Array<{
+      id: string;
+      dateIso: string;
+      dateLabel: string;
+      dateLabelGu: string;
+      title: string;
+      titleGu: string;
+      authority: string;
+      status: "confirmed" | "tentative";
+      timeIst?: string;
+    }>;
+  };
+}
 
 export type DashboardLocale = "en" | "gu";
 
@@ -55,6 +115,12 @@ export interface RecruitmentJobItem {
   department: Exclude<DepartmentCode, "ALL">;
   adNumber: string;
   status?: RecruitmentStatus;
+  verificationStatus?: "verified" | "needs_review" | "extracted";
+  publishedKind?: "official" | "discovered" | "unknown";
+  publishedIso?: string | null;
+  publishedLabel?: string | null;
+  publishedLabelGu?: string | null;
+  isNew?: boolean;
   qualification: string | null;
   qualificationGu: string | null;
   vacancies: number | string | null;
