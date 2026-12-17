@@ -3,15 +3,16 @@ import type {
   MaterialCategoryDto,
   MaterialLanguageDto,
 } from "@/features/materials/types";
+import { getTodayIstIso } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { isMaterialAvailable } from "@/server/materials/expiry";
 import { validatePdfBuffer } from "@/server/materials/pdf-validator";
 import { MATERIALS_POLICY } from "@/server/materials/policy";
 import { assertMaterialTransition } from "@/server/materials/state-machine";
 import {
-  CloudflareR2Storage,
-  getR2ConfigFromEnv,
-} from "@/server/materials/storage/r2";
+  BackblazeB2Storage,
+  getB2ConfigFromEnv,
+} from "@/server/materials/storage/b2";
 import type { MaterialStorageAdapter } from "@/server/materials/storage/types";
 import { reserveUploadInDb } from "@/server/repositories/materials-repository";
 
@@ -41,9 +42,9 @@ function computeUploadFingerprint(params: {
 }
 
 export function resolveProductionStorage(): MaterialStorageAdapter | null {
-  const cfg = getR2ConfigFromEnv();
+  const cfg = getB2ConfigFromEnv();
   if (!cfg) return null;
-  return new CloudflareR2Storage(cfg);
+  return new BackblazeB2Storage(cfg);
 }
 
 export class MaterialServiceError extends Error {
@@ -228,11 +229,15 @@ export async function completeMaterialUpload(params: {
   });
 
   try {
-    await params.storage.copyImmutable(
+    const copyRes = await params.storage.copyImmutable(
       reservation.stagingKey,
       sealedKey,
       head.etag
     );
+
+    const stagingRetryAt =
+      reservation.stagingCleanupAfterAt ??
+      new Date(now.getTime() + MATERIALS_POLICY.stagingCleanupSafetyBufferMs);
 
     await prisma.$transaction(async (tx) => {
       assertMaterialTransition(
@@ -249,13 +254,13 @@ export async function completeMaterialUpload(params: {
         },
         data: {
           storageKey: sealedKey,
+          sealedVersionId: copyRes.versionId ?? null,
           actualBytes: bytes.byteLength,
           sha256: validation.sha256,
           status: "QUARANTINED",
           scanVerdict: "NOT_SCANNED",
           cleanupStatus: "staging_cleanup_pending",
-          cleanupNextRetryAt:
-            reservation.stagingCleanupAfterAt ?? new Date(now.getTime() + 60_000),
+          cleanupNextRetryAt: stagingRetryAt,
           version: { increment: 1 },
         },
       });
@@ -272,6 +277,31 @@ export async function completeMaterialUpload(params: {
         data: {
           state: "FINALIZED",
           actualBytes: bytes.byteLength,
+          stagingVersionId: head.versionId ?? null,
+        },
+      });
+
+      await tx.materialScanJob.create({
+        data: {
+          materialId: reservation.materialId,
+          storageKey: sealedKey,
+          sealedVersionId: copyRes.versionId ?? null,
+          expectedSha256: validation.sha256!,
+          status: "PENDING",
+          nextRetryAt: now,
+        },
+      });
+
+      await tx.materialCleanupJob.create({
+        data: {
+          materialId: reservation.materialId,
+          reservationId: reservation.id,
+          storageKey: reservation.stagingKey,
+          versionId: head.versionId ?? null,
+          purpose: "STAGING",
+          bytes: BigInt(0),
+          status: "PENDING",
+          nextRetryAt: stagingRetryAt,
         },
       });
 
@@ -291,6 +321,19 @@ export async function completeMaterialUpload(params: {
       });
     });
   } catch (err) {
+    await prisma.materialCleanupJob
+      .create({
+        data: {
+          materialId: reservation.materialId,
+          reservationId: reservation.id,
+          storageKey: sealedKey,
+          purpose: "ORPHAN",
+          bytes: BigInt(0),
+          status: "PENDING",
+          nextRetryAt: now,
+        },
+      })
+      .catch(() => {});
     await prisma.communityMaterial
       .update({
         where: { id: reservation.materialId },
@@ -301,19 +344,6 @@ export async function completeMaterialUpload(params: {
       })
       .catch(() => {});
     throw err;
-  }
-
-  await params.storage.deleteObject(reservation.stagingKey).catch(() => {});
-  const stagingAbsent = await params.storage
-    .verifyAbsent(reservation.stagingKey)
-    .catch(() => false);
-  if (stagingAbsent) {
-    await prisma.communityMaterial
-      .update({
-        where: { id: reservation.materialId },
-        data: { cleanupStatus: null, cleanupNextRetryAt: null },
-      })
-      .catch(() => {});
   }
 
   return {
@@ -334,6 +364,8 @@ export async function getSignedDownloadForMaterial(params: {
     select: {
       publicId: true,
       storageKey: true,
+      actualBytes: true,
+      declaredBytes: true,
       status: true,
       scanVerdict: true,
       accessExpiresAt: true,
@@ -353,6 +385,56 @@ export async function getSignedDownloadForMaterial(params: {
     throw new MaterialServiceError(404, "EXPIRED", "Material expired");
   }
   const ttlSeconds = Math.min(MATERIALS_POLICY.signedGetTtlSeconds, remainingSec);
+
+  const estimatedBytes = BigInt(mat.actualBytes ?? mat.declaredBytes);
+  const todayIst = getTodayIstIso(now);
+  const monthIst = todayIst.slice(0, 7);
+
+  await prisma.$transaction(async (tx) => {
+    const globalLedger = await tx.materialQuotaLedger.upsert({
+      where: { id: "global" },
+      create: {
+        id: "global",
+        dailyIstDate: todayIst,
+        monthlyIstMonth: monthIst,
+      },
+      update: {},
+    });
+    const currentDaily =
+      globalLedger.dailyIstDate === todayIst
+        ? globalLedger.dailyEgressBytes
+        : BigInt(0);
+    const currentMonthly =
+      globalLedger.monthlyIstMonth === monthIst
+        ? globalLedger.monthlyEgressBytes
+        : BigInt(0);
+    const currentDownloads =
+      globalLedger.dailyIstDate === todayIst ? globalLedger.dailyDownloads : 0;
+
+    if (
+      currentDaily + estimatedBytes >
+        BigInt(MATERIALS_POLICY.maxDailyEgressBytes) ||
+      currentMonthly + estimatedBytes >
+        BigInt(MATERIALS_POLICY.maxMonthlyEgressBytes)
+    ) {
+      throw new MaterialServiceError(
+        429,
+        "EGRESS_QUOTA_EXCEEDED",
+        "Download bandwidth budget reached for today"
+      );
+    }
+
+    await tx.materialQuotaLedger.update({
+      where: { id: "global" },
+      data: {
+        dailyIstDate: todayIst,
+        monthlyIstMonth: monthIst,
+        dailyEgressBytes: currentDaily + estimatedBytes,
+        monthlyEgressBytes: currentMonthly + estimatedBytes,
+        dailyDownloads: currentDownloads + 1,
+      },
+    });
+  });
 
   return params.storage.createSignedGet({
     key: mat.storageKey,
@@ -376,27 +458,42 @@ export async function requestOwnMaterialDeletion(params: {
   }
 
   assertMaterialTransition(mat.status, "DELETE_PENDING", mat.scanVerdict);
-  const updated = await prisma.communityMaterial.updateMany({
-    where: {
-      id: mat.id,
-      uploaderId: params.ownerId,
-      version: mat.version,
-      status: { notIn: ["DELETE_PENDING", "PURGED"] },
-    },
-    data: {
-      status: "DELETE_PENDING",
-      cleanupStatus: "queued_owner_delete",
-      cleanupNextRetryAt: new Date(),
-      version: { increment: 1 },
-    },
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.communityMaterial.updateMany({
+      where: {
+        id: mat.id,
+        uploaderId: params.ownerId,
+        version: mat.version,
+        status: { notIn: ["DELETE_PENDING", "PURGED"] },
+      },
+      data: {
+        status: "DELETE_PENDING",
+        cleanupStatus: "queued_owner_delete",
+        cleanupNextRetryAt: now,
+        version: { increment: 1 },
+      },
+    });
+    if (updated.count !== 1) {
+      throw new MaterialServiceError(
+        409,
+        "CONCURRENT_MODIFICATION",
+        "Material state changed concurrently"
+      );
+    }
+    await tx.materialCleanupJob.create({
+      data: {
+        materialId: mat.id,
+        storageKey: mat.storageKey,
+        versionId: mat.sealedVersionId,
+        purpose: "OWNER_DELETE",
+        bytes: BigInt(mat.actualBytes ?? mat.declaredBytes),
+        ownerLedgerId: `user:${params.ownerId}`,
+        status: "PENDING",
+        nextRetryAt: now,
+      },
+    });
   });
-  if (updated.count !== 1) {
-    throw new MaterialServiceError(
-      409,
-      "CONCURRENT_MODIFICATION",
-      "Material state changed concurrently"
-    );
-  }
   return { id: mat.publicId, status: "DELETE_PENDING" as const };
 }
 
@@ -455,7 +552,11 @@ export async function moderateMaterial(params: {
         "Cannot approve material past retention or exam completion deadline"
       );
     }
-    if (mat.scanVerdict !== "CLEAN" || !mat.sha256) {
+    if (
+      mat.scanVerdict !== "CLEAN" ||
+      !mat.sha256 ||
+      (mat.scannedSha256 && mat.scannedSha256 !== mat.sha256)
+    ) {
       throw new MaterialServiceError(
         409,
         "SCAN_NOT_CLEAN",
@@ -498,6 +599,21 @@ export async function moderateMaterial(params: {
         reasonCode: params.reasonCode,
       },
     });
+
+    if (params.action === "REJECT") {
+      await tx.materialCleanupJob.create({
+        data: {
+          materialId: mat.id,
+          storageKey: mat.storageKey,
+          versionId: mat.sealedVersionId,
+          purpose: "REJECTED",
+          bytes: BigInt(mat.actualBytes ?? mat.declaredBytes),
+          ownerLedgerId: mat.uploaderId ? `user:${mat.uploaderId}` : null,
+          status: "PENDING",
+          nextRetryAt: now,
+        },
+      });
+    }
   });
 
   return { id: mat.publicId, status: targetStatus };

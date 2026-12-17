@@ -47,7 +47,7 @@ export const STATUS_LABELS: Record<
   HIDDEN: { en: "Hidden", gu: "છુપાવેલ" },
   EXPIRED: { en: "Expired", gu: "સમાપ્ત" },
   DELETE_PENDING: { en: "Delete Queued", gu: "ડિલીટ કતારમાં" },
-  PURGED: { en: "Removed", gu: "દૂર કરેલ" },
+  PURGED: { en: "Permanently Removed", gu: "કાયમી દૂર કરેલ" },
 };
 
 export const SCAN_VERDICT_LABELS: Record<
@@ -130,6 +130,10 @@ export function mapMaterialApiError(
       return gu
         ? "પ્લેટફોર્મ સ્ટોરેજ મર્યાદા હાલમાં પૂર્ણ છે."
         : "Platform storage budget is currently full.";
+    case "EGRESS_QUOTA_EXCEEDED":
+      return gu
+        ? "આજની ડાઉનલોડ બેન્ડવિડ્થ મર્યાદા પૂર્ણ થઈ છે. કૃપા કરીને કાલે પ્રયાસ કરો."
+        : "Daily download bandwidth budget reached. Please try again tomorrow.";
     case "EXAM_STAGE_ALREADY_COMPLETED":
       return gu
         ? "આ પરીક્ષા તબક્કો પૂર્ણ થઈ ચૂક્યો હોવાથી નવી સામગ્રી અપલોડ થઈ શકતી નથી."

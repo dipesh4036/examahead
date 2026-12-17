@@ -273,7 +273,7 @@ describe.skipIf(!DB_AVAILABLE)(
           publicId: completed.materialId,
           storage,
         });
-        expect(signed.url).toContain("https://fake-r2.local/get/");
+        expect(signed.url).toContain("https://fake-b2.local/get/");
 
         // User B cannot delete User A's material
         await expect(

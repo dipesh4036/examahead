@@ -4,16 +4,19 @@ import type {
   SignedGetResult,
   SignedPutResult,
   StorageObjectHead,
+  StorageObjectVersion,
 } from "@/server/materials/storage/types";
 
-interface StoredObject {
+interface StoredVersion {
+  versionId: string;
   bytes: Buffer;
   contentType: string;
   etag: string;
+  isDeleteMarker: boolean;
 }
 
 export class FakeMaterialStorage implements MaterialStorageAdapter {
-  private readonly objects = new Map<string, StoredObject>();
+  private readonly versions = new Map<string, StoredVersion[]>();
   public injectFailure: { op: string; error: Error } | null = null;
 
   private maybeFail(op: string): void {
@@ -22,15 +25,30 @@ export class FakeMaterialStorage implements MaterialStorageAdapter {
     }
   }
 
+  private getLatest(key: string): StoredVersion | null {
+    const list = this.versions.get(key);
+    if (!list || list.length === 0) return null;
+    return list[list.length - 1];
+  }
+
   async putObject(
     key: string,
     bytes: Buffer,
     contentType = "application/pdf"
-  ): Promise<{ etag: string }> {
+  ): Promise<{ etag: string; versionId: string }> {
     this.maybeFail("putObject");
     const etag = crypto.createHash("md5").update(bytes).digest("hex");
-    this.objects.set(key, { bytes: Buffer.from(bytes), contentType, etag });
-    return { etag };
+    const versionId = `v_${crypto.randomUUID().slice(0, 12)}`;
+    const list = this.versions.get(key) ?? [];
+    list.push({
+      versionId,
+      bytes: Buffer.from(bytes),
+      contentType,
+      etag,
+      isDeleteMarker: false,
+    });
+    this.versions.set(key, list);
+    return { etag, versionId };
   }
 
   async createSignedPut(params: {
@@ -44,7 +62,7 @@ export class FakeMaterialStorage implements MaterialStorageAdapter {
       Date.now() + params.ttlSeconds * 1000
     ).toISOString();
     return {
-      url: `https://fake-r2.local/put/${encodeURIComponent(params.key)}`,
+      url: `https://fake-b2.local/put/${encodeURIComponent(params.key)}`,
       headers: {
         "Content-Type": params.contentType,
         "Content-Length": String(params.contentLength),
@@ -63,61 +81,135 @@ export class FakeMaterialStorage implements MaterialStorageAdapter {
       Date.now() + params.ttlSeconds * 1000
     ).toISOString();
     return {
-      url: `https://fake-r2.local/get/${encodeURIComponent(params.key)}?filename=${encodeURIComponent(params.downloadFilename)}`,
+      url: `https://fake-b2.local/get/${encodeURIComponent(params.key)}?filename=${encodeURIComponent(params.downloadFilename)}`,
       expiresAtIso,
     };
   }
 
   async headObject(key: string): Promise<StorageObjectHead | null> {
     this.maybeFail("headObject");
-    const obj = this.objects.get(key);
-    if (!obj) return null;
+    const latest = this.getLatest(key);
+    if (!latest || latest.isDeleteMarker) return null;
     return {
-      contentLength: obj.bytes.byteLength,
-      contentType: obj.contentType,
-      etag: obj.etag,
+      contentLength: latest.bytes.byteLength,
+      contentType: latest.contentType,
+      etag: latest.etag,
+      versionId: latest.versionId,
     };
   }
 
   async readBoundedBytes(key: string, maxBytes: number): Promise<Buffer> {
     this.maybeFail("readBoundedBytes");
-    const obj = this.objects.get(key);
-    if (!obj) throw new Error("Object not found");
-    if (obj.bytes.byteLength > maxBytes) {
+    const latest = this.getLatest(key);
+    if (!latest || latest.isDeleteMarker) {
+      throw new Error("Object not found");
+    }
+    if (latest.bytes.byteLength > maxBytes) {
       throw new Error("Object exceeds bounded read limit");
     }
-    return Buffer.from(obj.bytes);
+    return Buffer.from(latest.bytes);
   }
 
   async copyImmutable(
     sourceKey: string,
     destKey: string,
     expectedSourceEtag: string
-  ): Promise<{ etag: string }> {
+  ): Promise<{ etag: string; versionId: string }> {
     this.maybeFail("copyImmutable");
-    if (this.objects.has(destKey)) {
+    const existingDest = this.getLatest(destKey);
+    if (existingDest && !existingDest.isDeleteMarker) {
       throw new Error("Destination object already exists");
     }
-    const src = this.objects.get(sourceKey);
-    if (!src) throw new Error("Source object not found");
+    const src = this.getLatest(sourceKey);
+    if (!src || src.isDeleteMarker) {
+      throw new Error("Source object not found");
+    }
     if (src.etag !== expectedSourceEtag) {
       throw new Error("Source ETag mismatch");
     }
-    this.objects.set(destKey, {
+    const versionId = `v_${crypto.randomUUID().slice(0, 12)}`;
+    const list = this.versions.get(destKey) ?? [];
+    list.push({
+      versionId,
       bytes: Buffer.from(src.bytes),
       contentType: src.contentType,
       etag: src.etag,
+      isDeleteMarker: false,
     });
-    return { etag: src.etag };
+    this.versions.set(destKey, list);
+    return { etag: src.etag, versionId };
   }
 
+  /**
+   * Simulates S3/B2 unversioned delete: appends a delete marker while preserving prior versions!
+   */
   async deleteObject(key: string): Promise<void> {
     this.maybeFail("deleteObject");
-    this.objects.delete(key);
+    const list = this.versions.get(key);
+    if (!list || list.length === 0) return;
+    list.push({
+      versionId: `dm_${crypto.randomUUID().slice(0, 12)}`,
+      bytes: Buffer.alloc(0),
+      contentType: "",
+      etag: "",
+      isDeleteMarker: true,
+    });
   }
 
   async verifyAbsent(key: string): Promise<boolean> {
     this.maybeFail("verifyAbsent");
-    return !this.objects.has(key);
+    const latest = this.getLatest(key);
+    return !latest || latest.isDeleteMarker;
+  }
+
+  async listObjectVersions(
+    prefix: string,
+    options?: { exactKey?: string }
+  ): Promise<StorageObjectVersion[]> {
+    this.maybeFail("listObjectVersions");
+    const out: StorageObjectVersion[] = [];
+    for (const [key, list] of this.versions.entries()) {
+      if (options?.exactKey ? key !== options.exactKey : !key.startsWith(prefix)) {
+        continue;
+      }
+      list.forEach((v, idx) => {
+        out.push({
+          key,
+          versionId: v.versionId,
+          isLatest: idx === list.length - 1,
+          isDeleteMarker: v.isDeleteMarker,
+          size: v.isDeleteMarker ? undefined : v.bytes.byteLength,
+        });
+      });
+    }
+    return out;
+  }
+
+  async deleteObjectVersion(key: string, versionId: string): Promise<void> {
+    this.maybeFail("deleteObjectVersion");
+    const list = this.versions.get(key);
+    if (!list) return;
+    const filtered = list.filter((v) => v.versionId !== versionId);
+    if (filtered.length === 0) {
+      this.versions.delete(key);
+    } else {
+      this.versions.set(key, filtered);
+    }
+  }
+
+  async deleteAllVersionsOfKey(key: string): Promise<{ deletedCount: number }> {
+    const versions = await this.listObjectVersions(key, { exactKey: key });
+    let deletedCount = 0;
+    for (const v of versions) {
+      await this.deleteObjectVersion(v.key, v.versionId);
+      deletedCount++;
+    }
+    return { deletedCount };
+  }
+
+  async verifyAllVersionsAbsent(key: string): Promise<boolean> {
+    this.maybeFail("verifyAllVersionsAbsent");
+    const versions = await this.listObjectVersions(key, { exactKey: key });
+    return versions.length === 0;
   }
 }

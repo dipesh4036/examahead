@@ -13,6 +13,15 @@ export interface StorageObjectHead {
   contentLength: number;
   contentType: string | null;
   etag: string;
+  versionId?: string | null;
+}
+
+export interface StorageObjectVersion {
+  key: string;
+  versionId: string;
+  isLatest: boolean;
+  isDeleteMarker: boolean;
+  size?: number;
 }
 
 export interface MaterialStorageAdapter {
@@ -37,9 +46,20 @@ export interface MaterialStorageAdapter {
     sourceKey: string,
     destKey: string,
     expectedSourceEtag: string
-  ): Promise<{ etag: string }>;
+  ): Promise<{ etag: string; versionId?: string | null }>;
 
   deleteObject(key: string): Promise<void>;
 
   verifyAbsent(key: string): Promise<boolean>;
+
+  listObjectVersions(
+    prefix: string,
+    options?: { exactKey?: string; maxKeys?: number }
+  ): Promise<StorageObjectVersion[]>;
+
+  deleteObjectVersion(key: string, versionId: string): Promise<void>;
+
+  deleteAllVersionsOfKey(key: string): Promise<{ deletedCount: number }>;
+
+  verifyAllVersionsAbsent(key: string): Promise<boolean>;
 }

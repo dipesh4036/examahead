@@ -336,6 +336,8 @@ export async function reserveUploadInDb(params: {
             completedAt: evidence?.completedAt ?? null,
             completedDateIso: evidence?.completedDateIso ?? null,
             isDateOnly: evidence?.isDateOnly ?? true,
+            cancelledOrPostponed:
+              evidence?.state === "CANCELLED" || evidence?.state === "POSTPONED",
           });
           if (
             retention.accessExpiresAt &&
@@ -362,10 +364,11 @@ export async function reserveUploadInDb(params: {
             throw new QuotaExceededError("DAILY_LIMIT_REACHED");
           }
 
+          const declaredBig = BigInt(params.declaredBytes);
           const userUsed = userLedger.activeBytes + userLedger.pendingBytes;
           if (
-            userUsed + params.declaredBytes >
-            MATERIALS_POLICY.maxActiveBytesPerUser
+            userUsed + declaredBig >
+            BigInt(MATERIALS_POLICY.maxActiveBytesPerUser)
           ) {
             throw new QuotaExceededError("USER_STORAGE_QUOTA_EXCEEDED");
           }
@@ -375,8 +378,8 @@ export async function reserveUploadInDb(params: {
             globalLedger.pendingBytes +
             globalLedger.deletingBytes;
           if (
-            globalUsed + params.declaredBytes >
-            MATERIALS_POLICY.maxGlobalBytes
+            globalUsed + declaredBig >
+            BigInt(MATERIALS_POLICY.maxGlobalBytes)
           ) {
             throw new QuotaExceededError("GLOBAL_STORAGE_QUOTA_EXCEEDED");
           }
@@ -412,6 +415,7 @@ export async function reserveUploadInDb(params: {
               scanVerdict: "NOT_SCANNED",
               retentionState: retention.retentionState,
               policyVersion: MATERIALS_POLICY.policyVersion,
+              evidenceRevision: evidence?.revision ?? null,
               accessExpiresAt: retention.accessExpiresAt,
               retentionDeadlineAt: retention.retentionDeadlineAt,
             },

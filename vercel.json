@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/sync-sources",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/cleanup-materials",
+      "schedule": "30 2 * * *"
     }
   ]
 }

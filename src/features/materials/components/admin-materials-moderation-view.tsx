@@ -226,7 +226,7 @@ export function AdminMaterialsModerationView({
           <AlertDescription>
             {gu
               ? `સ્થિતિ — લાઇબ્રેરી: ${enabled ? "ચાલુ" : "બંધ"}, અપલોડ: ${uploadsEnabled ? "ચાલુ" : "બંધ"}, ડાઉનલોડ: ${downloadsEnabled ? "ચાલુ" : "બંધ"}.`
-              : `Feature flags — Library: ${enabled ? "ON" : "OFF"}, Uploads: ${uploadsEnabled ? "ON" : "OFF"}, Downloads: ${downloadsEnabled ? "ON" : "OFF"}. Production flags remain disabled until R2, scanner, and cleanup gates are approved.`}
+              : `Feature flags — Library: ${enabled ? "ON" : "OFF"}, Uploads: ${uploadsEnabled ? "ON" : "OFF"}, Downloads: ${downloadsEnabled ? "ON" : "OFF"}. Production flags remain disabled until Backblaze B2, scanner, and cleanup gates are approved.`}
           </AlertDescription>
         </Alert>
       ) : (

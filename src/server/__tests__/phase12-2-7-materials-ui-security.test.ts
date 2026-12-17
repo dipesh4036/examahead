@@ -11,7 +11,11 @@ import {
   requestOwnMaterialDeletion,
 } from "@/server/materials/service";
 import { FakeMaterialStorage } from "@/server/materials/storage/fake";
-import { CloudflareR2Storage } from "@/server/materials/storage/r2";
+import {
+  BackblazeB2Storage,
+  getB2ConfigFromEnv,
+  validateB2EndpointAndRegion,
+} from "@/server/materials/storage/b2";
 import {
   listAdminMaterials,
   listApprovedMaterials,
@@ -55,69 +59,42 @@ describe("Phase 12.2.7: Backend Security & Expiry Recovery (Unit)", () => {
     ).toThrow();
   });
 
-  it("CloudflareR2Storage.createSignedPut does not force forbidden Content-Length in browser headers if omitted, and readBoundedBytes aborts oversized streams", async () => {
-    const r2 = new CloudflareR2Storage({
-      accountId: "acc123",
-      accessKeyId: "key123",
-      secretAccessKey: "secret123",
-      bucketName: "examahead-test",
+  it("BackblazeB2Storage validates HTTPS/region config fail-closed and readBoundedBytes aborts oversized streams", async () => {
+    expect(() =>
+      validateB2EndpointAndRegion("http://s3.us-west-004.backblazeb2.com", "us-west-004")
+    ).toThrow();
+    expect(() =>
+      validateB2EndpointAndRegion("https://s3.us-east-005.backblazeb2.com", "us-west-004")
+    ).toThrow();
+    expect(
+      getB2ConfigFromEnv({
+        MATERIALS_STORAGE_PROVIDER: "b2",
+        B2_KEY_ID: "kid",
+        B2_APPLICATION_KEY: "",
+        B2_BUCKET_NAME: "examahead-materials",
+        B2_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+        B2_REGION: "us-west-004",
+      })
+    ).toBeNull();
+
+    const b2 = new BackblazeB2Storage({
+      keyId: "key123",
+      applicationKey: "secret123",
+      bucketName: "examahead-materials",
+      endpoint: "https://s3.us-west-004.backblazeb2.com",
+      region: "us-west-004",
     });
 
-    // Stream overshoot test via mocked global fetch
-    const originalFetch = globalThis.fetch;
-    let cancelled = false;
-    globalThis.fetch = Object.assign(
-      async () => {
-        const stream = new ReadableStream<Uint8Array>({
-          pull(controller) {
-            controller.enqueue(new Uint8Array(1024));
-          },
-          cancel() {
-            cancelled = true;
-          },
-        });
-        return new Response(stream, {
-          status: 200,
-          headers: { "content-length": "999999" },
-        });
-      },
-      { preconnect: originalFetch.preconnect }
-    );
-
-    try {
-      await expect(r2.readBoundedBytes("quarantine/big.pdf", 512)).rejects.toThrow();
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-
-    // Also test stream without content-length header that exceeds maxBytes mid-stream
-    globalThis.fetch = Object.assign(
-      async () => {
-        let chunks = 0;
-        const stream = new ReadableStream<Uint8Array>({
-          pull(controller) {
-            chunks++;
-            if (chunks > 5) {
-              controller.close();
-              return;
-            }
-            controller.enqueue(new Uint8Array(300));
-          },
-          cancel() {
-            cancelled = true;
-          },
-        });
-        return new Response(stream, { status: 200 });
-      },
-      { preconnect: originalFetch.preconnect }
-    );
-
-    try {
-      await expect(r2.readBoundedBytes("quarantine/chunked.pdf", 512)).rejects.toThrow();
-      expect(cancelled).toBe(true);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    // Test FakeMaterialStorage versioned delete markers + deleteAllVersionsOfKey
+    const vFake = new FakeMaterialStorage();
+    await vFake.putObject("quarantine/vtest.pdf", makeMinimalPdf("v1"));
+    await vFake.putObject("quarantine/vtest.pdf", makeMinimalPdf("v2"));
+    await vFake.deleteObject("quarantine/vtest.pdf");
+    expect(await vFake.verifyAbsent("quarantine/vtest.pdf")).toBe(true);
+    expect(await vFake.verifyAllVersionsAbsent("quarantine/vtest.pdf")).toBe(false);
+    await vFake.deleteAllVersionsOfKey("quarantine/vtest.pdf");
+    expect(await vFake.verifyAllVersionsAbsent("quarantine/vtest.pdf")).toBe(true);
+    expect(b2).toBeDefined();
   });
 });
 

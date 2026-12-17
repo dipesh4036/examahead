@@ -783,22 +783,29 @@ model CommunityMaterial {
   category            MaterialCategory
   language            MaterialLanguage
   declaredBytes       Int
-  actualBytes         Int?
-  sha256              String?
-  storageKey          String                 @unique
-  mimeType            String                 @default("application/pdf")
-  status              MaterialStatus         @default(RESERVED)
-  scanVerdict         MaterialScanVerdict    @default(NOT_SCANNED)
-  retentionState      MaterialRetentionState @default(ACTIVE)
-  policyVersion       String                 @default("v1")
-  moderationReasonCode String?
-  moderatedAt         DateTime?
-  accessExpiresAt     DateTime?
-  retentionDeadlineAt DateTime
-  cleanupStatus       String?
-  cleanupAttempts     Int                    @default(0)
-  cleanupNextRetryAt  DateTime?
-  version             Int                    @default(1)
+  actualBytes             Int?
+  sha256                  String?
+  storageKey              String                 @unique
+  sealedVersionId         String?
+  mimeType                String                 @default("application/pdf")
+  status                  MaterialStatus         @default(RESERVED)
+  scanVerdict             MaterialScanVerdict    @default(NOT_SCANNED)
+  scannedAt               DateTime?
+  scannerEngine           String?
+  scannerSignatureVersion String?
+  scannedSha256           String?
+  retentionState          MaterialRetentionState @default(ACTIVE)
+  policyVersion           String                 @default("v1")
+  evidenceRevision        Int?
+  moderationReasonCode    String?
+  moderatedAt             DateTime?
+  accessExpiresAt         DateTime?
+  retentionDeadlineAt     DateTime
+  cleanupStatus           String?
+  cleanupAttempts         Int                    @default(0)
+  cleanupNextRetryAt      DateTime?
+  purgedAt                DateTime?
+  version                 Int                    @default(1)
   createdAt           DateTime               @default(now())
   updatedAt           DateTime               @updatedAt
 
@@ -822,6 +829,7 @@ model MaterialUploadReservation {
   examId                String
   stageId               String?
   stagingKey            String           @unique
+  stagingVersionId      String?
   reservedSealedKey     String?          @unique
   declaredBytes         Int
   actualBytes           Int?
@@ -875,25 +883,33 @@ model MaterialModerationEvent {
 }
 
 model MaterialQuotaLedger {
-  id            String   @id
-  activeBytes   Int      @default(0)
-  pendingBytes  Int      @default(0)
-  deletingBytes Int      @default(0)
-  dailyAttempts Int      @default(0)
-  dailyIstDate  String?
-  updatedAt     DateTime @updatedAt
+  id                 String   @id
+  activeBytes        BigInt   @default(0)
+  pendingBytes       BigInt   @default(0)
+  deletingBytes      BigInt   @default(0)
+  dailyAttempts      Int      @default(0)
+  dailyDownloads     Int      @default(0)
+  dailyEgressBytes   BigInt   @default(0)
+  monthlyEgressBytes BigInt   @default(0)
+  dailyIstDate       String?
+  monthlyIstMonth    String?
+  updatedAt          DateTime @updatedAt
 }
 
 model ExamCompletionEvidence {
   id               String    @id @default(cuid())
   examId           String
   stageId          String?
+  authority        String?
+  evidenceType     String    @default("OFFICIAL_NOTICE")
+  state            String    @default("CONFIRMED")
   completedAt      DateTime?
   completedDateIso String?
   isDateOnly       Boolean   @default(true)
   sourceUrl        String
   reviewerId       String?
   revision         Int       @default(1)
+  observedAt       DateTime  @default(now())
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -902,4 +918,48 @@ model ExamCompletionEvidence {
   reviewer User?      @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
 
   @@index([examId, stageId])
+}
+
+model MaterialCleanupJob {
+  id             String    @id @default(cuid())
+  materialId     String?
+  reservationId  String?
+  storageKey     String
+  versionId      String?
+  purpose        String
+  bytes          BigInt    @default(0)
+  ownerLedgerId  String?
+  status         String    @default("PENDING")
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  attempts       Int       @default(0)
+  nextRetryAt    DateTime  @default(now())
+  lastErrorCode  String?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, nextRetryAt])
+  @@index([materialId])
+  @@index([storageKey])
+}
+
+model MaterialScanJob {
+  id              String    @id @default(cuid())
+  materialId      String
+  storageKey      String
+  sealedVersionId String?
+  expectedSha256  String
+  status          String    @default("PENDING")
+  leaseOwner      String?
+  leaseExpiresAt  DateTime?
+  attempts        Int       @default(0)
+  nextRetryAt     DateTime  @default(now())
+  lastErrorCode   String?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, nextRetryAt])
+  @@index([materialId])
 }
