@@ -41,12 +41,6 @@ export const SEMANTIC_TOKENS = {
     secondaryMeta: "#506B65",
     accent: "#E3F0ED",
     accentForeground: "#145D56",
-    /** @deprecated Phase 12.2.2 alias mapped to Deep Teal until consumer cleanup in 12.2.4–12.2.8 */
-    brass: "#145D56",
-    /** @deprecated Phase 12.2.2 alias */
-    brassForeground: "#FFFFFF",
-    /** @deprecated Phase 12.2.2 alias */
-    brassText: "#145D56",
     link: "#145D56",
     border: "#DCE5E2",
     borderSubtle: "#E7EEEC",
@@ -107,12 +101,6 @@ export const SEMANTIC_TOKENS = {
     secondaryMeta: "#A9C0B9",
     accent: "#203C35",
     accentForeground: "#80D5C3",
-    /** @deprecated Phase 12.2.2 alias mapped to Deep Teal until consumer cleanup in 12.2.4–12.2.8 */
-    brass: "#80D5C3",
-    /** @deprecated Phase 12.2.2 alias */
-    brassForeground: "#102320",
-    /** @deprecated Phase 12.2.2 alias */
-    brassText: "#80D5C3",
     link: "#80D5C3",
     border: "#304641",
     borderSubtle: "#243732",

@@ -35,7 +35,7 @@ export function StepwellArchMotif({
       {/* Inner sanctum arch */}
       <path
         d="M72 112V64C72 50.7452 82.7452 40 96 40H144C157.255 40 168 50.7452 168 64V112"
-        className="stroke-brass"
+        className="stroke-primary"
         strokeWidth="1.25"
         strokeOpacity="0.55"
       />
@@ -48,7 +48,7 @@ export function StepwellArchMotif({
       {/* Central axis tick */}
       <path
         d="M120 40V112"
-        className="stroke-brass"
+        className="stroke-primary"
         strokeWidth="1"
         strokeOpacity="0.4"
         strokeDasharray="2 4"

@@ -259,7 +259,7 @@ export function ApplicationsView({
         role="note"
         className="flex items-start gap-2.5 rounded-md border border-dashed border-border bg-card px-4 py-3 text-xs text-muted-foreground"
       >
-        <Info className="mt-0.5 size-4 shrink-0 text-brass-text" aria-hidden="true" />
+        <Info className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />
         <span>
           Personal stage and notes are saved to your ExamAhead account. Always verify official board status on the recruitment portal.
         </span>
@@ -455,7 +455,7 @@ export function ApplicationsView({
                     {hub ? (
                       <Link
                         href={`/exams/${hub.slug}`}
-                        className="text-xs font-medium text-brass-text hover:underline"
+                        className="text-xs font-medium text-link hover:underline"
                       >
                         Open Exam Hub
                       </Link>
@@ -527,7 +527,7 @@ export function ApplicationsView({
                           {hub ? (
                             <Link
                               href={`/exams/${hub.slug}`}
-                              className="text-[11px] font-medium text-brass-text hover:underline"
+                              className="text-[11px] font-medium text-link hover:underline"
                             >
                               Open Exam Hub
                             </Link>
@@ -742,7 +742,7 @@ export function ApplicationsView({
                           <button
                             type="button"
                             onClick={() => setHistoryApp(app)}
-                            className="inline-flex min-h-11 items-center rounded px-1.5 text-xs font-medium text-brass-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8"
+                            className="inline-flex min-h-11 items-center rounded px-1.5 text-xs font-medium text-link transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50 sm:min-h-8"
                           >
                             History (<span className="font-mono tabular-nums">{app.history.length}</span>)
                           </button>

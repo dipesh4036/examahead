@@ -15,12 +15,12 @@ export interface CalendarMilestone {
 
 const CATEGORY_STYLE: Record<
   CalendarMilestone["category"],
-  { label: string; variant: "success" | "warning" | "info" | "brass" }
+  { label: string; variant: "success" | "warning" | "info" | "teal" }
 > = {
   application: { label: "Application", variant: "success" },
   fee: { label: "Fee", variant: "warning" },
   exam: { label: "Exam", variant: "info" },
-  admit_card: { label: "Admit card", variant: "brass" },
+  admit_card: { label: "Admit card", variant: "teal" },
 };
 
 export function ExamCalendarList({

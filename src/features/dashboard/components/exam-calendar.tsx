@@ -19,7 +19,7 @@ const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const CATEGORY_DOT: Record<CalendarEventItem["category"], string> = {
   exam: "bg-primary",
   application: "bg-success-foreground",
-  admit_card: "bg-brass",
+  admit_card: "bg-primary",
   fee: "bg-warning-foreground",
 };
 
@@ -173,7 +173,7 @@ export function ExamCalendar({
                   isSelected
                     ? "border-primary bg-primary font-semibold text-primary-foreground"
                     : isToday
-                      ? "border-brass bg-accent/60 font-semibold text-foreground"
+                      ? "border-primary bg-accent/60 font-semibold text-foreground"
                       : "border-transparent text-foreground hover:bg-hover"
                 )}
               >

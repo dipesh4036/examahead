@@ -50,7 +50,7 @@ export function ExamAheadLogo({
       ? "#F5F3E8"
       : isDark
         ? "#C8B07A"
-        : "var(--brass)";
+        : "var(--primary)";
 
   const wordmarkClass = isMonoDark
     ? "text-[#202B23]"

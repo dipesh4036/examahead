@@ -33,7 +33,7 @@ export function ExamCard({
     <Card className={cn("flex flex-col", className)}>
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge variant="brass">
+          <Badge variant="teal">
             <Calendar aria-hidden="true" />
             <span>{stageLabel}</span>
           </Badge>

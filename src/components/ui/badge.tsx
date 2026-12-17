@@ -19,9 +19,6 @@ const badgeVariants = cva(
           "border-danger-foreground/20 bg-danger text-danger-foreground",
         teal:
           "border-primary/25 bg-accent text-accent-foreground",
-        /** @deprecated Phase 12.2.2 alias mapped to Deep Teal */
-        brass:
-          "border-primary/25 bg-accent text-accent-foreground",
         outline:
           "border-border bg-transparent text-foreground",
       },

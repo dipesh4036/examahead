@@ -454,7 +454,7 @@ export function UpdatesFeedView({
                       href={item.officialPdfUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                      className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                     >
                       <FileText className="size-3.5" aria-hidden="true" />
                       <span>Official PDF</span>

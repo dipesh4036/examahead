@@ -63,8 +63,6 @@ describe("Phase 12.2.2 Deep Teal design token sync & WCAG 2.2 AA contrast", () =
         ["--brand-gradient-foreground", tokens.brandGradientForeground],
         ["--muted-foreground", tokens.mutedForeground],
         ["--secondary-meta", tokens.secondaryMeta],
-        ["--brass", tokens.brass],
-        ["--brass-text", tokens.brassText],
         ["--link", tokens.link],
         ["--border", tokens.border],
         ["--control-border", tokens.controlBorder],
@@ -100,8 +98,6 @@ describe("Phase 12.2.2 Deep Teal design token sync & WCAG 2.2 AA contrast", () =
       expect(contrastRatio(t.brandGradientForeground, t.brandGradientEnd)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.secondaryMeta, t.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.secondaryMeta, t.card)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(t.brassText, t.background)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(t.brassText, t.card)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.link, t.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.successForeground, t.success)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.warningForeground, t.warning)).toBeGreaterThanOrEqual(4.5);

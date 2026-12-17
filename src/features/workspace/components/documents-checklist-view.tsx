@@ -87,7 +87,7 @@ export function DocumentsChecklistView() {
         role="note"
         className="flex items-start gap-2.5 rounded-md border border-dashed border-border bg-card px-4 py-3 text-xs text-muted-foreground"
       >
-        <Info className="mt-0.5 size-4 shrink-0 text-brass-text" aria-hidden="true" />
+        <Info className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />
         <span>
           Personal preparation checklist only. Certificate validity periods (such as EWS or Non-Creamy Layer financial-year cut-offs) vary by advertisement. ExamAhead does not assume universal validity dates or store file uploads.
         </span>

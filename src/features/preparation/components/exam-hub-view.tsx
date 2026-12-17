@@ -76,7 +76,7 @@ export function ExamHubView({
             <span>Back to all exams</span>
           </Link>
           {hub.daysRemaining !== null ? (
-            <Badge variant="brass">{hub.daysRemaining}d to exam</Badge>
+            <Badge variant="teal">{hub.daysRemaining}d to exam</Badge>
           ) : null}
         </div>
 
@@ -265,7 +265,7 @@ export function ExamHubView({
             </h2>
             <Link
               href="/preparation/papers"
-              className="text-xs font-medium text-brass-text hover:underline"
+              className="text-xs font-medium text-link hover:underline"
             >
               All papers
             </Link>
@@ -293,7 +293,7 @@ export function ExamHubView({
                     href={pap.officialPaperUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-brass-text hover:underline"
+                    className="inline-flex items-center gap-1 font-medium text-link hover:underline"
                   >
                     <span>Portal</span>
                     <ExternalLink className="size-3" aria-hidden="true" />

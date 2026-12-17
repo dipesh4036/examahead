@@ -134,7 +134,7 @@ export function ProfileView() {
         role="note"
         className="flex items-start gap-2.5 rounded-md border border-dashed border-border bg-card px-4 py-3 text-xs text-muted-foreground"
       >
-        <Info className="mt-0.5 size-4 shrink-0 text-brass-text" aria-hidden="true" />
+        <Info className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />
         <span>
           ExamAhead never collects Aadhaar numbers, document scans, or bank details for eligibility matching.
         </span>

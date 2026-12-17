@@ -148,7 +148,7 @@ export function JobCard({
           onClick={(e) => {
             if (officialPdfHref.startsWith("#")) e.preventDefault();
           }}
-          className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <FileText className="size-4" aria-hidden="true" />
           <span>Official PDF</span>

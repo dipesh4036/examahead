@@ -61,7 +61,7 @@ export function NotificationItem({
           onClick={(e) => {
             if (officialHref.startsWith("#")) e.preventDefault();
           }}
-          className="inline-flex items-center gap-1 font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+          className="inline-flex items-center gap-1 font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         >
           <span>Official notice</span>
           <ExternalLink className="size-3.5" aria-hidden="true" />

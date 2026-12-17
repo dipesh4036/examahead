@@ -379,7 +379,7 @@ export function OnboardingWizard({
         <aside className="hidden flex-col justify-between gap-6 rounded-xl border border-border bg-card p-6 lg:col-span-4 lg:flex">
           <div className="flex flex-col gap-5">
             <div>
-              <Badge variant="brass" className="mb-2">
+              <Badge variant="teal" className="mb-2">
                 Step <span className="font-mono tabular-nums">{step + 1}</span> /{" "}
                 <span className="font-mono tabular-nums">{STEPS.length}</span>
               </Badge>
@@ -445,7 +445,7 @@ export function OnboardingWizard({
               <h1 className="font-serif text-2xl font-normal text-foreground">
                 {t.heading}
               </h1>
-              <Badge variant="brass">
+              <Badge variant="teal">
                 <span className="font-mono tabular-nums">
                   {step + 1}/{STEPS.length}
                 </span>
@@ -958,7 +958,7 @@ export function OnboardingWizard({
                   <button
                     type="button"
                     onClick={() => setStep(0)}
-                    className="min-h-10 rounded px-2 text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-10 rounded px-2 text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {t.edit}
                   </button>
@@ -976,7 +976,7 @@ export function OnboardingWizard({
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="min-h-10 rounded px-2 text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-10 rounded px-2 text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {t.edit}
                   </button>
@@ -995,7 +995,7 @@ export function OnboardingWizard({
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="min-h-10 rounded px-2 text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-10 rounded px-2 text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {t.edit}
                   </button>
@@ -1014,7 +1014,7 @@ export function OnboardingWizard({
                   <button
                     type="button"
                     onClick={() => setStep(3)}
-                    className="min-h-10 rounded px-2 text-xs font-medium text-brass-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-10 rounded px-2 text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {t.edit}
                   </button>

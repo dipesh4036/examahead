@@ -149,7 +149,7 @@ export function PreparationOverviewView({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="neutral">{hub.authorityShort}</Badge>
                       {isApplied ? <Badge variant="success">Applied</Badge> : null}
-                      {isTracked ? <Badge variant="brass">Tracked</Badge> : null}
+                      {isTracked ? <Badge variant="teal">Tracked</Badge> : null}
                       {hub.daysRemaining !== null ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground tabular-nums">
                           <Clock className="size-3.5 text-primary" aria-hidden="true" />

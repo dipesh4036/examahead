@@ -631,7 +631,7 @@ export function JobDetailsView({
                 </span>
                 <Link
                   href="/preparation"
-                  className="font-medium text-brass-text hover:underline"
+                  className="font-medium text-link hover:underline"
                 >
                   Open prep library
                 </Link>

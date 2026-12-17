@@ -141,7 +141,7 @@ const COPY = {
 
 const PALETTE_SWATCHES = [
   { name: "Forest Primary", hex: "#263C30", cls: "bg-primary text-primary-foreground" },
-  { name: "Brass Accent", hex: "#B59B62", cls: "bg-brass text-brass-foreground" },
+  { name: "Brass Accent", hex: "#B59B62", cls: "bg-primary text-primary-foreground" },
   { name: "Ivory Ground", hex: "#F5F3E8", cls: "bg-background text-foreground border border-border" },
   { name: "Elevated Card", hex: "#FBF9F1", cls: "bg-card text-card-foreground border border-border" },
   { name: "Muted Sage", hex: "#D4D9CC", cls: "bg-muted text-foreground" },
@@ -375,7 +375,7 @@ export function DesignSystemPreview() {
             role="note"
             className="flex items-start gap-2.5 rounded-md border border-dashed border-border bg-card px-4 py-3 text-xs text-muted-foreground"
           >
-            <Info className="mt-0.5 size-4 shrink-0 text-brass-text" aria-hidden="true" />
+            <Info className="mt-0.5 size-4 shrink-0 text-link" aria-hidden="true" />
             <span>{t.mockBanner}</span>
           </div>
 

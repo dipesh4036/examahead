@@ -241,7 +241,7 @@ export function UpdateDetailsView({
               href={update.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-brass-text hover:underline"
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-link hover:underline"
             >
               <span>Visit {update.authorityShort} Portal</span>
               <ExternalLink className="size-3.5" aria-hidden="true" />

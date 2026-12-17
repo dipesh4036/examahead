@@ -184,7 +184,7 @@ export function NotificationsView() {
                     >
                       <div className="flex min-w-0 flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={item.unread ? "brass" : "neutral"}>
+                          <Badge variant={item.unread ? "teal" : "neutral"}>
                             {locale === "gu" ? meta.labelGu : meta.label}
                           </Badge>
                           <span className="font-mono text-xs text-muted-foreground tabular-nums">
