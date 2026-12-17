@@ -3,7 +3,7 @@
 import * as React from "react";
 import { CheckCircle2, Info, Plus, Trash2 } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormField, Input } from "@/components/ui/input";

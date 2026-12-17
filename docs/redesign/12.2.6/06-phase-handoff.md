@@ -9,6 +9,7 @@
 - `src/server/repositories/materials-repository.ts`
 - `src/app/api/materials/**`, `src/app/api/admin/materials/**`
 - `src/server/__tests__/phase12-2-6-materials.test.ts`, `docs/redesign/12.2.6/*`
+- Phase 12.2.5 closure fixes within 12.2.6: ReUI `Badge`/`Alert` consolidation (`src/components/reui/badge.tsx`, `src/components/shared/state-panels.tsx`, removed `src/components/ui/badge.tsx`), keyset pagination in `src/server/repositories/dashboard-repository.ts`, and `active:`/`disabled:` state fixes in `dashboard-view.tsx`, `job-listing-card.tsx`, `exam-calendar-view.tsx`, and `updates-feed-view.tsx`.
 
 ## Next Phase
 **Phase 12.2.7 — Anonymous Upload, Materials Library & Moderation UI** (ReUI + Deep Teal + mandatory skills).

@@ -9,7 +9,7 @@ import {
   EligibilityBadge,
   RecruitmentStatusBadge,
 } from "@/components/shared/status-badges";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import type { DashboardLocale } from "@/features/dashboard/types";
 import type { Recruitment } from "@/features/jobs/types";
@@ -119,7 +119,7 @@ export function JobListingCard({
         <Link
           href={`/jobs/${job.slug}`}
           className={cn(
-            "text-base font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm",
+            "text-base font-semibold text-foreground hover:text-primary hover:underline active:opacity-80 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm",
             locale === "gu" ? "leading-[1.7]" : "leading-snug",
           )}
         >

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import type {
   ExamHub,

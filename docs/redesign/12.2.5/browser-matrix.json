@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T17:35:32.261Z",
+  "generatedAt": "2026-12-17T17:49:22.457Z",
   "results": [
     {
       "name": "dashboard-1440-light",
@@ -10,7 +10,7 @@
       "auth": true,
       "url": "/dashboard",
       "overflow": false,
-      "lcpMs": 140,
+      "lcpMs": 200,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -24,7 +24,7 @@
       "auth": true,
       "url": "/dashboard",
       "overflow": false,
-      "lcpMs": 60,
+      "lcpMs": 64,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -38,7 +38,7 @@
       "auth": true,
       "url": "/dashboard",
       "overflow": false,
-      "lcpMs": 64,
+      "lcpMs": 68,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -66,7 +66,7 @@
       "auth": false,
       "url": "/jobs",
       "overflow": false,
-      "lcpMs": 56,
+      "lcpMs": 72,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -80,7 +80,7 @@
       "auth": false,
       "url": "/updates",
       "overflow": false,
-      "lcpMs": 64,
+      "lcpMs": 100,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -94,7 +94,7 @@
       "auth": false,
       "url": "/exams/calendar",
       "overflow": false,
-      "lcpMs": 68,
+      "lcpMs": 52,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []

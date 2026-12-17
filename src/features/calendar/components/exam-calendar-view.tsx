@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
 import { EmptyState } from "@/components/shared/state-panels";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -224,9 +224,9 @@ export function ExamCalendarView({
             type="button"
             variant="outline"
             size="sm"
-            className="min-h-10 gap-1.5 sm:min-h-9"
+            className="min-h-10 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50 sm:min-h-9"
             onClick={handleExportScope}
-            disabled={sortedEvents.length === 0}
+            disabled={visibleInScopeCount === 0}
           >
             <Download className="size-4" aria-hidden="true" />
             <span>
@@ -366,7 +366,7 @@ export function ExamCalendarView({
                     aria-pressed={desktopActive}
                     onClick={() => updateState({ view: mode })}
                     className={cn(
-                      "min-h-9 cursor-pointer rounded-sm px-3 text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
+                      "min-h-9 cursor-pointer rounded-sm px-3 text-xs font-medium capitalize transition-colors active:opacity-90 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8",
                       mobileActive
                         ? "bg-primary text-primary-foreground md:bg-transparent md:text-muted-foreground"
                         : "text-muted-foreground hover:text-foreground",

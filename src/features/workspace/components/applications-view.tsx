@@ -17,7 +17,7 @@ import {
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
 import { RecruitmentStatusBadge } from "@/components/shared/status-badges";
 import { EmptyState } from "@/components/shared/state-panels";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

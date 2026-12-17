@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Bookmark, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EmptyState, ErrorState } from "@/components/shared/state-panels";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import type { RankedNewRecruitment } from "@/features/dashboard/utils/home-feed";

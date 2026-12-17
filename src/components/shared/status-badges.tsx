@@ -9,7 +9,7 @@ import {
   Info,
   XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { cn } from "@/lib/utils";
 
 export type EligibilityState = "eligible" | "not_eligible" | "needs_verification";

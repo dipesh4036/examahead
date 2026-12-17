@@ -4,7 +4,7 @@ import * as React from "react";
 import { Check, Info } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
 import { EmptyState } from "@/components/shared/state-panels";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

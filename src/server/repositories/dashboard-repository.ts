@@ -150,9 +150,17 @@ export async function getDashboardHomeFeeds(
     })),
   };
 
-  const [newDatedRes, newDiscoveredRes, closingDatesRes, updatesRes, eventsRes, syncRes] =
-    await Promise.allSettled([
-      prisma.recruitment.findMany({
+  const batchSize = 25;
+  const maxPages = 8;
+
+  async function fetchDatedNewCandidates() {
+    const collected: HomeFeedRecruitmentCandidate[] = [];
+    let lastIso: string | null = null;
+    let lastId: string | null = null;
+    for (let page = 0; page < maxPages && collected.length < 15; page++) {
+      const rows: Prisma.RecruitmentGetPayload<{
+        select: typeof RECRUITMENT_CARD_SELECT;
+      }>[] = await prisma.recruitment.findMany({
         where: {
           ...baseWhere,
           publishedAtIso: { not: null },
@@ -160,12 +168,45 @@ export async function getDashboardHomeFeeds(
             { status: null },
             { status: { notIn: ["closed", "cancelled", "postponed"] } },
           ],
+          ...(lastIso !== null && lastId !== null
+            ? {
+                AND: [
+                  {
+                    OR: [
+                      { publishedAtIso: { lt: lastIso } },
+                      { publishedAtIso: lastIso, id: { gt: lastId } },
+                    ],
+                  },
+                ],
+              }
+            : {}),
         },
         select: RECRUITMENT_CARD_SELECT,
         orderBy: [{ publishedAtIso: "desc" }, { id: "asc" }],
-        take: 60,
-      }),
-      prisma.recruitment.findMany({
+        take: batchSize,
+      });
+      if (rows.length === 0) break;
+      for (const r of rows) {
+        if (!isNonRecruitmentNoticeTitle(r.title)) {
+          collected.push(mapRowToCandidate(r));
+        }
+      }
+      const tail = rows[rows.length - 1];
+      lastIso = tail.publishedAtIso;
+      lastId = tail.id;
+      if (rows.length < batchSize) break;
+    }
+    return collected;
+  }
+
+  async function fetchDiscoveredNewCandidates() {
+    const collected: HomeFeedRecruitmentCandidate[] = [];
+    let lastCreated: Date | null = null;
+    let lastId: string | null = null;
+    for (let page = 0; page < maxPages && collected.length < 15; page++) {
+      const rows: Prisma.RecruitmentGetPayload<{
+        select: typeof RECRUITMENT_CARD_SELECT;
+      }>[] = await prisma.recruitment.findMany({
         where: {
           ...baseWhere,
           publishedAtIso: null,
@@ -173,12 +214,49 @@ export async function getDashboardHomeFeeds(
             { status: null },
             { status: { notIn: ["closed", "cancelled", "postponed"] } },
           ],
+          ...(lastCreated !== null && lastId !== null
+            ? {
+                AND: [
+                  {
+                    OR: [
+                      { createdAt: { lt: lastCreated } },
+                      { createdAt: lastCreated, id: { gt: lastId } },
+                    ],
+                  },
+                ],
+              }
+            : {}),
         },
         select: RECRUITMENT_CARD_SELECT,
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-        take: 60,
-      }),
-      prisma.importantDate.findMany({
+        take: batchSize,
+      });
+      if (rows.length === 0) break;
+      for (const r of rows) {
+        if (!isNonRecruitmentNoticeTitle(r.title)) {
+          collected.push(mapRowToCandidate(r));
+        }
+      }
+      const tail = rows[rows.length - 1];
+      lastCreated = tail.createdAt;
+      lastId = tail.id;
+      if (rows.length < batchSize) break;
+    }
+    return collected;
+  }
+
+  async function fetchClosingSoonCandidates() {
+    const collected: HomeFeedRecruitmentCandidate[] = [];
+    let lastDateIso: string | null = null;
+    let lastRecId: string | null = null;
+    for (let page = 0; page < maxPages && collected.length < 10; page++) {
+      const rows: Array<{
+        dateIso: string | null;
+        recruitmentId: string;
+        recruitment: Prisma.RecruitmentGetPayload<{
+          select: typeof RECRUITMENT_CARD_SELECT;
+        }>;
+      }> = await prisma.importantDate.findMany({
         where: {
           kind: "application_close",
           dateIso: { gte: todayIstIso, lte: plus7IstIso },
@@ -189,13 +267,46 @@ export async function getDashboardHomeFeeds(
               { status: { notIn: ["closed", "cancelled", "postponed", "upcoming"] } },
             ],
           },
+          ...(lastDateIso !== null && lastRecId !== null
+            ? {
+                AND: [
+                  {
+                    OR: [
+                      { dateIso: { gt: lastDateIso } },
+                      { dateIso: lastDateIso, recruitmentId: { gt: lastRecId } },
+                    ],
+                  },
+                ],
+              }
+            : {}),
         },
         select: {
+          dateIso: true,
+          recruitmentId: true,
           recruitment: { select: RECRUITMENT_CARD_SELECT },
         },
         orderBy: [{ dateIso: "asc" }, { recruitmentId: "asc" }],
-        take: 60,
-      }),
+        take: batchSize,
+      });
+      if (rows.length === 0) break;
+      for (const d of rows) {
+        if (!isNonRecruitmentNoticeTitle(d.recruitment.title)) {
+          collected.push(mapRowToCandidate(d.recruitment));
+        }
+      }
+      const tail = rows[rows.length - 1];
+      lastDateIso = tail.dateIso;
+      lastRecId = tail.recruitmentId;
+      if (rows.length < batchSize) break;
+    }
+    return collected;
+  }
+
+  const [newDatedRes, newDiscoveredRes, closingDatesRes, updatesRes, eventsRes, syncRes] =
+    await Promise.allSettled([
+      fetchDatedNewCandidates(),
+      fetchDiscoveredNewCandidates(),
+      fetchClosingSoonCandidates(),
       prisma.recruitmentUpdate.findMany({
         where: { category: { not: "new-recruitment" } },
         select: {
@@ -243,13 +354,10 @@ export async function getDashboardHomeFeeds(
     newDatedRes.status === "fulfilled" ||
     newDiscoveredRes.status === "fulfilled"
   ) {
-    const combined = [
+    const candidates = [
       ...(newDatedRes.status === "fulfilled" ? newDatedRes.value : []),
       ...(newDiscoveredRes.status === "fulfilled" ? newDiscoveredRes.value : []),
     ];
-    const candidates = combined
-      .filter((r) => !isNonRecruitmentNoticeTitle(r.title))
-      .map(mapRowToCandidate);
     const ranked = rankNewRecruitments(candidates, todayIstIso, 5);
     newRecruitments = {
       status: ranked.items.length > 0 ? "ready" : "empty",
@@ -261,11 +369,7 @@ export async function getDashboardHomeFeeds(
 
   let closingSoon: DashboardHomeFeeds["closingSoon"];
   if (closingDatesRes.status === "fulfilled") {
-    const candidates = closingDatesRes.value
-      .map((d) => d.recruitment)
-      .filter((r) => !isNonRecruitmentNoticeTitle(r.title))
-      .map(mapRowToCandidate);
-    const selected = selectClosingSoon(candidates, todayIstIso, 3);
+    const selected = selectClosingSoon(closingDatesRes.value, todayIstIso, 3);
     closingSoon = {
       status: selected.items.length > 0 ? "ready" : "empty",
       ...selected,

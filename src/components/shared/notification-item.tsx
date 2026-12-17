@@ -1,7 +1,7 @@
 import * as React from "react";
 import { AlertTriangle, Bell, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 
 export interface NotificationItemProps {
   typeLabel: string;

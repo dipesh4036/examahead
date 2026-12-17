@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Clock, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { EmptyState } from "@/components/shared/state-panels";
 import { useDashboard } from "@/features/dashboard/context/dashboard-context";
 import type { DeadlineItem } from "@/features/dashboard/types";

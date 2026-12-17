@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PageContainer } from "@/components/layout/primitives";
 import { DataTrustBadge } from "@/components/shared/status-badges";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,

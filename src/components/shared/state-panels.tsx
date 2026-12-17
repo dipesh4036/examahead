@@ -1,6 +1,7 @@
 import * as React from "react";
 import { AlertTriangle, Inbox, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -79,18 +80,20 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <div
-      role="status"
+    <Alert
+      variant="destructive"
       className={cn(
-        "flex flex-col items-start gap-2.5 rounded-lg border border-danger-foreground/25 bg-danger p-5 text-danger-foreground",
+        "flex flex-col items-start gap-2.5 bg-danger p-5 text-danger-foreground",
         className
       )}
     >
-      <div className="flex items-center gap-2 text-sm font-semibold">
+      <AlertTitle className="flex items-center gap-2 text-sm font-semibold">
         <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
         <span>{title}</span>
-      </div>
-      <p className="text-xs leading-relaxed">{description}</p>
+      </AlertTitle>
+      <AlertDescription className="text-xs leading-relaxed text-danger-foreground">
+        {description}
+      </AlertDescription>
       {lastKnownTimestamp ? (
         <p className="font-mono text-xs opacity-90 tabular-nums">
           Last-known sync: {lastKnownTimestamp}
@@ -102,6 +105,6 @@ export function ErrorState({
           <span>Retry sync</span>
         </Button>
       ) : null}
-    </div>
+    </Alert>
   );
 }

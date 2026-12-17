@@ -18,7 +18,7 @@ import {
   EligibilityBadge,
   RecruitmentStatusBadge,
 } from "@/components/shared/status-badges";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,

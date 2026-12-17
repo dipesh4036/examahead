@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { ExamAheadLogo } from "@/components/brand/logo";
 import { useShellCapabilities } from "@/components/layout/shell-capabilities-context";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

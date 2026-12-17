@@ -15,7 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PageContainer, PageHeader } from "@/components/layout/primitives";
 import { EmptyState } from "@/components/shared/state-panels";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -264,7 +264,7 @@ export function UpdatesFeedView({
                   setSearchState({ value: "", syncedFrom: filters.q });
                   updateFilters({ q: "" });
                 }}
-                className="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground active:opacity-80 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>

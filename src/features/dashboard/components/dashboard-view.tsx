@@ -200,7 +200,7 @@ export function DashboardContent({
             <div className="flex flex-col gap-2">
               <Link
                 href="/me/applications"
-                className="flex min-h-10 items-center justify-between rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-10 items-center justify-between rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-hover active:bg-active disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="inline-flex items-center gap-2">
                   <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
