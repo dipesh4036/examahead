@@ -97,6 +97,15 @@ export function PreparationOverviewView({
               <FileText className="size-4" aria-hidden="true" />
               <span>Previous Papers</span>
             </Link>
+            <Link
+              href="/preparation/materials"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+            >
+              <FileText className="size-4" aria-hidden="true" />
+              <span>
+                {locale === "gu" ? "અભ્યાસ સામગ્રી" : "Community Materials"}
+              </span>
+            </Link>
           </div>
         }
       />

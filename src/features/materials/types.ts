@@ -25,6 +25,12 @@ export type MaterialScanVerdictDto =
   | "INFECTED"
   | "SCAN_FAILED";
 
+export type MaterialRetentionStateDto =
+  | "ACTIVE"
+  | "REVIEW_REQUIRED"
+  | "EXPIRY_PENDING"
+  | "EXPIRED";
+
 /**
  * Public student-facing material DTO.
  * Never includes uploaderId, email, original filename, storageKey, sha256, or moderation notes.
@@ -59,4 +65,23 @@ export interface OwnerMaterialDto {
   moderationReasonCode: string | null;
   createdAtIso: string;
   accessExpiresAtIso: string | null;
+}
+
+export interface AdminMaterialDto {
+  id: string;
+  examId: string;
+  examTitle: string;
+  stageId: string | null;
+  title: string;
+  category: MaterialCategoryDto;
+  language: MaterialLanguageDto;
+  byteSize: number;
+  status: MaterialStatusDto;
+  scanVerdict: MaterialScanVerdictDto;
+  retentionState: MaterialRetentionStateDto;
+  moderationReasonCode: string | null;
+  createdAtIso: string;
+  accessExpiresAtIso: string | null;
+  retentionDeadlineAtIso: string;
+  reportCount: number;
 }

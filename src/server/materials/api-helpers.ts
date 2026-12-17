@@ -13,6 +13,7 @@ import {
 
 export const PRIVATE_NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store",
+  "Referrer-Policy": "no-referrer",
 } as const;
 
 export function materialsJson(body: unknown, status = 200) {

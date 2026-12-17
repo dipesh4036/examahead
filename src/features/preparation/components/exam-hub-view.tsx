@@ -105,6 +105,13 @@ export function ExamHubView({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Link
+              href={`/preparation/materials?examId=${encodeURIComponent(hub.id)}`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <BookOpen className="size-4" aria-hidden="true" />
+              <span>{locale === "gu" ? "અભ્યાસ સામગ્રી" : "Study Materials"}</span>
+            </Link>
             {canTrack ? (
               <Button
                 type="button"

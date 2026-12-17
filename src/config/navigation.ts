@@ -7,12 +7,14 @@ import {
   CalendarDays,
   Database,
   FileCheck2,
+  Files,
   FileText,
   FolderCheck,
   GraduationCap,
   LayoutDashboard,
   Newspaper,
   Settings,
+  ShieldCheck,
   UserCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -114,6 +116,16 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     icon: Calendar,
     group: "prepare",
   },
+  {
+    id: "prep-materials",
+    label: "Study Materials",
+    labelGu: "અભ્યાસ સામગ્રી",
+    href: "/preparation/materials",
+    icon: Files,
+    group: "prepare",
+    requiresAuth: true,
+    requiresOnboarded: true,
+  },
 
   // My activity (Authenticated + Onboarded)
   {
@@ -201,6 +213,17 @@ export const DASHBOARD_NAV_ITEMS: SidebarNavItem[] = [
     requiresOnboarded: true,
     requiresAdmin: true,
   },
+  {
+    id: "admin-materials",
+    label: "Materials Moderation",
+    labelGu: "સામગ્રી મોડરેશન",
+    href: "/admin/materials",
+    icon: ShieldCheck,
+    group: "admin",
+    requiresAuth: true,
+    requiresOnboarded: true,
+    requiresAdmin: true,
+  },
 ];
 
 export function getVisibleNavItems(options: {
@@ -265,6 +288,7 @@ export function isNavItemActive(item: SidebarNavItem, rawPathname: string): bool
   if (item.id === "preparation") return pathname === "/preparation" || pathname.startsWith("/preparation/");
   if (item.id === "prep-syllabus") return pathname.startsWith("/preparation/syllabus");
   if (item.id === "prep-papers") return pathname.startsWith("/preparation/papers");
+  if (item.id === "prep-materials") return pathname.startsWith("/preparation/materials");
   if (item.id === "my-applications") return pathname === "/me/applications";
   if (item.id === "saved-jobs") return pathname === "/me/saved";
   if (item.id === "documents") return pathname === "/me/documents";
@@ -272,6 +296,7 @@ export function isNavItemActive(item: SidebarNavItem, rawPathname: string): bool
   if (item.id === "profile") return pathname === "/me/profile";
   if (item.id === "settings") return pathname === "/settings";
   if (item.id === "admin-data-health") return pathname.startsWith("/admin/data-health");
+  if (item.id === "admin-materials") return pathname.startsWith("/admin/materials");
   return pathname === item.href;
 }
 
@@ -366,6 +391,9 @@ const BREADCRUMB_RULES: Array<{
   { match: (p) => p.startsWith("/exams/calendar"), en: "Exam Calendar", gu: "પરીક્ષા કેલેન્ડર" },
   { match: (p) => p.startsWith("/exams/"), en: "Exam Hub", gu: "પરીક્ષા હબ" },
   { match: (p) => p === "/exams", en: "Exams", gu: "પરીક્ષાઓ" },
+  { match: (p) => p.startsWith("/preparation/materials/upload"), en: "Share PDF", gu: "PDF શેર કરો" },
+  { match: (p) => p.startsWith("/preparation/materials/mine"), en: "My Uploads", gu: "મારા અપલોડ્સ" },
+  { match: (p) => p.startsWith("/preparation/materials"), en: "Study Materials", gu: "અભ્યાસ સામગ્રી" },
   { match: (p) => p.startsWith("/preparation/syllabus"), en: "Syllabus", gu: "અભ્યાસક્રમ" },
   { match: (p) => p.startsWith("/preparation/papers"), en: "Previous Papers", gu: "અગાઉના પેપરો" },
   { match: (p) => p.startsWith("/preparation"), en: "Preparation", gu: "તૈયારી" },
@@ -385,6 +413,7 @@ const BREADCRUMB_RULES: Array<{
   { match: (p) => p === "/me/documents", en: "Document Checklist", gu: "દસ્તાવેજ ચેકલિસ્ટ" },
   { match: (p) => p === "/settings", en: "Settings", gu: "સેટિંગ્સ" },
   { match: (p) => p.startsWith("/admin/data-health"), en: "Data Health", gu: "ડેટા હેલ્થ" },
+  { match: (p) => p.startsWith("/admin/materials"), en: "Materials Moderation", gu: "સામગ્રી મોડરેશન" },
   { match: (p) => p === "/dashboard", en: "Home", gu: "હોમ" },
 ];
 

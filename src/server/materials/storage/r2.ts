@@ -183,11 +183,44 @@ export class CloudflareR2Storage implements MaterialStorageAdapter {
     const url = this.signUrl({ method: "GET", key, ttlSeconds: 60 });
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`R2 GET failed: ${res.status}`);
-    const arr = await res.arrayBuffer();
-    if (arr.byteLength > maxBytes) {
-      throw new Error("Object exceeds bounded read limit");
+
+    const clHeader = res.headers.get("content-length");
+    if (clHeader !== null) {
+      const cl = Number(clHeader);
+      if (Number.isFinite(cl) && cl > maxBytes) {
+        await res.body?.cancel().catch(() => {});
+        throw new Error("Object exceeds bounded read limit");
+      }
     }
-    return Buffer.from(arr);
+
+    if (!res.body) {
+      const arr = await res.arrayBuffer();
+      if (arr.byteLength > maxBytes) {
+        throw new Error("Object exceeds bounded read limit");
+      }
+      return Buffer.from(arr);
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new Error("Object exceeds bounded read limit");
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return Buffer.concat(chunks, total);
   }
 
   async copyImmutable(

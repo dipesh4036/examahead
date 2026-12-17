@@ -1,12 +1,13 @@
+import { NextRequest } from "next/server";
 import {
   handleMaterialsError,
   materialsJson,
   requireFlaggedEnabled,
   requireMaterialsSession,
 } from "@/server/materials/api-helpers";
-import { listOwnerMaterials } from "@/server/repositories/materials-repository";
+import { listOwnerMaterialsPage } from "@/server/repositories/materials-repository";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const gate = await requireMaterialsSession({
     requireOnboarded: true,
     rateLimitKey: "materials:me",
@@ -18,8 +19,15 @@ export async function GET() {
   if (flagErr) return flagErr;
 
   try {
-    const items = await listOwnerMaterials(gate.user.id);
-    return materialsJson({ items }, 200);
+    const sp = request.nextUrl.searchParams;
+    const rawLimit = Number(sp.get("limit") ?? "20");
+    const limit = Number.isFinite(rawLimit) ? rawLimit : 20;
+    const page = await listOwnerMaterialsPage({
+      userId: gate.user.id,
+      cursor: sp.get("cursor") ?? undefined,
+      limit,
+    });
+    return materialsJson(page, 200);
   } catch (err) {
     return handleMaterialsError(err);
   }

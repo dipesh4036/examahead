@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
       stageId: sp.get("stageId") ?? undefined,
       category,
       language,
+      q: sp.get("q") ?? undefined,
       cursor: sp.get("cursor") ?? undefined,
       limit,
     });

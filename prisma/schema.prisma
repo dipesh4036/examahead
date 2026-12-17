@@ -816,21 +816,24 @@ model CommunityMaterial {
 }
 
 model MaterialUploadReservation {
-  id                 String           @id @default(cuid())
-  ownerId            String
-  materialId         String           @unique
-  examId             String
-  stageId            String?
-  stagingKey         String           @unique
-  declaredBytes      Int
-  actualBytes        Int?
-  idempotencyKey     String
-  state              ReservationState @default(PENDING)
-  signedPutExpiresAt DateTime
-  expiresAt          DateTime
-  retryCount         Int              @default(0)
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  id                    String           @id @default(cuid())
+  ownerId               String
+  materialId            String           @unique
+  examId                String
+  stageId               String?
+  stagingKey            String           @unique
+  reservedSealedKey     String?          @unique
+  declaredBytes         Int
+  actualBytes           Int?
+  idempotencyKey        String
+  requestFingerprint    String?
+  state                 ReservationState @default(PENDING)
+  signedPutExpiresAt    DateTime
+  expiresAt             DateTime
+  stagingCleanupAfterAt DateTime?
+  retryCount            Int              @default(0)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
   owner    User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   material CommunityMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)

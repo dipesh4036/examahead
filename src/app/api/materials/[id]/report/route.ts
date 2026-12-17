@@ -7,6 +7,7 @@ import {
   requireFlaggedEnabled,
   requireMaterialsSession,
 } from "@/server/materials/api-helpers";
+import { isMaterialAvailable } from "@/server/materials/expiry";
 
 export async function POST(
   request: Request,
@@ -37,9 +38,15 @@ export async function POST(
   try {
     const mat = await prisma.communityMaterial.findUnique({
       where: { publicId: id },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        status: true,
+        scanVerdict: true,
+        accessExpiresAt: true,
+        retentionDeadlineAt: true,
+      },
     });
-    if (!mat || mat.status !== "APPROVED") {
+    if (!mat || !isMaterialAvailable(mat)) {
       return materialsJson({ error: "NOT_FOUND" }, 404);
     }
 

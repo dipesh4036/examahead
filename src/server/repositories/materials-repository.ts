@@ -1,5 +1,11 @@
-import { Prisma } from "@prisma/client";
+import {
+  MaterialCategory,
+  MaterialScanVerdict,
+  MaterialStatus,
+  Prisma,
+} from "@prisma/client";
 import type {
+  AdminMaterialDto,
   MaterialCategoryDto,
   MaterialLanguageDto,
   OwnerMaterialDto,
@@ -10,11 +16,16 @@ import { prisma } from "@/lib/db";
 import { computeMaterialRetention } from "@/server/materials/expiry";
 import { MATERIALS_POLICY } from "@/server/materials/policy";
 
+const ADMIN_STATUS_SET = new Set<string>(Object.values(MaterialStatus));
+const ADMIN_VERDICT_SET = new Set<string>(Object.values(MaterialScanVerdict));
+const ADMIN_CATEGORY_SET = new Set<string>(Object.values(MaterialCategory));
+
 export async function listApprovedMaterials(options: {
   examId?: string;
   stageId?: string;
   category?: MaterialCategoryDto;
   language?: MaterialLanguageDto;
+  q?: string;
   cursor?: string;
   limit?: number;
   now?: Date;
@@ -24,6 +35,7 @@ export async function listApprovedMaterials(options: {
     MATERIALS_POLICY.maxListLimit,
     Math.max(1, options.limit ?? MATERIALS_POLICY.defaultListLimit)
   );
+  const query = options.q?.trim().slice(0, 80) ?? "";
 
   const rows = await prisma.communityMaterial.findMany({
     where: {
@@ -33,7 +45,24 @@ export async function listApprovedMaterials(options: {
       ...(options.stageId ? { stageId: options.stageId } : {}),
       ...(options.category ? { category: options.category } : {}),
       ...(options.language ? { language: options.language } : {}),
-      OR: [{ accessExpiresAt: null }, { accessExpiresAt: { gt: now } }],
+      AND: [
+        { OR: [{ accessExpiresAt: null }, { accessExpiresAt: { gt: now } }] },
+        ...(query
+          ? [
+              {
+                OR: [
+                  { title: { contains: query, mode: "insensitive" as const } },
+                  {
+                    description: {
+                      contains: query,
+                      mode: "insensitive" as const,
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
       retentionDeadlineAt: { gt: now },
     },
     select: {
@@ -79,13 +108,16 @@ export async function listApprovedMaterials(options: {
   };
 }
 
-export async function listOwnerMaterials(
-  userId: string
-): Promise<OwnerMaterialDto[]> {
-  if (!userId) return [];
+export async function listOwnerMaterialsPage(options: {
+  userId: string;
+  cursor?: string;
+  limit?: number;
+}): Promise<{ items: OwnerMaterialDto[]; nextCursor: string | null }> {
+  if (!options.userId) return { items: [], nextCursor: null };
+  const limit = Math.min(50, Math.max(1, options.limit ?? 20));
   const rows = await prisma.communityMaterial.findMany({
     where: {
-      uploaderId: userId,
+      uploaderId: options.userId,
       status: { not: "PURGED" },
     },
     select: {
@@ -105,34 +137,68 @@ export async function listOwnerMaterials(
       exam: { select: { title: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: 50,
+    ...(options.cursor ? { cursor: { publicId: options.cursor }, skip: 1 } : {}),
+    take: limit + 1,
   });
 
-  return rows.map((r) => ({
-    id: r.publicId,
-    examId: r.examId,
-    examTitle: r.exam.title,
-    stageId: r.stageId,
-    title: r.title,
-    category: r.category,
-    language: r.language,
-    byteSize: r.actualBytes ?? r.declaredBytes,
-    status: r.status,
-    scanVerdict: r.scanVerdict,
-    moderationReasonCode: r.moderationReasonCode,
-    createdAtIso: r.createdAt.toISOString(),
-    accessExpiresAtIso: r.accessExpiresAt?.toISOString() ?? null,
-  }));
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+
+  return {
+    items: pageRows.map((r) => ({
+      id: r.publicId,
+      examId: r.examId,
+      examTitle: r.exam.title,
+      stageId: r.stageId,
+      title: r.title,
+      category: r.category,
+      language: r.language,
+      byteSize: r.actualBytes ?? r.declaredBytes,
+      status: r.status,
+      scanVerdict: r.scanVerdict,
+      moderationReasonCode: r.moderationReasonCode,
+      createdAtIso: r.createdAt.toISOString(),
+      accessExpiresAtIso: r.accessExpiresAt?.toISOString() ?? null,
+    })),
+    nextCursor: hasMore ? pageRows[pageRows.length - 1].publicId : null,
+  };
+}
+
+export async function listOwnerMaterials(
+  userId: string
+): Promise<OwnerMaterialDto[]> {
+  const page = await listOwnerMaterialsPage({ userId, limit: 50 });
+  return page.items;
 }
 
 export async function listAdminMaterials(options?: {
   status?: string;
+  scanVerdict?: string;
+  category?: string;
+  examId?: string;
+  cursor?: string;
   limit?: number;
-}) {
+}): Promise<{ items: AdminMaterialDto[]; nextCursor: string | null }> {
   const limit = Math.min(50, Math.max(1, options?.limit ?? 20));
-  return prisma.communityMaterial.findMany({
+  const statusFilter =
+    options?.status && ADMIN_STATUS_SET.has(options.status)
+      ? (options.status as MaterialStatus)
+      : undefined;
+  const verdictFilter =
+    options?.scanVerdict && ADMIN_VERDICT_SET.has(options.scanVerdict)
+      ? (options.scanVerdict as MaterialScanVerdict)
+      : undefined;
+  const categoryFilter =
+    options?.category && ADMIN_CATEGORY_SET.has(options.category)
+      ? (options.category as MaterialCategory)
+      : undefined;
+
+  const rows = await prisma.communityMaterial.findMany({
     where: {
-      ...(options?.status ? { status: options.status as never } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(verdictFilter ? { scanVerdict: verdictFilter } : {}),
+      ...(categoryFilter ? { category: categoryFilter } : {}),
+      ...(options?.examId ? { examId: options.examId } : {}),
     },
     select: {
       publicId: true,
@@ -154,8 +220,34 @@ export async function listAdminMaterials(options?: {
       _count: { select: { reports: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: limit,
+    ...(options?.cursor ? { cursor: { publicId: options.cursor }, skip: 1 } : {}),
+    take: limit + 1,
   });
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+
+  return {
+    items: pageRows.map((r) => ({
+      id: r.publicId,
+      examId: r.examId,
+      examTitle: r.exam.title,
+      stageId: r.stageId,
+      title: r.title,
+      category: r.category,
+      language: r.language,
+      byteSize: r.actualBytes ?? r.declaredBytes,
+      status: r.status,
+      scanVerdict: r.scanVerdict,
+      retentionState: r.retentionState,
+      moderationReasonCode: r.moderationReasonCode,
+      createdAtIso: r.createdAt.toISOString(),
+      accessExpiresAtIso: r.accessExpiresAt?.toISOString() ?? null,
+      retentionDeadlineAtIso: r.retentionDeadlineAt.toISOString(),
+      reportCount: r._count.reports,
+    })),
+    nextCursor: hasMore ? pageRows[pageRows.length - 1].publicId : null,
+  };
 }
 
 export class QuotaExceededError extends Error {
@@ -185,7 +277,9 @@ export async function reserveUploadInDb(params: {
   language: MaterialLanguageDto;
   declaredBytes: number;
   idempotencyKey: string;
+  requestFingerprint: string;
   stagingKey: string;
+  reservedSealedKey: string;
   now?: Date;
 }) {
   const now = params.now ?? new Date();
@@ -193,6 +287,9 @@ export async function reserveUploadInDb(params: {
   const expiresAt = new Date(now.getTime() + MATERIALS_POLICY.reservationTtlMs);
   const signedPutExpiresAt = new Date(
     now.getTime() + MATERIALS_POLICY.signedPutTtlSeconds * 1000
+  );
+  const stagingCleanupAfterAt = new Date(
+    Math.max(expiresAt.getTime(), signedPutExpiresAt.getTime()) + 60_000
   );
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -327,11 +424,14 @@ export async function reserveUploadInDb(params: {
               examId: params.examId,
               stageId: params.stageId,
               stagingKey: params.stagingKey,
+              reservedSealedKey: params.reservedSealedKey,
               declaredBytes: params.declaredBytes,
               idempotencyKey: params.idempotencyKey,
+              requestFingerprint: params.requestFingerprint,
               state: "PENDING",
               signedPutExpiresAt,
               expiresAt,
+              stagingCleanupAfterAt,
             },
           });
 

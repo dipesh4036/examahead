@@ -229,7 +229,7 @@ export function AppSidebar() {
         {caps.authenticated ? (
           <Link
             href={caps.onboardingCompleted ? "/me/profile" : "/onboarding"}
-            aria-label={sidebarCollapsed ? displayName || "Profile" : undefined}
+            aria-label={displayName || "Profile"}
             className={cn(
               "flex min-h-10 items-center gap-2.5 rounded-md p-1.5 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:justify-center",
               !sidebarCollapsed && "lg:justify-start"

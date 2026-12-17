@@ -21,10 +21,21 @@ export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
     const status = sp.get("status") ?? undefined;
+    const scanVerdict = sp.get("scanVerdict") ?? undefined;
+    const category = sp.get("category") ?? undefined;
+    const examId = sp.get("examId") ?? undefined;
+    const cursor = sp.get("cursor") ?? undefined;
     const rawLimit = Number(sp.get("limit") ?? "20");
     const limit = Number.isFinite(rawLimit) ? rawLimit : 20;
-    const items = await listAdminMaterials({ status, limit });
-    return materialsJson({ items }, 200);
+    const page = await listAdminMaterials({
+      status,
+      scanVerdict,
+      category,
+      examId,
+      cursor,
+      limit,
+    });
+    return materialsJson(page, 200);
   } catch (err) {
     return handleMaterialsError(err);
   }

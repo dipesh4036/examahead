@@ -6,7 +6,10 @@ import {
   requireFlaggedEnabled,
   requireMaterialsSession,
 } from "@/server/materials/api-helpers";
-import { moderateMaterial } from "@/server/materials/service";
+import {
+  moderateMaterial,
+  resolveProductionStorage,
+} from "@/server/materials/service";
 
 export async function POST(
   request: Request,
@@ -40,6 +43,7 @@ export async function POST(
       actorId: gate.user.id,
       action: body.data.action,
       reasonCode: body.data.reasonCode ?? null,
+      storage: resolveProductionStorage(),
     });
     return materialsJson(result, 200);
   } catch (err) {
