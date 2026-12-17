@@ -775,7 +775,12 @@ function mapDbUpdateToFrontend(row: UpdateWithRelations): FrontendUpdate {
     recruitmentId: row.recruitmentId ?? "",
     recruitmentSlug: row.recruitment?.slug ?? "",
     recruitmentTitle: row.recruitment?.title ?? row.title,
-    publishedIso: row.publishedAt.toISOString().slice(0, 10),
+    publishedIso: new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(row.publishedAt),
     publishedLabel: formatDateLabel(row.publishedAt),
     officialPdfUrl: row.officialPdfUrl,
     sourceUrl: row.sourceUrl,
@@ -1031,7 +1036,7 @@ export async function listFrontendCalendarEventsFiltered(options?: {
 
   const events: FrontendCalendarEvent[] = rows.map((row) => {
     const authCode =
-      row.recruitment?.authority?.code ?? row.exam?.authority?.code ?? "GSSSB";
+      row.recruitment?.authority?.code ?? row.exam?.authority?.code ?? "OTHER";
     return {
       id: row.id,
       recruitmentId: row.recruitmentId ?? "",

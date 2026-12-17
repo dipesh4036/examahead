@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, CalendarDays, FileCheck2 } from "lucide-react";
+import { ArrowRight, Bookmark, BookOpen, CalendarDays, FileCheck2 } from "lucide-react";
 import { ApplicationShell } from "@/components/layout/application-shell";
 import { PageContainer } from "@/components/layout/primitives";
+import { ErrorState } from "@/components/shared/state-panels";
 import { NewRecruitments } from "@/features/dashboard/components/new-recruitments";
 import { UpcomingDeadlinesPanel } from "@/features/dashboard/components/upcoming-deadlines-panel";
 import { LatestUpdates } from "@/features/dashboard/components/latest-updates";
@@ -82,27 +83,52 @@ export function DashboardContent({
         </div>
         {feeds?.lastCheckedIst ? (
           <p className="text-xs text-muted-foreground tabular-nums">
-            {gu ? "છેલ્લી તપાસ: " : "Last checked: "}
+            {gu ? "છેલ્લો સ્ત્રોત સિંક: " : "Last source sync: "}
             {feeds.lastCheckedIst} IST
           </p>
         ) : null}
       </header>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
-        {/* Primary column: New Recruitments ALWAYS first in DOM and visual order */}
-        <div className="flex min-w-0 flex-col gap-5 lg:col-span-8">
+      {/* DOM & mobile order: New Recruitments -> Closing Soon -> Latest Updates -> Upcoming Exams -> Activity & Study */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
+        <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-start-1">
           <NewRecruitments
             status={feeds?.newRecruitments.status ?? "empty"}
             items={feeds?.newRecruitments.items ?? []}
           />
-
-          <LatestUpdates updates={updateItems} />
         </div>
 
-        {/* Secondary rail: Closing Soon, Upcoming Exams, Study & Workspace shortcuts */}
-        <div className="flex min-w-0 flex-col gap-5 lg:col-span-4">
-          <UpcomingDeadlinesPanel deadlines={closingSoonItems} />
+        <div className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-start-1">
+          {feeds?.closingSoon.status === "error" ? (
+            <ErrorState
+              title={gu ? "અંતિમ તારીખો લોડ થઈ શકી નથી" : "Unable to load closing deadlines"}
+              description={
+                gu
+                  ? "મહેરબાની કરીને થોડીવારમાં ફરી પ્રયાસ કરો અથવા Jobs તપાસો."
+                  : "Please try again shortly or browse Jobs directly."
+              }
+            />
+          ) : (
+            <UpcomingDeadlinesPanel deadlines={closingSoonItems} />
+          )}
+        </div>
 
+        <div className="min-w-0 lg:col-span-8 lg:col-start-1 lg:row-start-2">
+          {feeds?.latestUpdates.status === "error" ? (
+            <ErrorState
+              title={gu ? "પરીક્ષા અપડેટ્સ લોડ થઈ શક્યા નથી" : "Unable to load exam updates"}
+              description={
+                gu
+                  ? "અપડેટ્સ હાલમાં ઉપલબ્ધ નથી."
+                  : "Exam updates are temporarily unavailable."
+              }
+            />
+          ) : (
+            <LatestUpdates updates={updateItems} />
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-4 lg:col-start-9 lg:row-start-2">
           <section
             aria-labelledby="upcoming-exams-heading"
             className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:p-5"
@@ -123,7 +149,13 @@ export function DashboardContent({
               </Link>
             </div>
 
-            {upcomingExams.length === 0 ? (
+            {feeds?.upcomingExams.status === "error" ? (
+              <p className="py-2 text-xs text-danger-foreground">
+                {gu
+                  ? "આગામી પરીક્ષાઓ લોડ થઈ શકી નથી."
+                  : "Unable to load upcoming exams."}
+              </p>
+            ) : upcomingExams.length === 0 ? (
               <p className="py-2 text-xs text-muted-foreground">
                 {gu
                   ? "હાલમાં કોઈ આગામી પરીક્ષા તારીખ નોંધાયેલ નથી."
@@ -137,7 +169,14 @@ export function DashboardContent({
                       <span className="font-medium text-foreground tabular-nums">
                         {gu ? ev.dateLabelGu : ev.dateLabel}
                       </span>
-                      <span>{ev.authority}</span>
+                      <span>
+                        {ev.authority}
+                        {ev.status === "tentative"
+                          ? gu
+                            ? " · સંભવિત"
+                            : " · Tentative"
+                          : ""}
+                      </span>
                     </div>
                     <p className="text-sm font-medium text-foreground">
                       {gu ? ev.titleGu : ev.title}
@@ -165,7 +204,17 @@ export function DashboardContent({
               >
                 <span className="inline-flex items-center gap-2">
                   <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
-                  <span>{gu ? "મારી અરજીઓ અને સાચવેલું" : "My Applications & Saved"}</span>
+                  <span>{gu ? "મારી અરજીઓ" : "My Applications"}</span>
+                </span>
+                <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/me/saved"
+                className="flex min-h-10 items-center justify-between rounded-md border border-border-subtle px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Bookmark className="size-4 text-primary" aria-hidden="true" />
+                  <span>{gu ? "સાચવેલ ભરતીઓ" : "Saved Jobs"}</span>
                 </span>
                 <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
               </Link>

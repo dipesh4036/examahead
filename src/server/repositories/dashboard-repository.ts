@@ -150,40 +150,51 @@ export async function getDashboardHomeFeeds(
     })),
   };
 
-  const [newRes, closingRes, updatesRes, eventsRes, syncRes] =
+  const [newDatedRes, newDiscoveredRes, closingDatesRes, updatesRes, eventsRes, syncRes] =
     await Promise.allSettled([
       prisma.recruitment.findMany({
         where: {
           ...baseWhere,
+          publishedAtIso: { not: null },
           OR: [
             { status: null },
             { status: { notIn: ["closed", "cancelled", "postponed"] } },
           ],
         },
         select: RECRUITMENT_CARD_SELECT,
-        orderBy: [
-          { publishedAtIso: { sort: "desc", nulls: "last" } },
-          { createdAt: "desc" },
-          { id: "asc" },
-        ],
-        take: 200,
+        orderBy: [{ publishedAtIso: "desc" }, { id: "asc" }],
+        take: 60,
       }),
       prisma.recruitment.findMany({
         where: {
           ...baseWhere,
+          publishedAtIso: null,
           OR: [
             { status: null },
-            { status: { notIn: ["closed", "cancelled", "postponed", "upcoming"] } },
+            { status: { notIn: ["closed", "cancelled", "postponed"] } },
           ],
-          importantDates: {
-            some: {
-              kind: "application_close",
-              dateIso: { gte: todayIstIso, lte: plus7IstIso },
-            },
-          },
         },
         select: RECRUITMENT_CARD_SELECT,
-        take: 100,
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        take: 60,
+      }),
+      prisma.importantDate.findMany({
+        where: {
+          kind: "application_close",
+          dateIso: { gte: todayIstIso, lte: plus7IstIso },
+          recruitment: {
+            ...baseWhere,
+            OR: [
+              { status: null },
+              { status: { notIn: ["closed", "cancelled", "postponed", "upcoming"] } },
+            ],
+          },
+        },
+        select: {
+          recruitment: { select: RECRUITMENT_CARD_SELECT },
+        },
+        orderBy: [{ dateIso: "asc" }, { recruitmentId: "asc" }],
+        take: 60,
       }),
       prisma.recruitmentUpdate.findMany({
         where: { category: { not: "new-recruitment" } },
@@ -228,8 +239,15 @@ export async function getDashboardHomeFeeds(
     ]);
 
   let newRecruitments: DashboardHomeFeeds["newRecruitments"];
-  if (newRes.status === "fulfilled") {
-    const candidates = newRes.value
+  if (
+    newDatedRes.status === "fulfilled" ||
+    newDiscoveredRes.status === "fulfilled"
+  ) {
+    const combined = [
+      ...(newDatedRes.status === "fulfilled" ? newDatedRes.value : []),
+      ...(newDiscoveredRes.status === "fulfilled" ? newDiscoveredRes.value : []),
+    ];
+    const candidates = combined
       .filter((r) => !isNonRecruitmentNoticeTitle(r.title))
       .map(mapRowToCandidate);
     const ranked = rankNewRecruitments(candidates, todayIstIso, 5);
@@ -242,8 +260,9 @@ export async function getDashboardHomeFeeds(
   }
 
   let closingSoon: DashboardHomeFeeds["closingSoon"];
-  if (closingRes.status === "fulfilled") {
-    const candidates = closingRes.value
+  if (closingDatesRes.status === "fulfilled") {
+    const candidates = closingDatesRes.value
+      .map((d) => d.recruitment)
       .filter((r) => !isNonRecruitmentNoticeTitle(r.title))
       .map(mapRowToCandidate);
     const selected = selectClosingSoon(candidates, todayIstIso, 3);
@@ -269,7 +288,12 @@ export async function getDashboardHomeFeeds(
         authority: auth,
         relatedExam: u.recruitment?.title ?? auth,
         publishedLabel: formatIstDisplayDate(
-          u.publishedAt.toISOString().slice(0, 10),
+          new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Kolkata",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(u.publishedAt),
           "en"
         ),
         adNumber: u.recruitment?.adNumber ?? "",
@@ -312,7 +336,7 @@ export async function getDashboardHomeFeeds(
       title: e.title,
       titleGu: e.titleGu ?? e.title,
       authority:
-        e.exam?.authority.code ?? e.recruitment?.authority.code ?? "GPSC",
+        e.exam?.authority.code ?? e.recruitment?.authority.code ?? "OTHER",
       status: (e.status === "tentative" ? "tentative" : "confirmed") as
         | "confirmed"
         | "tentative",

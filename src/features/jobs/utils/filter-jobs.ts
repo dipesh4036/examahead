@@ -33,7 +33,14 @@ const ELIGIBILITY_RANK: Record<EligibilityState, number> = {
 };
 
 export function isClosingSoonJob(job: Recruitment): boolean {
-  if (job.status === "closed") return false;
+  if (
+    job.status === "closed" ||
+    job.status === "cancelled" ||
+    job.status === "postponed" ||
+    job.status === "upcoming"
+  ) {
+    return false;
+  }
   const days = job.dates.daysRemaining;
   if (days === null || days < 0) return false;
   return job.status === "closing_soon" || days <= 7;

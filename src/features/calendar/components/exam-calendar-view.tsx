@@ -179,10 +179,10 @@ export function ExamCalendarView({
                 e.dateIso >= activeWeek.startIso && e.dateIso <= activeWeek.endIso,
             )
           : sortedEvents;
-    const exportList = scopeEvents.length > 0 ? scopeEvents : sortedEvents;
+    if (scopeEvents.length === 0) return;
     downloadIcsFile(
       `examahead-calendar-${state.view}-${state.month}.ics`,
-      generateIcsContent(exportList),
+      generateIcsContent(scopeEvents),
     );
   };
 

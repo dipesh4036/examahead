@@ -26,12 +26,12 @@ describe("Phase 11.11: Final Design, Admin Evidence & Dashboard Contracts", () =
     expect(api).toContain("Promise.allSettled");
   });
 
-  test("UpcomingDeadlinesPanel caps default display to 3 urgent/earliest items and links to full calendar", () => {
+  test("UpcomingDeadlinesPanel caps default display to 3 urgent/earliest items and links to closing soon jobs", () => {
     const panel = readRepoFile(
       "src/features/dashboard/components/upcoming-deadlines-panel.tsx"
     );
     expect(panel).toContain("deadlines.slice(0, 3)");
-    expect(panel).toContain('href="/exams/calendar"');
+    expect(panel).toContain('href="/jobs?tab=closing_soon&sort=closing_soon"');
   });
 
   test("calendar mobile toggle syncs active state to agenda when no explicit view param is present", () => {

@@ -79,6 +79,10 @@ export function parseStrictIsoDay(
     return { isoDay: trimmed, instantMs: null, hasTime: false };
   }
 
+  const tzIso = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i
+  );
+  if (!tzIso) return null;
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return null;
   const isoDay = new Intl.DateTimeFormat("en-CA", {
@@ -193,13 +197,17 @@ export function rankNewRecruitments(
   }
 
   eligible.sort((a, b) => {
-    const kindDiff =
-      KIND_PRIORITY[a.publication.kind] - KIND_PRIORITY[b.publication.kind];
-    if (kindDiff !== 0) return kindDiff;
+    const aKnown = a.publication.isoDay !== null;
+    const bKnown = b.publication.isoDay !== null;
+    if (aKnown !== bKnown) return aKnown ? -1 : 1;
 
     const dayA = a.publication.isoDay ?? "";
     const dayB = b.publication.isoDay ?? "";
     if (dayA !== dayB) return dayB.localeCompare(dayA);
+
+    const kindDiff =
+      KIND_PRIORITY[a.publication.kind] - KIND_PRIORITY[b.publication.kind];
+    if (kindDiff !== 0) return kindDiff;
 
     const msA = a.publication.instantMs ?? 0;
     const msB = b.publication.instantMs ?? 0;

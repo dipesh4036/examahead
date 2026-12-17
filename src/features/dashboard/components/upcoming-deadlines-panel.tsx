@@ -145,13 +145,13 @@ export function UpcomingDeadlinesPanel({
             <span className="font-mono tabular-nums">{deadlines.length}</span>
           </span>
           <Link
-            href="/exams/calendar"
+            href="/jobs?tab=closing_soon&sort=closing_soon"
             className="inline-flex min-h-8 items-center gap-1 font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
           >
             <span>
               {locale === "gu"
-                ? "બધી અંતિમ તારીખો જુઓ"
-                : "View full calendar"}
+                ? "બધી નજીકની અંતિમ તારીખો"
+                : "View all closing"}
             </span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </Link>

@@ -97,6 +97,12 @@ export function JobListingCard({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="neutral">{job.authorityShort}</Badge>
+          {job.publishedIso ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {locale === "gu" ? "પ્રકાશિત: " : "Published: "}
+              {job.publishedIso}
+            </span>
+          ) : null}
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {job.adNumber}
           </span>
