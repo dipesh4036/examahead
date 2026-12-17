@@ -44,15 +44,18 @@ export function validateB2EndpointAndRegion(
   if (parsed.username || parsed.password) {
     throw new Error("B2_ENDPOINT must not embed credentials");
   }
+  if (parsed.port) {
+    throw new Error("B2_ENDPOINT must not specify a custom port");
+  }
   if (parsed.search || parsed.hash || (parsed.pathname !== "/" && parsed.pathname !== "")) {
     throw new Error("B2_ENDPOINT must not contain path, query, or hash");
   }
   const host = parsed.hostname.toLowerCase();
-  const b2Match = /^s3\.([a-z0-9-]+)\.backblazeb2\.com$/i.exec(host);
-  if (b2Match && b2Match[1].toLowerCase() !== region.toLowerCase()) {
-    throw new Error("B2_ENDPOINT region does not match B2_REGION");
+  const expectedHost = `s3.${region.toLowerCase()}.backblazeb2.com`;
+  if (host !== expectedHost) {
+    throw new Error("B2_ENDPOINT hostname must match s3.<region>.backblazeb2.com");
   }
-  return { endpoint: `https://${parsed.host}`, region };
+  return { endpoint: `https://${expectedHost}`, region };
 }
 
 export function getB2ConfigFromEnv(
@@ -139,10 +142,12 @@ export class BackblazeB2Storage implements MaterialStorageAdapter {
     key: string;
     downloadFilename: string;
     ttlSeconds: number;
+    versionId?: string | null;
   }): Promise<SignedGetResult> {
     const cmd = new GetObjectCommand({
       Bucket: this.config.bucketName,
       Key: params.key,
+      ...(params.versionId ? { VersionId: params.versionId } : {}),
       ResponseContentDisposition: `attachment; filename="${params.downloadFilename}"`,
       ResponseContentType: "application/pdf",
       ResponseCacheControl: "private, no-store",
@@ -177,11 +182,16 @@ export class BackblazeB2Storage implements MaterialStorageAdapter {
     }
   }
 
-  async readBoundedBytes(key: string, maxBytes: number): Promise<Buffer> {
+  async readBoundedBytes(
+    key: string,
+    maxBytes: number,
+    expectedVersionId?: string | null
+  ): Promise<Buffer> {
     const res = await this.client.send(
       new GetObjectCommand({
         Bucket: this.config.bucketName,
         Key: key,
+        ...(expectedVersionId ? { VersionId: expectedVersionId } : {}),
       }),
       { abortSignal: AbortSignal.timeout(15_000) }
     );
@@ -248,17 +258,22 @@ export class BackblazeB2Storage implements MaterialStorageAdapter {
   async copyImmutable(
     sourceKey: string,
     destKey: string,
-    expectedSourceEtag: string
+    expectedSourceEtag: string,
+    expectedSourceVersionId?: string | null
   ): Promise<{ etag: string; versionId?: string | null }> {
     const existingDest = await this.headObject(destKey);
     if (existingDest) {
       throw new Error("Destination object already exists");
     }
+    const baseSource = encodeS3CopySourcePath(this.config.bucketName, sourceKey);
+    const copySource = expectedSourceVersionId
+      ? `${baseSource}?versionId=${encodeURIComponent(expectedSourceVersionId)}`
+      : baseSource;
     const res = await this.client.send(
       new CopyObjectCommand({
         Bucket: this.config.bucketName,
         Key: destKey,
-        CopySource: encodeS3CopySourcePath(this.config.bucketName, sourceKey),
+        CopySource: copySource,
         CopySourceIfMatch: `"${expectedSourceEtag}"`,
         MetadataDirective: "REPLACE",
         ContentType: "application/pdf",
@@ -335,8 +350,11 @@ export class BackblazeB2Storage implements MaterialStorageAdapter {
         });
       }
 
-      if (!res.IsTruncated || !res.NextKeyMarker || results.length >= maxKeys) {
+      if (!res.IsTruncated || !res.NextKeyMarker) {
         break;
+      }
+      if (results.length >= maxKeys || page === 19) {
+        throw new Error("VERSION_LIST_INCOMPLETE");
       }
       keyMarker = res.NextKeyMarker;
       versionIdMarker = res.NextVersionIdMarker;

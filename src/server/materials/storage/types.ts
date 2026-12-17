@@ -36,16 +36,22 @@ export interface MaterialStorageAdapter {
     key: string;
     downloadFilename: string;
     ttlSeconds: number;
+    versionId?: string | null;
   }): Promise<SignedGetResult>;
 
   headObject(key: string): Promise<StorageObjectHead | null>;
 
-  readBoundedBytes(key: string, maxBytes: number): Promise<Buffer>;
+  readBoundedBytes(
+    key: string,
+    maxBytes: number,
+    expectedVersionId?: string | null
+  ): Promise<Buffer>;
 
   copyImmutable(
     sourceKey: string,
     destKey: string,
-    expectedSourceEtag: string
+    expectedSourceEtag: string,
+    expectedSourceVersionId?: string | null
   ): Promise<{ etag: string; versionId?: string | null }>;
 
   deleteObject(key: string): Promise<void>;

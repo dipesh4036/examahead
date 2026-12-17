@@ -81,7 +81,8 @@ export async function processPendingScanJobs(params: {
 
       const bytes = await params.storage.readBoundedBytes(
         job.storageKey,
-        MATERIALS_POLICY.maxFileBytes
+        MATERIALS_POLICY.maxFileBytes,
+        job.sealedVersionId
       );
       const actualSha = crypto.createHash("sha256").update(bytes).digest("hex");
       if (actualSha !== job.expectedSha256 || actualSha !== mat.sha256) {
@@ -157,8 +158,8 @@ export async function processPendingScanJobs(params: {
           failed++;
         }
 
-        await tx.materialScanJob.update({
-          where: { id: job.id },
+        await tx.materialScanJob.updateMany({
+          where: { id: job.id, status: "CLAIMED", leaseOwner: params.workerId },
           data: {
             status: result.verdict === "SCAN_FAILED" ? "PENDING" : "DONE",
             completedAt: result.verdict === "SCAN_FAILED" ? null : now,
@@ -174,8 +175,8 @@ export async function processPendingScanJobs(params: {
       failed++;
       const msg = err instanceof Error ? err.message.slice(0, 120) : "SCAN_ERROR";
       await prisma.materialScanJob
-        .update({
-          where: { id: job.id },
+        .updateMany({
+          where: { id: job.id, status: "CLAIMED", leaseOwner: params.workerId },
           data: {
             status: "PENDING",
             nextRetryAt: new Date(now.getTime() + 10 * 60_000),

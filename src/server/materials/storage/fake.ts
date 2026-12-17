@@ -75,13 +75,17 @@ export class FakeMaterialStorage implements MaterialStorageAdapter {
     key: string;
     downloadFilename: string;
     ttlSeconds: number;
+    versionId?: string | null;
   }): Promise<SignedGetResult> {
     this.maybeFail("createSignedGet");
     const expiresAtIso = new Date(
       Date.now() + params.ttlSeconds * 1000
     ).toISOString();
+    const versionSuffix = params.versionId
+      ? `&versionId=${encodeURIComponent(params.versionId)}`
+      : "";
     return {
-      url: `https://fake-b2.local/get/${encodeURIComponent(params.key)}?filename=${encodeURIComponent(params.downloadFilename)}`,
+      url: `https://fake-b2.local/get/${encodeURIComponent(params.key)}?filename=${encodeURIComponent(params.downloadFilename)}${versionSuffix}`,
       expiresAtIso,
     };
   }
@@ -98,29 +102,40 @@ export class FakeMaterialStorage implements MaterialStorageAdapter {
     };
   }
 
-  async readBoundedBytes(key: string, maxBytes: number): Promise<Buffer> {
+  async readBoundedBytes(
+    key: string,
+    maxBytes: number,
+    expectedVersionId?: string | null
+  ): Promise<Buffer> {
     this.maybeFail("readBoundedBytes");
-    const latest = this.getLatest(key);
-    if (!latest || latest.isDeleteMarker) {
+    const list = this.versions.get(key) ?? [];
+    const target = expectedVersionId
+      ? list.find((v) => v.versionId === expectedVersionId)
+      : this.getLatest(key);
+    if (!target || target.isDeleteMarker) {
       throw new Error("Object not found");
     }
-    if (latest.bytes.byteLength > maxBytes) {
+    if (target.bytes.byteLength > maxBytes) {
       throw new Error("Object exceeds bounded read limit");
     }
-    return Buffer.from(latest.bytes);
+    return Buffer.from(target.bytes);
   }
 
   async copyImmutable(
     sourceKey: string,
     destKey: string,
-    expectedSourceEtag: string
+    expectedSourceEtag: string,
+    expectedSourceVersionId?: string | null
   ): Promise<{ etag: string; versionId: string }> {
     this.maybeFail("copyImmutable");
     const existingDest = this.getLatest(destKey);
     if (existingDest && !existingDest.isDeleteMarker) {
       throw new Error("Destination object already exists");
     }
-    const src = this.getLatest(sourceKey);
+    const srcList = this.versions.get(sourceKey) ?? [];
+    const src = expectedSourceVersionId
+      ? srcList.find((v) => v.versionId === expectedSourceVersionId)
+      : this.getLatest(sourceKey);
     if (!src || src.isDeleteMarker) {
       throw new Error("Source object not found");
     }

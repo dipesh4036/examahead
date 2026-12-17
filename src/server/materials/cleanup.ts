@@ -207,6 +207,29 @@ export async function runMaterialsCleanupBatch(params: {
     jobsClaimed++;
 
     try {
+      // ORPHAN jobs must re-check live material & reservation references before deleting
+      if (job.purpose === "ORPHAN") {
+        const liveMat = await prisma.communityMaterial.findFirst({
+          where: { storageKey: job.storageKey, status: { not: "PURGED" } },
+          select: { id: true },
+        });
+        const activeRes = await prisma.materialUploadReservation.findFirst({
+          where: { stagingKey: job.storageKey, state: "PENDING" },
+          select: { id: true },
+        });
+        if (liveMat || activeRes) {
+          await prisma.materialCleanupJob.updateMany({
+            where: { id: job.id, status: "CLAIMED", leaseOwner: params.workerId },
+            data: {
+              status: "DONE",
+              completedAt: now,
+              lastErrorCode: "LIVE_REFERENCE_SKIPPED",
+            },
+          });
+          continue;
+        }
+      }
+
       await params.storage.deleteAllVersionsOfKey(job.storageKey);
       const absent = await params.storage.verifyAllVersionsAbsent(
         job.storageKey
@@ -233,16 +256,17 @@ export async function runMaterialsCleanupBatch(params: {
             });
             if (!ledger) continue;
             const currentVal = ledger[releaseField];
-            const nextVal =
-              currentVal > job.bytes ? currentVal - job.bytes : BigInt(0);
+            if (currentVal < job.bytes) {
+              throw new Error("QUOTA_MISMATCH");
+            }
             await tx.materialQuotaLedger.update({
               where: { id: lid },
-              data: { [releaseField]: nextVal },
+              data: { [releaseField]: currentVal - job.bytes },
             });
           }
         }
 
-        if (job.materialId && job.purpose !== "STAGING") {
+        if (job.materialId && job.purpose !== "STAGING" && job.purpose !== "ORPHAN") {
           await tx.communityMaterial.updateMany({
             where: {
               id: job.materialId,
@@ -266,8 +290,8 @@ export async function runMaterialsCleanupBatch(params: {
       const nextRetryAt = new Date(now.getTime() + backoffDelayMs(job.attempts + 1));
       const code = err instanceof Error ? err.message.slice(0, 120) : "CLEANUP_FAILED";
       await prisma.materialCleanupJob
-        .update({
-          where: { id: job.id },
+        .updateMany({
+          where: { id: job.id, status: "CLAIMED", leaseOwner: params.workerId },
           data: {
             status: "PENDING",
             nextRetryAt,

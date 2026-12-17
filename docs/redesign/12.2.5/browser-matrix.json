@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T18:29:14.517Z",
+  "generatedAt": "2026-12-17T18:42:24.978Z",
   "results": [
     {
       "name": "dashboard-1440-light",
@@ -10,7 +10,7 @@
       "auth": true,
       "url": "/dashboard",
       "overflow": false,
-      "lcpMs": 228,
+      "lcpMs": 180,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -24,7 +24,7 @@
       "auth": true,
       "url": "/dashboard",
       "overflow": false,
-      "lcpMs": 96,
+      "lcpMs": 80,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -80,7 +80,7 @@
       "auth": false,
       "url": "/updates",
       "overflow": false,
-      "lcpMs": 100,
+      "lcpMs": 76,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -94,7 +94,7 @@
       "auth": false,
       "url": "/exams/calendar",
       "overflow": false,
-      "lcpMs": 76,
+      "lcpMs": 68,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []
@@ -108,7 +108,7 @@
       "auth": false,
       "url": "/exams/calendar",
       "overflow": false,
-      "lcpMs": 80,
+      "lcpMs": 100,
       "cls": 0,
       "seriousViolations": [],
       "consoleErrors": []

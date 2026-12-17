@@ -72,10 +72,17 @@ export function AdminMaterialsModerationView({
   enabled,
   uploadsEnabled,
   downloadsEnabled,
+  health,
 }: {
   enabled: boolean;
   uploadsEnabled: boolean;
   downloadsEnabled: boolean;
+  health?: {
+    storageConfigured: boolean;
+    scannerConfigured: boolean;
+    scanBacklog: number;
+    cleanupBacklog: number;
+  };
 }) {
   const { locale } = useDashboard();
   const gu = locale === "gu";
@@ -208,13 +215,26 @@ export function AdminMaterialsModerationView({
             size="sm"
             disabled={!enabled || loading}
             onClick={() => void loadQueue(null)}
-            className="min-h-10 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50 sm:min-h-9"
+            className="min-h-10 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
             <span>{gu ? "રિફ્રેશ" : "Refresh"}</span>
           </Button>
         }
       />
+
+      {health ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant={health.storageConfigured ? "teal" : "neutral"}>
+            B2 Storage: {health.storageConfigured ? "Configured" : "Not configured"}
+          </Badge>
+          <Badge variant={health.scannerConfigured ? "teal" : "warning"}>
+            ClamAV Scanner: {health.scannerConfigured ? "Configured" : "Blocked / Unconfigured"}
+          </Badge>
+          <Badge variant="neutral">Scan queue: {health.scanBacklog}</Badge>
+          <Badge variant="neutral">Cleanup queue: {health.cleanupBacklog}</Badge>
+        </div>
+      ) : null}
 
       {!enabled ? (
         <Alert>
@@ -422,7 +442,7 @@ export function AdminMaterialsModerationView({
                                 : "Requires CLEAN scan verdict and reviewable status"
                               : undefined
                           }
-                          className="min-h-9 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+                          className="min-h-9 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <CheckCircle2 className="size-4" aria-hidden="true" />
                           <span>{gu ? "મંજૂર કરો" : "Approve"}</span>
@@ -438,7 +458,7 @@ export function AdminMaterialsModerationView({
                               setReasonCode("POLICY_VIOLATION");
                               setRejectTarget({ item, action: "HIDE" });
                             }}
-                            className="min-h-9 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+                            className="min-h-9 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <EyeOff className="size-4" aria-hidden="true" />
                             <span>{gu ? "છુપાવો" : "Hide"}</span>
@@ -454,7 +474,7 @@ export function AdminMaterialsModerationView({
                             setReasonCode("POLICY_VIOLATION");
                             setRejectTarget({ item, action: "REJECT" });
                           }}
-                          className="min-h-9 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+                          className="min-h-9 gap-1.5 active:opacity-90 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <XCircle className="size-4" aria-hidden="true" />
                           <span>{gu ? "નામંજૂર" : "Reject"}</span>

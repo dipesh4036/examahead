@@ -20,6 +20,7 @@ export async function recordExamCompletionEvidence(params: {
   isDateOnly: boolean;
   sourceUrl: string;
   reviewerId: string;
+  applyToAllStages?: boolean;
   now?: Date;
 }) {
   const now = params.now ?? new Date();
@@ -83,10 +84,17 @@ export async function recordExamCompletionEvidence(params: {
       },
     });
 
+    const scopeWhere =
+      params.stageId !== null
+        ? { stageId: params.stageId }
+        : params.applyToAllStages
+          ? {}
+          : { stageId: null };
+
     const affected = await tx.communityMaterial.findMany({
       where: {
         examId: params.examId,
-        ...(params.stageId !== null ? { stageId: params.stageId } : {}),
+        ...scopeWhere,
         status: {
           notIn: ["PURGED", "DELETE_PENDING", "EXPIRED"],
         },
@@ -168,4 +176,38 @@ export async function recordExamCompletionEvidence(params: {
       expiredCount,
     };
   });
+}
+
+export async function listRecentCompletionEvidence(limit = 20) {
+  const rows = await prisma.examCompletionEvidence.findMany({
+    orderBy: [{ observedAt: "desc" }, { revision: "desc" }],
+    take: Math.min(50, Math.max(1, limit)),
+    select: {
+      id: true,
+      examId: true,
+      stageId: true,
+      authority: true,
+      evidenceType: true,
+      state: true,
+      completedDateIso: true,
+      sourceUrl: true,
+      revision: true,
+      observedAt: true,
+      exam: { select: { title: true } },
+      stage: { select: { name: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    examId: r.examId,
+    examTitle: r.exam.title,
+    stageName: r.stage?.name ?? null,
+    authority: r.authority,
+    evidenceType: r.evidenceType,
+    state: r.state,
+    completedDateIso: r.completedDateIso,
+    sourceUrl: r.sourceUrl,
+    revision: r.revision,
+    observedAtIso: r.observedAt.toISOString(),
+  }));
 }

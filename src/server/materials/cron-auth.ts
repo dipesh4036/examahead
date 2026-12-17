@@ -1,7 +1,13 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
 import { runMaterialsCleanupBatch } from "@/server/materials/cleanup";
+import {
+  ClamAvScanner,
+  getClamAvConfigFromEnv,
+} from "@/server/materials/scanner/clamav";
+import { processPendingScanJobs } from "@/server/materials/scanner/types";
 import { resolveProductionStorage } from "@/server/materials/service";
 
 const CRON_HEADERS = {
@@ -42,12 +48,38 @@ export async function handleCleanupMaterialsCron(request: Request) {
 
   try {
     const storage = resolveProductionStorage();
+    const clamCfg = getClamAvConfigFromEnv();
+    const workerId = `cron-${crypto.randomUUID().slice(0, 8)}`;
+
+    const scanSummary =
+      storage && clamCfg
+        ? await processPendingScanJobs({
+            scanner: new ClamAvScanner(clamCfg),
+            storage,
+            workerId,
+            limit: 10,
+          })
+        : null;
+
     const summary = await runMaterialsCleanupBatch({
       storage,
-      workerId: `cron-${crypto.randomUUID().slice(0, 8)}`,
+      workerId,
     });
+
+    const [scanBacklog, cleanupBacklog] = await Promise.all([
+      prisma.materialScanJob.count({ where: { status: { in: ["PENDING", "CLAIMED"] } } }),
+      prisma.materialCleanupJob.count({ where: { status: { in: ["PENDING", "CLAIMED"] } } }),
+    ]);
+
     return NextResponse.json(
-      { ok: true, storageConfigured: Boolean(storage), summary },
+      {
+        ok: true,
+        storageConfigured: Boolean(storage),
+        scannerConfigured: Boolean(clamCfg),
+        scanSummary,
+        summary,
+        backlog: { scanBacklog, cleanupBacklog },
+      },
       { status: 200, headers: CRON_HEADERS }
     );
   } catch {

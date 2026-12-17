@@ -150,8 +150,8 @@ export async function getDashboardHomeFeeds(
     })),
   };
 
-  const batchSize = 25;
-  const maxPages = 8;
+  const batchSize = 50;
+  const maxPages = 12;
 
   async function fetchDatedNewCandidates() {
     const collected: HomeFeedRecruitmentCandidate[] = [];
