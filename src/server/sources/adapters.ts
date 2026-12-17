@@ -106,6 +106,9 @@ export function classifyItemKind(
     lower.includes("waiting list") ||
     lower.includes("selection list") ||
     lower.includes("સિલેકશન લીસ્ટ") ||
+    lower.includes("final stage") ||
+    lower.includes("final result") ||
+    lower.includes("docu. veri.") ||
     lower.includes("document upload") ||
     lower.includes("પ્રમાણપત્ર ચકાસણી") ||
     lower.includes("ડોક્યુમેન્ટ") ||
@@ -128,6 +131,8 @@ export function classifyItemKind(
     lower.includes("common guidlines") ||
     lower.includes("guidelines") ||
     lower.includes("centre") ||
+    lower.includes("result") ||
+    lower.includes("પરિણામ") ||
     lower.includes("કાર્યક્રમ") ||
     lower.includes("ફેરફાર") ||
     lower.includes("અગત્યની સૂચના") ||
@@ -533,8 +538,8 @@ const gsssbAdapter: SourceAdapter = {
               ? parseDdMmYyyyToIso(r.publishDate)
               : null,
             kind:
-              kind === "corrigendum"
-                ? ("corrigendum" as const)
+              kind !== "recruitment"
+                ? kind
                 : r.examtype?.toLowerCase().includes("direct recruitment")
                   ? ("recruitment" as const)
                   : kind,
