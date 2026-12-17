@@ -34,6 +34,11 @@ model User {
   notificationPreference NotificationPreference?
   topicProgress          TopicProgress[]
   documentChecklists     DocumentChecklist[]
+  communityMaterials     CommunityMaterial[]
+  materialReservations   MaterialUploadReservation[]
+  materialReports        MaterialReport[]
+  materialModerations    MaterialModerationEvent[]
+  examCompletionReviews  ExamCompletionEvidence[]
 }
 
 model Account {
@@ -350,6 +355,8 @@ model Exam {
   answerKeys        AnswerKey[]
   results           Result[]
   historicalCutoffs HistoricalCutoff[]
+  communityMaterials CommunityMaterial[]
+  completionEvidences ExamCompletionEvidence[]
 
   @@index([authorityId])
 }
@@ -363,6 +370,8 @@ model ExamStage {
   negativeMarking String?
 
   exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  communityMaterials CommunityMaterial[]
+  completionEvidences ExamCompletionEvidence[]
 
   @@index([examId])
 }
@@ -694,4 +703,200 @@ model VerificationIssue {
   recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
 
   @@index([resolved])
+}
+
+// ============================================================================
+// Community Study Materials (Phase 12.2.6 — Feature-Flagged OFF by Default)
+// ============================================================================
+
+enum MaterialCategory {
+  NOTES
+  SYLLABUS_GUIDE
+  SOLVED_PAPER
+  FORMULA_SHEET
+  CURRENT_AFFAIRS
+  OTHER
+}
+
+enum MaterialLanguage {
+  EN
+  GU
+  BILINGUAL
+}
+
+enum MaterialStatus {
+  RESERVED
+  QUARANTINED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  HIDDEN
+  EXPIRED
+  DELETE_PENDING
+  PURGED
+}
+
+enum MaterialScanVerdict {
+  NOT_SCANNED
+  CLEAN
+  INFECTED
+  SCAN_FAILED
+}
+
+enum MaterialRetentionState {
+  ACTIVE
+  REVIEW_REQUIRED
+  EXPIRY_PENDING
+  EXPIRED
+}
+
+enum ReservationState {
+  PENDING
+  FINALIZED
+  EXPIRED
+  FAILED
+}
+
+enum MaterialReportReason {
+  COPYRIGHT
+  PERSONAL_PII
+  LEAKED_PAPER
+  SPAM
+  MISLEADING
+  OTHER
+}
+
+enum MaterialReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+}
+
+model CommunityMaterial {
+  id                  String                 @id @default(cuid())
+  publicId            String                 @unique @default(cuid())
+  uploaderId          String?
+  examId              String
+  stageId             String?
+  title               String
+  description         String?
+  category            MaterialCategory
+  language            MaterialLanguage
+  declaredBytes       Int
+  actualBytes         Int?
+  sha256              String?
+  storageKey          String                 @unique
+  mimeType            String                 @default("application/pdf")
+  status              MaterialStatus         @default(RESERVED)
+  scanVerdict         MaterialScanVerdict    @default(NOT_SCANNED)
+  retentionState      MaterialRetentionState @default(ACTIVE)
+  policyVersion       String                 @default("v1")
+  moderationReasonCode String?
+  moderatedAt         DateTime?
+  accessExpiresAt     DateTime?
+  retentionDeadlineAt DateTime
+  cleanupStatus       String?
+  cleanupAttempts     Int                    @default(0)
+  cleanupNextRetryAt  DateTime?
+  version             Int                    @default(1)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  uploader         User?                     @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  exam             Exam                      @relation(fields: [examId], references: [id], onDelete: Restrict)
+  stage            ExamStage?                @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  reservation      MaterialUploadReservation?
+  reports          MaterialReport[]
+  moderationEvents MaterialModerationEvent[]
+
+  @@index([examId, status, scanVerdict, accessExpiresAt])
+  @@index([uploaderId, createdAt])
+  @@index([status, cleanupNextRetryAt])
+  @@index([accessExpiresAt])
+}
+
+model MaterialUploadReservation {
+  id                 String           @id @default(cuid())
+  ownerId            String
+  materialId         String           @unique
+  examId             String
+  stageId            String?
+  stagingKey         String           @unique
+  declaredBytes      Int
+  actualBytes        Int?
+  idempotencyKey     String
+  state              ReservationState @default(PENDING)
+  signedPutExpiresAt DateTime
+  expiresAt          DateTime
+  retryCount         Int              @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  owner    User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  material CommunityMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, idempotencyKey])
+  @@index([state, expiresAt])
+}
+
+model MaterialReport {
+  id         String               @id @default(cuid())
+  materialId String
+  reporterId String
+  reason     MaterialReportReason
+  note       String?
+  status     MaterialReportStatus @default(OPEN)
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+
+  material CommunityMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  reporter User              @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, reporterId])
+  @@index([status, createdAt])
+}
+
+model MaterialModerationEvent {
+  id         String         @id @default(cuid())
+  materialId String
+  actorId    String?
+  fromStatus MaterialStatus
+  toStatus   MaterialStatus
+  reasonCode String?
+  createdAt  DateTime       @default(now())
+
+  material CommunityMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  actor    User?             @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([materialId, createdAt])
+}
+
+model MaterialQuotaLedger {
+  id            String   @id
+  activeBytes   Int      @default(0)
+  pendingBytes  Int      @default(0)
+  deletingBytes Int      @default(0)
+  dailyAttempts Int      @default(0)
+  dailyIstDate  String?
+  updatedAt     DateTime @updatedAt
+}
+
+model ExamCompletionEvidence {
+  id               String    @id @default(cuid())
+  examId           String
+  stageId          String?
+  completedAt      DateTime?
+  completedDateIso String?
+  isDateOnly       Boolean   @default(true)
+  sourceUrl        String
+  reviewerId       String?
+  revision         Int       @default(1)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  exam     Exam       @relation(fields: [examId], references: [id], onDelete: Cascade)
+  stage    ExamStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  reviewer User?      @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([examId, stageId])
 }
