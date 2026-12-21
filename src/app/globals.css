@@ -3,6 +3,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: var(--font-inter), var(--font-noto-gujarati), system-ui, -apple-system, sans-serif;
+  --font-gujarati: var(--font-noto-gujarati), var(--font-inter), system-ui, sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -11,12 +14,18 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-urgent: var(--urgent);
+  --color-urgent-foreground: var(--urgent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-info: var(--info);
@@ -29,56 +38,151 @@
   --color-invert-foreground: var(--invert-foreground);
   --color-focus: var(--focus);
   --color-focus-foreground: var(--focus-foreground);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: var(--color-red-800);
-  --info: var(--color-violet-500);
-  --info-foreground: var(--color-violet-900);
-  --success: var(--color-emerald-500);
-  --success-foreground: var(--color-emerald-900);
-  --warning: var(--color-amber-500);
-  --warning-foreground: var(--color-amber-900);
-  --invert: var(--color-zinc-900);
-  --invert-foreground: var(--color-zinc-50);
-  --focus: var(--color-blue-500);
-  --focus-foreground: var(--color-blue-900);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 6px;
+
+  /* Core ExamAhead Deep Teal Surfaces & Text */
+  --background: #F6F8F7;
+  --foreground: #182F32;
+  --card: #FFFFFF;
+  --card-foreground: #182F32;
+  --popover: #FFFFFF;
+  --popover-foreground: #182F32;
+
+  /* Brand & Interactive States */
+  --primary: #00675B;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #00544A;
+  --primary-active: #00453D;
+
+  --secondary: #EDF2F0;
+  --secondary-foreground: #182F32;
+  --muted: #EDF2F0;
+  --muted-foreground: #536563;
+
+  --accent: #E5F4EF;
+  --accent-foreground: #00675B;
+  --selected: #E5F4EF;
+  --selected-foreground: #00675B;
+
+  --hover: #EEF3F1;
+  --active: #E0EAE6;
+  --disabled: #E8EEEC;
+  --disabled-foreground: #667876;
+
+  /* Borders & Focus */
+  --border: #DCE4E2;
+  --input: #768C88;
+  --ring: #00675B;
+
+  /* Semantic Status Tokens (WCAG AA Verified) */
+  --urgent: #FFF2EC;
+  --urgent-foreground: #A34011;
+  --success: #15803D;
+  --success-foreground: #0F5E3C;
+  --warning: #B45309;
+  --warning-foreground: #78350F;
+  --destructive: #B42318;
+  --destructive-foreground: #8F1C14;
+  --info: #1D4ED8;
+  --info-foreground: #1E40AF;
+  --invert: #182F32;
+  --invert-foreground: #FFFFFF;
+  --focus: #00675B;
+  --focus-foreground: #FFFFFF;
 }
 
-.dark {
-  --destructive-foreground: var(--color-red-600);
-  --success: var(--color-emerald-500);
-  --success-foreground: var(--color-emerald-600);
-  --info: var(--color-violet-500);
-  --info-foreground: var(--color-violet-600);
-  --warning: var(--color-yellow-500);
-  --warning-foreground: var(--color-yellow-600);
-  --invert: var(--color-zinc-700);
-  --invert-foreground: var(--color-zinc-50);
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 22px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Typography scale tokens (Desktop & Mobile) */
+.type-page-heading {
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.type-section-heading {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.type-job-title {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.type-body {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+}
+
+.type-meta {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.type-caption {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+@media (min-width: 768px) {
+  .type-page-heading {
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .type-section-heading {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .type-job-title {
+    font-size: 16px;
+    line-height: 24px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
