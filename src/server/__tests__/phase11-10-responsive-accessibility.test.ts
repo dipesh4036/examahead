@@ -31,7 +31,7 @@ describe("Phase 11.10: Responsive & WCAG 2.2 AA Regression Guards", () => {
     expect(authErr).toContain("<main>");
 
     const home = readRepoFile("src/app/page.tsx");
-    expect(home).toContain("RecruitmentsDashboard");
+    expect(home).toContain("HomeOverviewDashboard");
     expect(home).toContain("ServerApplicationShell");
   });
 

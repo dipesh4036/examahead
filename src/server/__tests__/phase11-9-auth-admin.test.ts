@@ -67,6 +67,6 @@ describe("Phase 11.9: Auth, Onboarding, Admin & Mobile Header Contracts", () => 
     expect(rootLayout).not.toContain("ThemeProvider");
     const homePage = readRepoFile("src/app/page.tsx");
     expect(homePage).toContain("ServerApplicationShell");
-    expect(homePage).toContain("RecruitmentsDashboard");
+    expect(homePage).toContain("HomeOverviewDashboard");
   });
 });

@@ -99,12 +99,12 @@ describe("Phase 13.4: D+++ Dashboard APIs & Detail Panel Contracts", () => {
       })
     );
     expect(html).toContain("Assistant Engineer (Civil), Class-2");
-    expect(html).toContain("42 vacancies");
+    expect(html).toContain("42 posts");
     expect(html).toContain("5 days left");
-    expect(html).toContain("Not announced");
-    expect(html).toContain("Not specified in notification");
+    expect(html).toContain("7 Jan 2027");
+    expect(html).toContain("Additional details pending in official notice");
     expect(html).toContain("Prelims → Mains → Interview");
-    expect(html).toContain("Apply on official website");
+    expect(html).toContain("Apply Online");
     expect(html).not.toContain("NaN");
     expect(html).not.toContain("undefined");
   });

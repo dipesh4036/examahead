@@ -8,6 +8,9 @@ const querySchema = z.object({
   tab: z.enum(["latest", "closing_soon", "saved"]).default("latest"),
   q: z.string().max(120).default(""),
   authority: z.string().max(32).default("ALL"),
+  qualification: z.enum(["ALL", "graduate", "engineering", "postgraduate", "school"]).default("ALL"),
+  statusFilter: z.enum(["open", "all", "closed"]).default("open"),
+  sort: z.enum(["newest", "closing_soon", "vacancies"]).default("newest"),
   offset: z.coerce.number().int().min(0).max(1000).default(0),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -18,6 +21,9 @@ export async function GET(request: Request) {
     tab: url.searchParams.get("tab") ?? undefined,
     q: url.searchParams.get("q") ?? undefined,
     authority: url.searchParams.get("authority") ?? undefined,
+    qualification: url.searchParams.get("qualification") ?? undefined,
+    statusFilter: url.searchParams.get("statusFilter") ?? undefined,
+    sort: url.searchParams.get("sort") ?? undefined,
     offset: url.searchParams.get("offset") ?? undefined,
     limit: url.searchParams.get("limit") ?? undefined,
   });

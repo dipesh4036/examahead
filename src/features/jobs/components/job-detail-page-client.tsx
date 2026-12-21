@@ -114,6 +114,7 @@ export function JobDetailPageClient({
         onToggleSave={handleToggleSave}
         onDismissSaveError={() => setSaveError(null)}
         hideViewFullDetails
+        fullPageMode
         onShare={() => void handleShare()}
         copied={copied}
       />

@@ -1,47 +1,39 @@
 import * as React from "react";
 import type { Metadata } from "next";
 import { toCandidateEligibilityInput } from "@/features/eligibility/engine";
+import { HomeOverviewDashboard } from "@/features/dashboard/components/home-overview-dashboard";
 import { getCurrentCandidateProfile, requireOnboardedUser } from "@/lib/dal";
-import { RecruitmentsDashboard } from "@/features/dashboard/components/recruitments-dashboard";
 import {
+  getDashboardHomeFeeds,
   queryDashboardRecruitments,
-  type DashboardFeedTab,
 } from "@/server/repositories/dashboard-repository";
 import { getFrontendRecruitmentBySlug } from "@/server/repositories/recruitment-repository";
 
 export const metadata: Metadata = {
-  title: "Recruitments",
+  title: "Home",
   robots: { index: false, follow: false },
 };
 
-async function DashboardContent({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+async function DashboardContent() {
   const user = await requireOnboardedUser("/dashboard");
-  const sp = await searchParams;
-  const rawTab = typeof sp.tab === "string" ? sp.tab : "latest";
-  const tab: DashboardFeedTab =
-    rawTab === "closing_soon" || rawTab === "saved" ? rawTab : "latest";
-  const q = typeof sp.q === "string" ? sp.q : "";
-  const authority = typeof sp.authority === "string" ? sp.authority : "ALL";
-  const requestedJob = typeof sp.job === "string" ? sp.job : null;
-
-  const initialData = await queryDashboardRecruitments({
-    tab,
-    q,
-    authority,
-    offset: 0,
-    limit: 20,
-    userId: user.id,
-  });
+  const [latestRes, closingRes, feeds] = await Promise.all([
+    queryDashboardRecruitments({
+      tab: "latest",
+      offset: 0,
+      limit: 6,
+      userId: user.id,
+    }),
+    queryDashboardRecruitments({
+      tab: "closing_soon",
+      offset: 0,
+      limit: 5,
+      userId: user.id,
+    }),
+    getDashboardHomeFeeds(),
+  ]);
 
   const initialSelectedSlug =
-    requestedJob && initialData.items.some((i) => i.slug === requestedJob)
-      ? requestedJob
-      : requestedJob ?? initialData.items[0]?.slug ?? null;
-
+    latestRes.items[0]?.slug ?? closingRes.items[0]?.slug ?? null;
   const profile = await getCurrentCandidateProfile(user.id);
   const candidateInput = profile ? toCandidateEligibilityInput(profile) : null;
   const initialDetail = initialSelectedSlug
@@ -49,8 +41,12 @@ async function DashboardContent({
     : null;
 
   return (
-    <RecruitmentsDashboard
-      initialData={initialData}
+    <HomeOverviewDashboard
+      newRecruitments={latestRes.items}
+      closingSoon={closingRes.items}
+      upcomingExams={feeds.upcomingExams.items}
+      latestUpdates={feeds.latestUpdates.items}
+      initialSavedIds={latestRes.savedIds}
       initialSelectedSlug={initialSelectedSlug}
       initialDetail={initialDetail}
       isAuthenticated
@@ -58,21 +54,17 @@ async function DashboardContent({
   );
 }
 
-export default function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default function DashboardPage() {
   return (
     <React.Suspense
       fallback={
         <main className="flex flex-col gap-4">
-          <h1 className="type-page-heading text-foreground">Recruitments</h1>
+          <h1 className="type-page-heading text-foreground">Home</h1>
           <div className="h-64 w-full rounded-lg border border-border bg-card" />
         </main>
       }
     >
-      <DashboardContent searchParams={searchParams} />
+      <DashboardContent />
     </React.Suspense>
   );
 }

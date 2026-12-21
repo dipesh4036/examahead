@@ -112,6 +112,7 @@ function mapRowToCandidate(row: {
           timeZone: "Asia/Kolkata",
           day: "numeric",
           month: "short",
+          year: "numeric",
         }).format(new Date(`${close.dateIso}T00:00:00Z`))
       : close?.dateLabel ?? null,
     vacanciesTotal: row.vacancy?.total ?? null,
@@ -574,10 +575,67 @@ function buildSearchWhere(q: string): Prisma.RecruitmentWhereInput {
   };
 }
 
+function buildQualificationWhere(qualification: string): Prisma.RecruitmentWhereInput {
+  switch (qualification) {
+    case "engineering":
+      return {
+        eligibilityRule: {
+          is: {
+            OR: [
+              { educationSummary: { contains: "B.E", mode: "insensitive" } },
+              { educationSummary: { contains: "B.Tech", mode: "insensitive" } },
+              { educationSummary: { contains: "Engineer", mode: "insensitive" } },
+            ],
+          },
+        },
+      };
+    case "postgraduate":
+      return {
+        eligibilityRule: {
+          is: {
+            OR: [
+              { educationSummary: { contains: "Postgraduate", mode: "insensitive" } },
+              { educationSummary: { contains: "Master", mode: "insensitive" } },
+            ],
+          },
+        },
+      };
+    case "graduate":
+      return {
+        eligibilityRule: {
+          is: {
+            OR: [
+              { educationSummary: { contains: "Bachelor", mode: "insensitive" } },
+              { educationSummary: { contains: "Graduate", mode: "insensitive" } },
+              { educationSummary: { contains: "Degree", mode: "insensitive" } },
+            ],
+          },
+        },
+      };
+    case "school":
+      return {
+        eligibilityRule: {
+          is: {
+            OR: [
+              { educationSummary: { contains: "12th", mode: "insensitive" } },
+              { educationSummary: { contains: "10th", mode: "insensitive" } },
+              { educationSummary: { contains: "Diploma", mode: "insensitive" } },
+            ],
+          },
+        },
+      };
+    default:
+      return {};
+  }
+}
+
 export async function queryDashboardRecruitments(options: {
   tab?: DashboardFeedTab;
   q?: string;
   authority?: string;
+  qualification?: string;
+  statusFilter?: "open" | "all" | "closed";
+  sort?: "newest" | "closing_soon" | "vacancies";
   offset?: number;
   limit?: number;
   userId?: string | null;
@@ -586,6 +644,9 @@ export async function queryDashboardRecruitments(options: {
   const tab: DashboardFeedTab = options.tab ?? "latest";
   const q = options.q ?? "";
   const authority = options.authority ?? "ALL";
+  const qualification = options.qualification ?? "ALL";
+  const statusFilter = options.statusFilter ?? "open";
+  const sort = options.sort ?? "newest";
   const offset = Math.max(0, options.offset ?? 0);
   const limit = Math.min(50, Math.max(1, options.limit ?? 20));
   const now = options.now ?? new Date();
@@ -619,7 +680,18 @@ export async function queryDashboardRecruitments(options: {
       title: { contains: term, mode: "insensitive" as const },
     })),
     ...buildAuthorityWhere(authority),
+    ...buildQualificationWhere(qualification),
     ...buildSearchWhere(q),
+    ...(statusFilter === "closed"
+      ? { status: { in: ["closed", "cancelled", "postponed"] } }
+      : statusFilter === "open"
+        ? {
+            OR: [
+              { status: null },
+              { status: { notIn: ["closed", "cancelled", "postponed"] } },
+            ],
+          }
+        : {}),
   };
 
   const detailSelect = {
@@ -814,11 +886,20 @@ export async function queryDashboardRecruitments(options: {
     await collectOrdered(false);
   }
 
-  const pageItems = collected.slice(offset, offset + limit);
+  if (sort === "closing_soon") {
+    collected.sort((a, b) => {
+      const dA = a.daysRemaining !== null && a.daysRemaining >= 0 ? a.daysRemaining : 99999;
+      const dB = b.daysRemaining !== null && b.daysRemaining >= 0 ? b.daysRemaining : 99999;
+      return dA - dB;
+    });
+  } else if (sort === "vacancies") {
+    collected.sort((a, b) => (b.vacanciesTotal ?? -1) - (a.vacanciesTotal ?? -1));
+  }
+  const sortedPageItems = collected.slice(offset, offset + limit);
   return {
-    status: pageItems.length > 0 ? "ready" : "empty",
+    status: sortedPageItems.length > 0 ? "ready" : "empty",
     tab,
-    items: pageItems,
+    items: sortedPageItems,
     hasMore: collected.length > offset + limit,
     closingSoonCount,
     savedIds,
@@ -885,6 +966,7 @@ function toDashboardListRow(
           timeZone: "Asia/Kolkata",
           day: "numeric",
           month: "short",
+          year: "numeric",
         }).format(new Date(`${close.dateIso}T00:00:00Z`))
       : close?.dateLabel ?? null,
     feeDeadlineLabel: fee?.dateIso

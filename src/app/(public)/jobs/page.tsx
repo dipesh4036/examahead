@@ -1,20 +1,16 @@
 import * as React from "react";
 import type { Metadata } from "next";
-import { toCandidateEligibilityInput } from "@/features/eligibility/engine";
-import { getCurrentCandidateProfile, getOptionalSessionUser } from "@/lib/dal";
-import { RecruitmentsDashboard } from "@/features/dashboard/components/recruitments-dashboard";
-import {
-  queryDashboardRecruitments,
-  type DashboardFeedTab,
-} from "@/server/repositories/dashboard-repository";
-import { getFrontendRecruitmentBySlug } from "@/server/repositories/recruitment-repository";
+import type { DashboardFeedTab } from "@/features/dashboard/types";
+import { JobsDirectoryClient } from "@/features/jobs/components/jobs-directory-client";
+import { getOptionalSessionUser } from "@/lib/dal";
+import { queryDashboardRecruitments } from "@/server/repositories/dashboard-repository";
 
 export const metadata: Metadata = {
-  title: "Recruitments",
+  title: "Jobs",
   description: "Gujarat government recruitment listings.",
 };
 
-async function JobsDashboardContent({
+async function JobsDirectoryContent({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -26,33 +22,27 @@ async function JobsDashboardContent({
     rawTab === "closing_soon" || rawTab === "saved" ? rawTab : "latest";
   const q = typeof sp.q === "string" ? sp.q : "";
   const authority = typeof sp.authority === "string" ? sp.authority : "ALL";
-  const requestedJob = typeof sp.job === "string" ? sp.job : null;
+  const qualification = typeof sp.qualification === "string" ? sp.qualification : "ALL";
+  const statusFilter =
+    sp.statusFilter === "all" || sp.statusFilter === "closed" ? sp.statusFilter : "open";
+  const sort =
+    sp.sort === "closing_soon" || sp.sort === "vacancies" ? sp.sort : "newest";
 
   const initialData = await queryDashboardRecruitments({
     tab,
     q,
     authority,
+    qualification,
+    statusFilter,
+    sort,
     offset: 0,
     limit: 20,
     userId: user?.id ?? null,
   });
 
-  const initialSelectedSlug =
-    requestedJob && initialData.items.some((i) => i.slug === requestedJob)
-      ? requestedJob
-      : requestedJob ?? initialData.items[0]?.slug ?? null;
-
-  const profile = user?.id ? await getCurrentCandidateProfile(user.id) : null;
-  const candidateInput = profile ? toCandidateEligibilityInput(profile) : null;
-  const initialDetail = initialSelectedSlug
-    ? await getFrontendRecruitmentBySlug(initialSelectedSlug, candidateInput)
-    : null;
-
   return (
-    <RecruitmentsDashboard
+    <JobsDirectoryClient
       initialData={initialData}
-      initialSelectedSlug={initialSelectedSlug}
-      initialDetail={initialDetail}
       isAuthenticated={Boolean(user)}
     />
   );
@@ -67,12 +57,12 @@ export default function JobsPage({
     <React.Suspense
       fallback={
         <main className="flex flex-col gap-4">
-          <h1 className="type-page-heading text-foreground">Recruitments</h1>
+          <h1 className="type-page-heading text-foreground">Jobs</h1>
           <div className="h-64 w-full rounded-lg border border-border bg-card" />
         </main>
       }
     >
-      <JobsDashboardContent searchParams={searchParams} />
+      <JobsDirectoryContent searchParams={searchParams} />
     </React.Suspense>
   );
 }
