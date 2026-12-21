@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { upsertCandidateProfileForUser } from "@/lib/dal";
 import { isDatabaseConfigured } from "@/lib/env";
+import { getProductionFeatureControls } from "@/lib/feature-controls";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
 import { onboardingSchema } from "@/features/onboarding/schema";
@@ -23,6 +24,13 @@ export async function POST(request: Request) {
   if (!isDatabaseConfigured()) {
     return NextResponse.json(
       { error: "Database is not configured in this environment." },
+      { status: 503 }
+    );
+  }
+
+  if (!getProductionFeatureControls().publicRegistrationEnabled) {
+    return NextResponse.json(
+      { error: "Public registration is currently disabled." },
       { status: 503 }
     );
   }

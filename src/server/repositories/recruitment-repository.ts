@@ -26,6 +26,18 @@ import {
 } from "@/features/preparation/query";
 import { getTodayIstIso } from "@/lib/dates";
 
+export function isEmergencyUnpublished(fieldEvidenceJson: unknown): boolean {
+  if (!fieldEvidenceJson || typeof fieldEvidenceJson !== "object" || Array.isArray(fieldEvidenceJson)) {
+    return false;
+  }
+  const unpublish = (fieldEvidenceJson as Record<string, unknown>)._unpublish;
+  return Boolean(
+    unpublish &&
+      typeof unpublish === "object" &&
+      (unpublish as Record<string, unknown>).unpublished === true
+  );
+}
+
 export async function listVerifiedRecruitments(params?: {
   authorityCode?: string;
   search?: string;
@@ -689,7 +701,11 @@ export async function listFrontendRecruitmentsPaginated(options?: {
   ]);
 
   const mapped = rows
-    .filter((row) => !isNonRecruitmentNoticeTitle(row.title))
+    .filter(
+      (row) =>
+        !isNonRecruitmentNoticeTitle(row.title) &&
+        !isEmergencyUnpublished(row.fieldEvidenceJson)
+    )
     .map((row) => mapDbRecruitmentToFrontend(row, options?.candidateInput));
 
   const filteredAndSorted = filterAndSortJobs(
@@ -743,7 +759,13 @@ export async function getFrontendRecruitmentBySlug(
       exams: { include: { stages: true, syllabi: true } },
     },
   });
-  if (!row || isNonRecruitmentNoticeTitle(row.title)) return null;
+  if (
+    !row ||
+    isNonRecruitmentNoticeTitle(row.title) ||
+    isEmergencyUnpublished(row.fieldEvidenceJson)
+  ) {
+    return null;
+  }
   return mapDbRecruitmentToFrontend(row, candidateInput);
 }
 

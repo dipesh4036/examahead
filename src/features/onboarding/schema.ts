@@ -28,12 +28,26 @@ export const certificationEntrySchema = z.object({
     .default(""),
 });
 
+export function isAtLeast18YearsOld(dobIso: string, now: Date = new Date()): boolean {
+  if (!dobIso) return true;
+  const parsed = new Date(`${dobIso}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return false;
+  const cutoff = new Date(
+    Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate())
+  );
+  return parsed <= cutoff;
+}
+
 export const onboardingSchema = z.object({
   // Step 1 — Personal
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(120),
   dateOfBirth: z
     .string()
     .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Use YYYY-MM-DD format")
+    .refine(
+      (val) => !val || isAtLeast18YearsOld(val),
+      "Users under 18 require verifiable parental consent under the DPDP Act, 2023."
+    )
     .optional()
     .default(""),
   gender: z

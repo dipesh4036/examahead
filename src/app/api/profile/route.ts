@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import {
+  deleteUserAccount,
   getCurrentCandidateProfile,
   upsertCandidateProfileForUser,
 } from "@/lib/dal";
@@ -68,4 +69,29 @@ export async function PATCH(request: Request) {
     parsed.data
   );
   return NextResponse.json({ ok: true, profile });
+}
+
+export async function DELETE(request: Request) {
+  if (!enforceSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = await checkDistributedRateLimit(`profile:delete:${session.user.id}`, 5);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
+  if (!isDatabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Database is not configured in this environment." },
+      { status: 503 }
+    );
+  }
+
+  const result = await deleteUserAccount(session.user.id);
+  return NextResponse.json({ ok: true, ...result });
 }

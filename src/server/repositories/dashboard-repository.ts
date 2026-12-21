@@ -23,6 +23,7 @@ import {
   isNonRecruitmentNoticeTitle,
   NON_RECRUITMENT_TITLE_TERMS,
 } from "@/server/validation/notice-filter";
+import { isEmergencyUnpublished } from "@/server/repositories/recruitment-repository";
 
 function addDaysToIsoDay(isoDay: string, days: number): string {
   const dt = new Date(`${isoDay}T00:00:00Z`);
@@ -132,6 +133,7 @@ const RECRUITMENT_CARD_SELECT = {
   publishedAtIso: true,
   createdAt: true,
   sourceUrl: true,
+  fieldEvidenceJson: true,
   authority: { select: { code: true, name: true } },
   vacancy: { select: { total: true } },
   eligibilityRule: { select: { educationSummary: true } },
@@ -202,7 +204,7 @@ export async function getDashboardHomeFeeds(
       });
       if (rows.length === 0) break;
       for (const r of rows) {
-        if (!isNonRecruitmentNoticeTitle(r.title)) {
+        if (!isNonRecruitmentNoticeTitle(r.title) && !isEmergencyUnpublished(r.fieldEvidenceJson)) {
           collected.push(mapRowToCandidate(r));
         }
       }
@@ -248,7 +250,7 @@ export async function getDashboardHomeFeeds(
       });
       if (rows.length === 0) break;
       for (const r of rows) {
-        if (!isNonRecruitmentNoticeTitle(r.title)) {
+        if (!isNonRecruitmentNoticeTitle(r.title) && !isEmergencyUnpublished(r.fieldEvidenceJson)) {
           collected.push(mapRowToCandidate(r));
         }
       }
@@ -888,7 +890,7 @@ export async function queryDashboardRecruitments(options: {
       });
       if (rows.length === 0) break;
       for (const r of rows) {
-        if (isNonRecruitmentNoticeTitle(r.title)) continue;
+        if (isNonRecruitmentNoticeTitle(r.title) || isEmergencyUnpublished(r.fieldEvidenceJson)) continue;
         const dedupKey = `${(r.authority?.code ?? "OTHER").toUpperCase()}::${r.adNumber.trim().toLowerCase()}`;
         if (seenKeys.has(dedupKey)) continue;
         seenKeys.add(dedupKey);

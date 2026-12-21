@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGeminiConfigured } from "@/lib/env";
+import { getProductionFeatureControls } from "@/lib/feature-controls";
 import { normalizeGujaratiText } from "@/server/sources/http-client";
 import { extractDeterministicRecruitmentFields } from "@/server/extraction/deterministic-parser";
 import { extractTextFromPdfBytes } from "@/server/extraction/pdf-reader";
@@ -9,6 +10,19 @@ import {
   geminiExtractionSchema,
   type GeminiExtractionOutput,
 } from "@/server/extraction/schema";
+
+/**
+ * Strips potential personal/confidential identifiers (emails, phone numbers,
+ * Aadhaar/PAN-like numbers, URL query tokens) before sending text to external AI.
+ */
+export function redactSensitiveTextForAi(input: string): string {
+  return input
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
+    .replace(/(?:\+91[\-\s]?)?[6-9]\d{9}\b/g, "[REDACTED_PHONE]")
+    .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, "[REDACTED_ID]")
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "[REDACTED_PAN]")
+    .replace(/([?&](?:token|key|secret|auth|session)=)[^&\s]+/gi, "$1[REDACTED]");
+}
 
 export function computeSha256(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
@@ -88,6 +102,17 @@ async function runGeminiRequest(
         };
       }
     }
+  }
+
+  if (!getProductionFeatureControls().geminiProcessingEnabled) {
+    return {
+      cached: false,
+      sha256,
+      model,
+      data: null,
+      needsReview: true,
+      error: "External Gemini processing is disabled (GEMINI_PROCESSING_ENABLED=false).",
+    };
   }
 
   if (!isGeminiConfigured()) {
@@ -265,6 +290,7 @@ export async function extractRecruitmentFromPdfText(
   sourceDocumentId?: string
 ): Promise<ExtractionResult> {
   const normalizedText = normalizeGujaratiText(rawText);
+  const redactedText = redactSensitiveTextForAi(normalizedText);
   const sha256 = computeSha256(normalizedText);
 
   const instruction = [
@@ -273,7 +299,7 @@ export async function extractRecruitmentFromPdfText(
     "Use null for any missing/uncertain field. Use YYYY-MM-DD for ISO dates. Never invent numbers.",
     "",
     "DOCUMENT TEXT:",
-    normalizedText.slice(0, 30000),
+    redactedText.slice(0, 30000),
   ].join("\n");
 
   const res = await runGeminiRequest([{ text: instruction }], sha256, sourceDocumentId);
