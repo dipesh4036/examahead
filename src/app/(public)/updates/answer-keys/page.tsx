@@ -1,18 +1,9 @@
 import type { Metadata } from "next";
-import type { RawSearchParams } from "@/features/jobs/query";
-import { UpdatesFeedServer } from "@/features/updates/components/updates-feed-server";
 
-export const metadata: Metadata = { title: "Answer Key Updates" };
+export const metadata: Metadata = {
+  title: "Answer Keys",
+};
 
-export default function AnswerKeyUpdatesPage({
-  searchParams,
-}: {
-  searchParams: Promise<RawSearchParams>;
-}) {
-  return (
-    <UpdatesFeedServer
-      initialCategory="answer-keys"
-      searchParams={searchParams}
-    />
-  );
+export default function AnswerKeysPage() {
+  return <main>Answer Keys</main>;
 }

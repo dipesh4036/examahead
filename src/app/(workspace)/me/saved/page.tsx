@@ -1,38 +1,21 @@
 import * as React from "react";
 import type { Metadata } from "next";
-import { ProtectedGate } from "@/components/shared/protected-gate";
-import { LoadingState } from "@/components/shared/state-panels";
-import { SavedResourcesView } from "@/features/workspace/components/saved-resources-view";
-import { getOptionalSessionUser } from "@/lib/dal";
-import { listUserSavedResources } from "@/server/repositories/recruitment-repository";
+import { requireOnboardedUser } from "@/lib/dal";
 
 export const metadata: Metadata = {
   title: "Saved Resources",
-  description: "Saved jobs, tracked exams, updates, syllabi, and previous question papers.",
+  robots: { index: false, follow: false },
 };
 
-async function SavedLoader() {
-  const user = await getOptionalSessionUser();
-  const { jobs, examHubs, updates, syllabi, papers } = user
-    ? await listUserSavedResources(user.id)
-    : { jobs: [], examHubs: [], updates: [], syllabi: [], papers: [] };
-  return (
-    <SavedResourcesView
-      jobs={jobs}
-      examHubs={examHubs}
-      updates={updates}
-      syllabi={syllabi}
-      papers={papers}
-    />
-  );
+async function SavedContent() {
+  await requireOnboardedUser("/me/saved");
+  return <main>Saved Resources</main>;
 }
 
 export default function SavedResourcesPage() {
   return (
-    <ProtectedGate callbackPath="/me/saved">
-      <React.Suspense fallback={<LoadingState />}>
-        <SavedLoader />
-      </React.Suspense>
-    </ProtectedGate>
+    <React.Suspense fallback={<main>Loading...</main>}>
+      <SavedContent />
+    </React.Suspense>
   );
 }

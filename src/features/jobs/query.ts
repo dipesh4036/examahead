@@ -1,4 +1,4 @@
-import type { EligibilityState } from "@/components/shared/status-badges";
+import type { EligibilityState } from "@/lib/domain-types";
 
 export const JOBS_PAGE_SIZE = 12;
 export const MAX_JOB_PAGE = 10000;

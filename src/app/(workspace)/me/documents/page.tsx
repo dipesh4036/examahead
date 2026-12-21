@@ -1,16 +1,21 @@
+import * as React from "react";
 import type { Metadata } from "next";
-import { ProtectedGate } from "@/components/shared/protected-gate";
-import { DocumentsChecklistView } from "@/features/workspace/components/documents-checklist-view";
+import { requireOnboardedUser } from "@/lib/dal";
 
 export const metadata: Metadata = {
   title: "Document Checklist",
-  description: "Manual certificate readiness and expiry checklist (P1 preview).",
+  robots: { index: false, follow: false },
 };
 
-export default function DocumentsChecklistPage() {
+async function DocumentsContent() {
+  await requireOnboardedUser("/me/documents");
+  return <main>Document Checklist</main>;
+}
+
+export default function DocumentsPage() {
   return (
-    <ProtectedGate callbackPath="/me/documents">
-      <DocumentsChecklistView />
-    </ProtectedGate>
+    <React.Suspense fallback={<main>Loading...</main>}>
+      <DocumentsContent />
+    </React.Suspense>
   );
 }

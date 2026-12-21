@@ -1,16 +1,21 @@
+import * as React from "react";
 import type { Metadata } from "next";
-import { ProtectedGate } from "@/components/shared/protected-gate";
-import { ProfileView } from "@/features/workspace/components/profile-view";
+import { requireOnboardedUser } from "@/lib/dal";
 
 export const metadata: Metadata = {
   title: "Profile",
-  description: "Aspirant eligibility profile, qualifications, and exam preferences.",
+  robots: { index: false, follow: false },
 };
+
+async function ProfileContent() {
+  await requireOnboardedUser("/me/profile");
+  return <main>Profile</main>;
+}
 
 export default function ProfilePage() {
   return (
-    <ProtectedGate callbackPath="/me/profile">
-      <ProfileView />
-    </ProtectedGate>
+    <React.Suspense fallback={<main>Loading...</main>}>
+      <ProfileContent />
+    </React.Suspense>
   );
 }

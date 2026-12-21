@@ -1,16 +1,21 @@
+import * as React from "react";
 import type { Metadata } from "next";
-import { ProtectedGate } from "@/components/shared/protected-gate";
-import { SettingsView } from "@/features/workspace/components/settings-view";
+import { requireOnboardedUser } from "@/lib/dal";
 
 export const metadata: Metadata = {
   title: "Settings",
-  description: "Language, theme, notification, and dashboard preferences.",
+  robots: { index: false, follow: false },
 };
+
+async function SettingsContent() {
+  await requireOnboardedUser("/settings");
+  return <main>Settings</main>;
+}
 
 export default function SettingsPage() {
   return (
-    <ProtectedGate callbackPath="/settings">
-      <SettingsView />
-    </ProtectedGate>
+    <React.Suspense fallback={<main>Loading...</main>}>
+      <SettingsContent />
+    </React.Suspense>
   );
 }

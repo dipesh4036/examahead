@@ -1,9 +1,6 @@
 import * as React from "react";
 import type { Metadata } from "next";
-import { LoadingState } from "@/components/shared/state-panels";
 import { requireAdminUser } from "@/lib/dal";
-import { DataHealthView } from "@/features/admin/components/data-health-view";
-import { getDataHealthSnapshot } from "@/server/repositories/recruitment-repository";
 
 export const metadata: Metadata = {
   title: "Data Health (Admin)",
@@ -12,13 +9,12 @@ export const metadata: Metadata = {
 
 async function AdminDataHealthContent() {
   await requireAdminUser("/admin/data-health");
-  const snapshot = await getDataHealthSnapshot();
-  return <DataHealthView snapshot={snapshot} />;
+  return <main>Admin Data Health</main>;
 }
 
 export default function AdminDataHealthPage() {
   return (
-    <React.Suspense fallback={<LoadingState />}>
+    <React.Suspense fallback={<main>Loading...</main>}>
       <AdminDataHealthContent />
     </React.Suspense>
   );

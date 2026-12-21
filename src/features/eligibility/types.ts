@@ -1,4 +1,4 @@
-import type { EligibilityState } from "@/components/shared/status-badges";
+import type { EligibilityState } from "@/lib/domain-types";
 
 export type QualificationLevel = "10th" | "12th" | "graduate" | "postgraduate";
 export type ReservationCategory = "General" | "EWS" | "SEBC" | "SC" | "ST";

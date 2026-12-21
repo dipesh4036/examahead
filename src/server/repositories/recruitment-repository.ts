@@ -173,7 +173,7 @@ import type {
   ExamSyllabus as FrontendSyllabus,
   QuestionPaper as FrontendQuestionPaper,
 } from "@/features/preparation/types";
-import type { RecruitmentStatus } from "@/components/shared/status-badges";
+import type { RecruitmentStatus } from "@/lib/domain-types";
 
 type AuthorityShort = "GPSC" | "GSSSB" | "GPSSB" | "GHC" | "GPRB";
 

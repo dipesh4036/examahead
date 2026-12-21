@@ -4,8 +4,15 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, getAdminEmails } from "@/lib/env";
 import { sanitizeCallbackUrl } from "@/lib/security";
-import type { ShellCapabilities } from "@/components/layout/shell-capabilities-context";
 import type { OnboardingPayload, ProfileUpdatePayload } from "@/features/onboarding/schema";
+
+export interface ShellCapabilities {
+  authenticated: boolean;
+  onboardingCompleted: boolean;
+  isAdmin: boolean;
+  userName: string | null;
+  userEmail: string | null;
+}
 
 export interface AuthenticatedSessionUser {
   id: string;

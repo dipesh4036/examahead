@@ -1,4 +1,4 @@
-import type { EligibilityState } from "@/components/shared/status-badges";
+import type { EligibilityState } from "@/lib/domain-types";
 import {
   DEFAULT_JOB_FILTERS,
   type DeadlineWindow,

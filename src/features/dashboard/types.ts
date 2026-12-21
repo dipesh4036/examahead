@@ -1,7 +1,7 @@
 import type {
   EligibilityState,
   RecruitmentStatus,
-} from "@/components/shared/status-badges";
+} from "@/lib/domain-types";
 import type {
   ClosingSoonRecruitment,
   RankedNewRecruitment,

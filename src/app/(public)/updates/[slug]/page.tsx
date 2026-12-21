@@ -1,64 +1,27 @@
 import * as React from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { LoadingState } from "@/components/shared/state-panels";
-import { UpdateDetailsView } from "@/features/updates/components/update-details-view";
-import { getOptionalSessionUser } from "@/lib/dal";
-import {
-  getFrontendRecruitmentBySlug,
-  getFrontendUpdateBySlug,
-} from "@/server/repositories/recruitment-repository";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
-  const { slug } = await params;
-  const item = await getFrontendUpdateBySlug(slug);
-  if (!item) return { title: "Update Not Found" };
-  return {
-    title: `${item.title} (${item.authorityShort})`,
-    description: item.shortDescription,
-  };
-}
+export const metadata: Metadata = {
+  title: "Notice Details",
+};
 
-async function UpdateDetailLoader({
+async function UpdateDetailsContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [item, user] = await Promise.all([
-    getFrontendUpdateBySlug(slug),
-    getOptionalSessionUser(),
-  ]);
-
-  if (!item) {
-    notFound();
-  }
-
-  const relatedJob = item.recruitmentSlug
-    ? await getFrontendRecruitmentBySlug(item.recruitmentSlug)
-    : null;
-
-  return (
-    <UpdateDetailsView
-      update={item}
-      relatedJob={relatedJob}
-      isAuthenticated={Boolean(user)}
-    />
-  );
+  return <main>Update Details: {slug}</main>;
 }
 
-export default function UpdateDetailPage({
+export default function UpdateDetailsPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   return (
-    <React.Suspense fallback={<LoadingState />}>
-      <UpdateDetailLoader params={params} />
+    <React.Suspense fallback={<main>Loading...</main>}>
+      <UpdateDetailsContent params={params} />
     </React.Suspense>
   );
 }

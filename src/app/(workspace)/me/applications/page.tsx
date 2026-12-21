@@ -1,30 +1,21 @@
 import * as React from "react";
 import type { Metadata } from "next";
-import { ProtectedGate } from "@/components/shared/protected-gate";
-import { LoadingState } from "@/components/shared/state-panels";
-import { ApplicationsView } from "@/features/workspace/components/applications-view";
-import { getOptionalSessionUser } from "@/lib/dal";
-import { listUserApplicationResources } from "@/server/repositories/recruitment-repository";
+import { requireOnboardedUser } from "@/lib/dal";
 
 export const metadata: Metadata = {
   title: "My Applications",
-  description: "Personal recruitment application tracker with table and Kanban views.",
+  robots: { index: false, follow: false },
 };
 
-async function ApplicationsLoader() {
-  const user = await getOptionalSessionUser();
-  const { jobs, examHubs } = user
-    ? await listUserApplicationResources(user.id)
-    : { jobs: [], examHubs: [] };
-  return <ApplicationsView jobs={jobs} examHubs={examHubs} />;
+async function ApplicationsContent() {
+  await requireOnboardedUser("/me/applications");
+  return <main>My Applications</main>;
 }
 
-export default function MyApplicationsPage() {
+export default function ApplicationsPage() {
   return (
-    <ProtectedGate callbackPath="/me/applications">
-      <React.Suspense fallback={<LoadingState />}>
-        <ApplicationsLoader />
-      </React.Suspense>
-    </ProtectedGate>
+    <React.Suspense fallback={<main>Loading...</main>}>
+      <ApplicationsContent />
+    </React.Suspense>
   );
 }

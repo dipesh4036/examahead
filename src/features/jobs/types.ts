@@ -1,7 +1,7 @@
 import type {
   EligibilityState,
   RecruitmentStatus,
-} from "@/components/shared/status-badges";
+} from "@/lib/domain-types";
 
 export type JobClass = 1 | 2 | 3 | 4;
 export type EmploymentType = "permanent" | "contractual";
