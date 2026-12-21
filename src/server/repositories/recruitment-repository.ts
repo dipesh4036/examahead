@@ -298,14 +298,26 @@ type RecruitmentWithRelations = Prisma.RecruitmentGetPayload<{
 }>;
 
 function mapDbRecruitmentToFrontend(
-  row: RecruitmentWithRelations,
+  row: RecruitmentWithRelations & {
+    exams?: Array<{
+      stages: Array<{
+        name: string;
+        totalMarks: number | null;
+        duration: string | null;
+        negativeMarking: string | null;
+      }>;
+      syllabi: Array<{
+        title: string;
+      }>;
+    }>;
+  },
   candidateInput?: CandidateEligibilityInput | null,
 ): FrontendRecruitment {
   const authorityShort = toAuthorityShort(row.authority?.code ?? "GSSSB");
   const verificationStatus = toVerificationStatus(row.verificationState ?? "PENDING");
-  const findDate = (kind: string): DatedMilestone & { dateIso?: string | null } => {
+  const findDate = (...kinds: string[]): DatedMilestone & { dateIso?: string | null } => {
     const match = (row.importantDates ?? []).find(
-      (d) => d.kind === kind,
+      (d) => kinds.includes(d.kind),
     );
     if (!match) return { label: null, certainty: "unannounced", dateIso: null };
     return {
@@ -317,10 +329,10 @@ function mapDbRecruitmentToFrontend(
 
   const appStart = findDate("application_start");
   const appClose = findDate("application_close");
-  const feeDate = findDate("fee_deadline");
+  const feeDate = findDate("fee_deadline", "fee_last_date");
   const admitDate = findDate("admit_card");
-  const examDate = findDate("exam");
-  const resultDate = findDate("result");
+  const examDate = findDate("exam", "exam_date");
+  const resultDate = findDate("result", "result_date");
 
   const deadlineIso = appClose.dateIso ?? null;
   const daysRemaining = appClose.dateIso ? computeDaysRemaining(appClose.dateIso) : null;
@@ -466,9 +478,17 @@ function mapDbRecruitmentToFrontend(
       examDate: { label: examDate.label, certainty: examDate.certainty },
       resultDate: { label: resultDate.label, certainty: resultDate.certainty },
     },
-    selectionStages: [],
-    examPattern: [],
-    syllabusTopics: [],
+    selectionStages: (row.exams ?? []).flatMap((e) => e.stages.map((s) => s.name)),
+    examPattern: (row.exams ?? []).flatMap((e) =>
+      e.stages.map((s) => ({
+        stageName: s.name,
+        paperTitle: s.name,
+        totalMarks: s.totalMarks,
+        duration: s.duration,
+        negativeMarking: s.negativeMarking,
+      }))
+    ),
+    syllabusTopics: (row.exams ?? []).flatMap((e) => e.syllabi.map((s) => s.title)),
     pyqReference: null,
     requiredChecklist: [],
     documents: (row.documents ?? []).map(
@@ -715,6 +735,7 @@ export async function getFrontendRecruitmentBySlug(
       importantDates: true,
       documents: true,
       updates: { orderBy: { publishedAt: "desc" } },
+      exams: { include: { stages: true, syllabi: true } },
     },
   });
   if (!row || isNonRecruitmentNoticeTitle(row.title)) return null;

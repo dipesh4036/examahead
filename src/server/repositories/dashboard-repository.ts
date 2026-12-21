@@ -2,7 +2,17 @@ import { Prisma } from "@prisma/client";
 import { formatIstDisplayDate, getTodayIstIso } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
-import type { DashboardHomeFeeds } from "@/features/dashboard/types";
+import type {
+  DashboardFeedTab,
+  DashboardHomeFeeds,
+  DashboardListRow,
+  DashboardRecruitmentQueryResult,
+} from "@/features/dashboard/types";
+export type {
+  DashboardFeedTab,
+  DashboardListRow,
+  DashboardRecruitmentQueryResult,
+};
 import {
   rankNewRecruitments,
   selectClosingSoon,
@@ -98,7 +108,11 @@ function mapRowToCandidate(row: {
     applicationStartIso: start?.dateIso ?? null,
     applicationCloseIso: close?.dateIso ?? null,
     applicationCloseLabel: close?.dateIso
-      ? formatIstDisplayDate(close.dateIso, "en")
+      ? new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "numeric",
+          month: "short",
+        }).format(new Date(`${close.dateIso}T00:00:00Z`))
       : close?.dateLabel ?? null,
     vacanciesTotal: row.vacancy?.total ?? null,
     qualificationShort: row.eligibilityRule?.educationSummary ?? null,
@@ -473,5 +487,411 @@ export async function getDashboardHomeFeeds(
     closingSoon,
     latestUpdates,
     upcomingExams,
+  };
+}
+
+function formatDayMonthParts(
+  isoDay: string | null,
+  createdAt: Date | null
+): {
+  kind: "official" | "discovered" | "unknown";
+  isoDay: string | null;
+  day: string;
+  month: string;
+  displayEn: string;
+} {
+  if (isoDay) {
+    const dt = new Date(`${isoDay}T00:00:00Z`);
+    if (!Number.isNaN(dt.getTime())) {
+      const day = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+      }).format(dt);
+      const month = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        month: "short",
+      })
+        .format(dt)
+        .toUpperCase();
+      return {
+        kind: "official",
+        isoDay,
+        day,
+        month,
+        displayEn: formatIstDisplayDate(isoDay, "en"),
+      };
+    }
+  }
+  if (createdAt) {
+    return {
+      kind: "discovered",
+      isoDay: null,
+      day: "—",
+      month: "FOUND",
+      displayEn: `Indexed ${new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+      }).format(createdAt)}`,
+    };
+  }
+  return {
+    kind: "unknown",
+    isoDay: null,
+    day: "—",
+    month: "DATE",
+    displayEn: "Publication date pending",
+  };
+}
+
+function buildAuthorityWhere(authority: string): Prisma.RecruitmentWhereInput {
+  const norm = authority.trim().toUpperCase();
+  if (!norm || norm === "ALL") return {};
+  if (norm === "GPSC") {
+    return { authority: { code: { in: ["GPSC", "GPSC_OJAS"] } } };
+  }
+  if (norm === "OTHER") {
+    return {
+      authority: { code: { notIn: ["GPSC", "GPSC_OJAS", "GSSSB", "GPSSB"] } },
+    };
+  }
+  return { authority: { code: norm } };
+}
+
+function buildSearchWhere(q: string): Prisma.RecruitmentWhereInput {
+  const trimmed = q.trim();
+  if (!trimmed) return {};
+  return {
+    OR: [
+      { title: { contains: trimmed, mode: "insensitive" } },
+      { titleGu: { contains: trimmed, mode: "insensitive" } },
+      { adNumber: { contains: trimmed, mode: "insensitive" } },
+      { department: { contains: trimmed, mode: "insensitive" } },
+      { departmentGu: { contains: trimmed, mode: "insensitive" } },
+      { authority: { name: { contains: trimmed, mode: "insensitive" } } },
+      { authority: { code: { contains: trimmed, mode: "insensitive" } } },
+    ],
+  };
+}
+
+export async function queryDashboardRecruitments(options: {
+  tab?: DashboardFeedTab;
+  q?: string;
+  authority?: string;
+  offset?: number;
+  limit?: number;
+  userId?: string | null;
+  now?: Date;
+}): Promise<DashboardRecruitmentQueryResult> {
+  const tab: DashboardFeedTab = options.tab ?? "latest";
+  const q = options.q ?? "";
+  const authority = options.authority ?? "ALL";
+  const offset = Math.max(0, options.offset ?? 0);
+  const limit = Math.min(50, Math.max(1, options.limit ?? 20));
+  const now = options.now ?? new Date();
+  const todayIstIso = getTodayIstIso(now);
+
+  if (!isDatabaseConfigured()) {
+    return {
+      status: "error",
+      tab,
+      items: [],
+      hasMore: false,
+      closingSoonCount: 0,
+      savedIds: [],
+      todayIstIso,
+    };
+  }
+
+  let savedIds: string[] = [];
+  if (options.userId) {
+    const savedRows = await prisma.savedResource.findMany({
+      where: { userId: options.userId, resourceType: "job" },
+      select: { resourceId: true },
+      orderBy: { createdAt: "desc" },
+    });
+    savedIds = savedRows.map((r) => r.resourceId);
+  }
+
+  const baseWhere: Prisma.RecruitmentWhereInput = {
+    verificationState: { in: ["VERIFIED", "NEEDS_REVIEW", "PENDING"] },
+    NOT: NON_RECRUITMENT_TITLE_TERMS.map((term) => ({
+      title: { contains: term, mode: "insensitive" as const },
+    })),
+    ...buildAuthorityWhere(authority),
+    ...buildSearchWhere(q),
+  };
+
+  const detailSelect = {
+    ...RECRUITMENT_CARD_SELECT,
+    importantDates: {
+      where: {
+        kind: {
+          in: ["application_start", "application_close", "fee_deadline", "fee_last_date"],
+        },
+      },
+      select: { kind: true, dateIso: true, dateLabel: true },
+    },
+  } satisfies Prisma.RecruitmentSelect;
+
+  const plus7IstIso = addDaysToIsoDay(todayIstIso, 7);
+  const closingSoonCount = await prisma.recruitment.count({
+    where: {
+      verificationState: { in: ["VERIFIED", "NEEDS_REVIEW", "PENDING"] },
+      OR: [
+        { status: null },
+        { status: { notIn: ["closed", "cancelled", "postponed"] } },
+      ],
+      importantDates: {
+        some: {
+          kind: "application_close",
+          dateIso: { gte: todayIstIso, lte: plus7IstIso },
+        },
+      },
+    },
+  });
+
+  if (tab === "saved") {
+    if (!options.userId) {
+      return {
+        status: "unauthenticated",
+        tab,
+        items: [],
+        hasMore: false,
+        closingSoonCount,
+        savedIds: [],
+        todayIstIso,
+      };
+    }
+    if (savedIds.length === 0) {
+      return {
+        status: "empty",
+        tab,
+        items: [],
+        hasMore: false,
+        closingSoonCount,
+        savedIds,
+        todayIstIso,
+      };
+    }
+    const rows = await prisma.recruitment.findMany({
+      where: { ...baseWhere, id: { in: savedIds } },
+      select: detailSelect,
+      orderBy: [{ publishedAtIso: "desc" }, { createdAt: "desc" }, { id: "asc" }],
+      skip: offset,
+      take: limit + 1,
+    });
+    const hasMore = rows.length > limit;
+    const sliced = rows
+      .slice(0, limit)
+      .filter((r) => !isNonRecruitmentNoticeTitle(r.title));
+    const items = sliced.map((r) => toDashboardListRow(r, todayIstIso));
+    return {
+      status: items.length > 0 ? "ready" : "empty",
+      tab,
+      items,
+      hasMore,
+      closingSoonCount,
+      savedIds,
+      todayIstIso,
+    };
+  }
+
+  if (tab === "closing_soon") {
+    const rows = await prisma.recruitment.findMany({
+      where: {
+        ...baseWhere,
+        OR: [
+          { status: null },
+          { status: { notIn: ["closed", "cancelled", "postponed"] } },
+        ],
+        importantDates: {
+          some: {
+            kind: "application_close",
+            dateIso: { gte: todayIstIso },
+          },
+        },
+      },
+      select: detailSelect,
+      take: 250,
+    });
+
+    const filtered = rows
+      .filter((r) => !isNonRecruitmentNoticeTitle(r.title))
+      .map((r) => toDashboardListRow(r, todayIstIso))
+      .filter((r) => r.daysRemaining !== null && r.daysRemaining >= 0)
+      .sort((a, b) => {
+        const dA = a.daysRemaining ?? 9999;
+        const dB = b.daysRemaining ?? 9999;
+        if (dA !== dB) return dA - dB;
+        return a.id.localeCompare(b.id);
+      });
+
+    const pageItems = filtered.slice(offset, offset + limit);
+    return {
+      status: pageItems.length > 0 ? "ready" : "empty",
+      tab,
+      items: pageItems,
+      hasMore: offset + limit < filtered.length,
+      closingSoonCount,
+      savedIds,
+      todayIstIso,
+    };
+  }
+
+  // Default: "latest" — newest official publication first, discovered fallback after dated
+  const targetCount = offset + limit + 1;
+  const batchSize = 50;
+  const maxPages = 12;
+  const seenKeys = new Set<string>();
+  const collected: DashboardListRow[] = [];
+
+  async function collectOrdered(dated: boolean) {
+    let lastCursor: string | Date | null = null;
+    let lastId: string | null = null;
+    for (
+      let page = 0;
+      page < maxPages && collected.length < targetCount;
+      page++
+    ) {
+      const rows: Prisma.RecruitmentGetPayload<{
+        select: typeof detailSelect;
+      }>[] = await prisma.recruitment.findMany({
+        where: {
+          ...baseWhere,
+          publishedAtIso: dated ? { not: null } : null,
+          OR: [
+            { status: null },
+            { status: { notIn: ["closed", "cancelled", "postponed"] } },
+          ],
+          ...(lastCursor !== null && lastId !== null
+            ? dated
+              ? {
+                  AND: [
+                    {
+                      OR: [
+                        { publishedAtIso: { lt: lastCursor as string } },
+                        { publishedAtIso: lastCursor as string, id: { gt: lastId } },
+                      ],
+                    },
+                  ],
+                }
+              : {
+                  AND: [
+                    {
+                      OR: [
+                        { createdAt: { lt: lastCursor as Date } },
+                        { createdAt: lastCursor as Date, id: { gt: lastId } },
+                      ],
+                    },
+                  ],
+                }
+            : {}),
+        },
+        select: detailSelect,
+        orderBy: dated
+          ? [{ publishedAtIso: "desc" }, { id: "asc" }]
+          : [{ createdAt: "desc" }, { id: "asc" }],
+        take: batchSize,
+      });
+      if (rows.length === 0) break;
+      for (const r of rows) {
+        if (isNonRecruitmentNoticeTitle(r.title)) continue;
+        const dedupKey = `${(r.authority?.code ?? "OTHER").toUpperCase()}::${r.adNumber.trim().toLowerCase()}`;
+        if (seenKeys.has(dedupKey)) continue;
+        seenKeys.add(dedupKey);
+        collected.push(toDashboardListRow(r, todayIstIso));
+      }
+      const tail = rows[rows.length - 1];
+      lastCursor = dated ? tail.publishedAtIso : tail.createdAt;
+      lastId = tail.id;
+      if (rows.length < batchSize) break;
+    }
+  }
+
+  await collectOrdered(true);
+  if (collected.length < targetCount) {
+    await collectOrdered(false);
+  }
+
+  const pageItems = collected.slice(offset, offset + limit);
+  return {
+    status: pageItems.length > 0 ? "ready" : "empty",
+    tab,
+    items: pageItems,
+    hasMore: collected.length > offset + limit,
+    closingSoonCount,
+    savedIds,
+    todayIstIso,
+  };
+}
+
+function toDashboardListRow(
+  row: {
+    id: string;
+    slug: string;
+    title: string;
+    titleGu: string | null;
+    adNumber: string;
+    publishedAtIso: string | null;
+    createdAt: Date;
+    sourceUrl: string;
+    authority: { code: string; name: string } | null;
+    vacancy: { total: number } | null;
+    importantDates: Array<{
+      kind: string;
+      dateIso: string | null;
+      dateLabel: string | null;
+    }>;
+  },
+  todayIstIso: string
+): DashboardListRow {
+  const close = row.importantDates.find((d) => d.kind === "application_close");
+  const fee = row.importantDates.find(
+    (d) => d.kind === "fee_deadline" || d.kind === "fee_last_date"
+  );
+  const authorityShort =
+    row.authority?.code === "GPSC_OJAS"
+      ? "GPSC"
+      : row.authority?.code ?? "OTHER";
+  const pub = formatDayMonthParts(row.publishedAtIso, row.createdAt);
+
+  let daysRemaining: number | null = null;
+  if (close?.dateIso) {
+    const startMs = Date.parse(`${todayIstIso}T00:00:00Z`);
+    const endMs = Date.parse(`${close.dateIso}T00:00:00Z`);
+    if (!Number.isNaN(startMs) && !Number.isNaN(endMs)) {
+      daysRemaining = Math.round((endMs - startMs) / 86_400_000);
+    }
+  }
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    titleGu: row.titleGu ?? row.title,
+    authority: row.authority?.name ?? authorityShort,
+    authorityShort,
+    adNumber: row.adNumber,
+    vacanciesTotal: row.vacancy?.total ?? null,
+    publishedKind: pub.kind,
+    publishedIsoDay: pub.isoDay,
+    publishedDayLabel: pub.day,
+    publishedMonthLabel: pub.month,
+    publishedDisplayEn: pub.displayEn,
+    applicationCloseIso: close?.dateIso ?? null,
+    applicationCloseLabel: close?.dateIso
+      ? new Intl.DateTimeFormat("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "numeric",
+          month: "short",
+        }).format(new Date(`${close.dateIso}T00:00:00Z`))
+      : close?.dateLabel ?? null,
+    feeDeadlineLabel: fee?.dateIso
+      ? formatIstDisplayDate(fee.dateIso, "en")
+      : fee?.dateLabel ?? null,
+    daysRemaining,
+    urgent: daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 7,
+    sourceUrl: row.sourceUrl,
   };
 }

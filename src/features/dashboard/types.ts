@@ -188,3 +188,37 @@ export interface NotificationEntry {
   category: string;
   unread: boolean;
 }
+
+export type DashboardFeedTab = "latest" | "closing_soon" | "saved";
+
+export interface DashboardListRow {
+  id: string;
+  slug: string;
+  title: string;
+  titleGu: string;
+  authority: string;
+  authorityShort: string;
+  adNumber: string;
+  vacanciesTotal: number | null;
+  publishedKind: "official" | "discovered" | "unknown";
+  publishedIsoDay: string | null;
+  publishedDayLabel: string;
+  publishedMonthLabel: string;
+  publishedDisplayEn: string;
+  applicationCloseIso: string | null;
+  applicationCloseLabel: string | null;
+  feeDeadlineLabel: string | null;
+  daysRemaining: number | null;
+  urgent: boolean;
+  sourceUrl: string;
+}
+
+export interface DashboardRecruitmentQueryResult {
+  status: "ready" | "empty" | "error" | "unauthenticated";
+  tab: DashboardFeedTab;
+  items: DashboardListRow[];
+  hasMore: boolean;
+  closingSoonCount: number;
+  savedIds: string[];
+  todayIstIso: string;
+}
