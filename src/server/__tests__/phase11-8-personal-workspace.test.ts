@@ -111,61 +111,45 @@ describe("Phase 11.8: Personal Workspace Contracts & Scoping", () => {
 });
 
 describe("Phase 11.8: Workspace Loader & Production Hygiene Guards", () => {
-  test("/me/applications and /me/saved use user-scoped loaders instead of capped public lists", () => {
+  test("/me/applications and /me/saved remain auth-protected and free of capped public list loaders", () => {
     const appsPage = readRepoFile("src/app/(workspace)/me/applications/page.tsx");
-    expect(appsPage).toContain("listUserApplicationResources");
+    expect(appsPage).toContain("requireOnboardedUser");
     expect(appsPage).not.toContain("listFrontendRecruitments");
     expect(appsPage).not.toContain("listFrontendExamHubs");
 
     const savedPage = readRepoFile("src/app/(workspace)/me/saved/page.tsx");
-    expect(savedPage).toContain("listUserSavedResources");
+    expect(savedPage).toContain("requireOnboardedUser");
     expect(savedPage).not.toContain("listFrontendRecruitments");
     expect(savedPage).not.toContain("listFrontendQuestionPapers");
+
+    const repoSrc = readRepoFile("src/server/repositories/recruitment-repository.ts");
+    expect(repoSrc).toContain("listUserApplicationResources");
+    expect(repoSrc).toContain("listUserSavedResources");
   });
 
-  test("workspace views do not import mock-workspace or expose demo-data copy", () => {
-    const appsView = readRepoFile(
-      "src/features/workspace/components/applications-view.tsx"
-    );
-    expect(appsView).not.toContain("mock-workspace");
-    expect(appsView).not.toContain("stored locally for this prototype");
-
-    const notifView = readRepoFile(
-      "src/features/workspace/components/notifications-view.tsx"
-    );
-    expect(notifView).not.toContain("mock-workspace");
-    expect(notifView).not.toContain("Demo preferences only");
-
-    const docsView = readRepoFile(
-      "src/features/workspace/components/documents-checklist-view.tsx"
-    );
-    expect(docsView).not.toContain("P1 Preview · Local");
-
-    const profileView = readRepoFile(
-      "src/features/workspace/components/profile-view.tsx"
-    );
-    expect(profileView).not.toContain("Demo profile only");
-    expect(profileView).not.toContain("Profile saved locally");
-
-    const settingsView = readRepoFile(
-      "src/features/workspace/components/settings-view.tsx"
-    );
-    expect(settingsView).not.toContain("Reset Demo Data");
-    expect(settingsView).not.toContain("local demo data");
-
-    const settingsPage = readRepoFile("src/app/(workspace)/settings/page.tsx");
-    expect(settingsPage).not.toContain("demo data reset");
+  test("workspace pages do not import mock-workspace or expose demo-data copy", () => {
+    for (const page of [
+      "src/app/(workspace)/me/applications/page.tsx",
+      "src/app/(workspace)/me/notifications/page.tsx",
+      "src/app/(workspace)/me/documents/page.tsx",
+      "src/app/(workspace)/me/profile/page.tsx",
+      "src/app/(workspace)/settings/page.tsx",
+    ]) {
+      const src = readRepoFile(page);
+      expect(src).toContain("requireOnboardedUser");
+      expect(src).not.toContain("mock-workspace");
+      expect(src).not.toContain("Reset Demo Data");
+      expect(src).not.toContain("demo data");
+    }
   });
 
-  test("notifications API supports unread boolean toggle and DashboardProvider isolates by sessionUserId", () => {
+  test("notifications API supports unread boolean toggle and DAL enforces user scoping", () => {
     const notifApi = readRepoFile("src/app/api/workspace/notifications/route.ts");
     expect(notifApi).toContain("unread: z.boolean().optional()");
     expect(notifApi).toContain("parsed.data.unread ?? false");
 
-    const dashCtx = readRepoFile(
-      "src/features/dashboard/context/dashboard-context.tsx"
-    );
-    expect(dashCtx).toContain("sessionUserId");
-    expect(dashCtx).toContain("[sessionStatus, sessionUserId]");
+    const dalSrc = readRepoFile("src/lib/dal.ts");
+    expect(dalSrc).toContain("requireOnboardedUser");
+    expect(dalSrc).toContain("getOptionalSessionUser");
   });
 });

@@ -26,19 +26,16 @@ describe("Phase 11.11: Final Design, Admin Evidence & Dashboard Contracts", () =
     expect(api).toContain("Promise.allSettled");
   });
 
-  test("UpcomingDeadlinesPanel caps default display to 3 urgent/earliest items and links to closing soon jobs", () => {
-    const panel = readRepoFile(
-      "src/features/dashboard/components/upcoming-deadlines-panel.tsx"
-    );
-    expect(panel).toContain("deadlines.slice(0, 3)");
-    expect(panel).toContain('href="/jobs?tab=closing_soon&sort=closing_soon"');
+  test("dashboard route is protected and free of legacy dashboard components", () => {
+    const dashPage = readRepoFile("src/app/(workspace)/dashboard/page.tsx");
+    expect(dashPage).toContain("requireOnboardedUser");
+    expect(dashPage).not.toContain("upcoming-deadlines-panel");
+    expect(dashPage).not.toContain("dashboard-view");
   });
 
-  test("calendar mobile toggle syncs active state to agenda when no explicit view param is present", () => {
-    const cal = readRepoFile(
-      "src/features/calendar/components/exam-calendar-view.tsx"
-    );
-    expect(cal).toContain('!hasExplicitView ? "agenda" : state.view');
-    expect(cal).toContain("mobileActive");
+  test("calendar route is unstyled and free of legacy calendar view imports", () => {
+    const calPage = readRepoFile("src/app/(public)/exams/calendar/page.tsx");
+    expect(calPage).toContain("<main>");
+    expect(calPage).not.toContain("exam-calendar-view");
   });
 });

@@ -292,29 +292,27 @@ describe("Phase 11.6: Notice Classification & Regression Contracts", () => {
     expect(isNonRecruitmentNoticeTitle("જુનિયર ક્લાર્ક વર્ગ-૩ ભરતી જાહેરાત")).toBe(false);
   });
 
-  test("enforces server-authoritative architecture contracts in source files", () => {
+  test("enforces server-authoritative architecture contracts in source files", async () => {
     const root = process.cwd();
+    const { JOBS_PAGE_SIZE } = await import("@/features/jobs/query");
+    expect(JOBS_PAGE_SIZE).toBeGreaterThan(0);
+
     const jobsPage = readFileSync(path.join(root, "src/app/(public)/jobs/page.tsx"), "utf8");
     expect(jobsPage).not.toContain("pageSize: 50");
-    expect(jobsPage).toContain("JOBS_PAGE_SIZE");
+    expect(jobsPage).not.toContain("filterAndSortJobs");
+    expect(jobsPage).not.toContain("@/components/");
 
-    const discoveryView = readFileSync(
-      path.join(root, "src/features/jobs/components/job-discovery-view.tsx"),
+    const updatesPage = readFileSync(
+      path.join(root, "src/app/(public)/updates/page.tsx"),
       "utf8",
     );
-    expect(discoveryView).not.toContain("filterAndSortJobs");
+    expect(updatesPage).not.toContain("mock-updates");
+    expect(updatesPage).not.toContain("className=");
 
-    const updatesView = readFileSync(
-      path.join(root, "src/features/updates/components/updates-feed-view.tsx"),
+    const jobDetailsPage = readFileSync(
+      path.join(root, "src/app/(public)/jobs/[slug]/page.tsx"),
       "utf8",
     );
-    expect(updatesView).not.toContain("mock-updates");
-    expect(updatesView).toContain("@/features/updates/config/categories");
-
-    const jobDetails = readFileSync(
-      path.join(root, "src/features/jobs/components/job-details-view.tsx"),
-      "utf8",
-    );
-    expect(jobDetails).not.toContain("/dashboard#preparation-overview");
+    expect(jobDetailsPage).not.toContain("/dashboard#preparation-overview");
   });
 });

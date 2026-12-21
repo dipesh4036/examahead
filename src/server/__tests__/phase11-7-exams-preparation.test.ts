@@ -166,25 +166,25 @@ describe("Phase 11.7: Query Parsing & Regression Contracts", () => {
 
   test("enforces clean source contracts across calendar, exam hubs, and papers", () => {
     const root = process.cwd();
-    const calView = readFileSync(
-      path.join(root, "src/features/calendar/components/exam-calendar-view.tsx"),
+    const calPage = readFileSync(
+      path.join(root, "src/app/(public)/exams/calendar/page.tsx"),
       "utf8",
     );
-    expect(calView).not.toContain("const MONTHS =");
-    expect(calView).not.toContain("const WEEKS =");
-    expect(calView).not.toContain("#263C30");
-    expect(calView).not.toContain("#E8D5A7");
+    expect(calPage).not.toContain("const MONTHS =");
+    expect(calPage).not.toContain("#263C30");
+    expect(calPage).not.toContain("#E8D5A7");
 
-    const papersView = readFileSync(
-      path.join(root, "src/features/preparation/components/papers-library-view.tsx"),
+    const papersPage = readFileSync(
+      path.join(root, "src/app/(public)/preparation/papers/page.tsx"),
       "utf8",
     );
-    expect(papersView).not.toContain("Mock index");
+    expect(papersPage).not.toContain("Mock index");
 
     const examDetailPage = readFileSync(
       path.join(root, "src/app/(public)/exams/[slug]/page.tsx"),
       "utf8",
     );
-    expect(examDetailPage).toContain("hub.recruitmentId");
+    expect(examDetailPage).toContain("Suspense");
+    expect(examDetailPage).toContain("await params");
   });
 });

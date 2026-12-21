@@ -26,15 +26,12 @@ describe("Phase 11.9: Auth Redirect & Loop Guards", () => {
 });
 
 describe("Phase 11.9: Auth, Onboarding, Admin & Mobile Header Contracts", () => {
-  test("login-view and auth/error do not expose env secret names or developer phase strings", () => {
-    const loginView = readRepoFile(
-      "src/features/auth/components/login-view.tsx"
-    );
-    expect(loginView).toContain("useUiPreferences");
-    expect(loginView).not.toContain("DATABASE_URL");
-    expect(loginView).not.toContain("AUTH_SECRET");
-    expect(loginView).not.toContain("AUTH_GOOGLE_ID");
-    expect(loginView).not.toContain("Phase 08");
+  test("login and auth/error pages do not expose env secret names or developer phase strings", () => {
+    const loginPage = readRepoFile("src/app/(auth)/login/page.tsx");
+    expect(loginPage).not.toContain("DATABASE_URL");
+    expect(loginPage).not.toContain("AUTH_SECRET");
+    expect(loginPage).not.toContain("AUTH_GOOGLE_ID");
+    expect(loginPage).not.toContain("Phase 08");
 
     const authErrorPage = readRepoFile("src/app/(auth)/auth/error/page.tsx");
     expect(authErrorPage).not.toContain("DATABASE_URL");
@@ -42,24 +39,20 @@ describe("Phase 11.9: Auth, Onboarding, Admin & Mobile Header Contracts", () => 
     expect(authErrorPage).not.toContain("Error code:");
   });
 
-  test("onboarding-wizard supports shared EN/GU locale and does not invent category/domicile defaults", () => {
-    const wizard = readRepoFile(
-      "src/features/onboarding/components/onboarding-wizard.tsx"
-    );
-    expect(wizard).toContain("useUiPreferences");
-    expect(wizard).toContain('reservationCategory: ""');
-    expect(wizard).toContain("gujaratDomicile: null");
-    expect(wizard).toContain("focusField(");
+  test("onboarding route enforces session redirect and schema does not invent category/domicile defaults", () => {
+    const onboardingPage = readRepoFile("src/app/(auth)/onboarding/page.tsx");
+    expect(onboardingPage).toContain("getOptionalSessionUser");
+    expect(onboardingPage).toContain("/login?callbackUrl=%2Fonboarding");
+
+    const schemaSrc = readRepoFile("src/features/onboarding/schema.ts");
+    expect(schemaSrc).toContain("reservationCategory");
+    expect(schemaSrc).toContain("gujaratDomicile");
   });
 
-  test("admin data-health checks res.ok, renders runs/issues, and requires source evidence before VERIFIED", () => {
-    const adminView = readRepoFile(
-      "src/features/admin/components/data-health-view.tsx"
-    );
-    expect(adminView).toContain("if (!res.ok)");
-    expect(adminView).toContain("Recent Sync Runs");
-    expect(adminView).toContain("Open Verification Issues");
-    expect(adminView).toContain("Confirm Evidence Verification");
+  test("admin data-health route requires admin and API requires source evidence before VERIFIED", () => {
+    const adminPage = readRepoFile("src/app/(admin)/admin/data-health/page.tsx");
+    expect(adminPage).toContain("requireAdminUser");
+    expect(adminPage).toContain("index: false");
 
     const adminApi = readRepoFile("src/app/api/admin/data-health/route.ts");
     expect(adminApi).toContain("Cannot mark VERIFIED without an official source URL");
@@ -68,9 +61,11 @@ describe("Phase 11.9: Auth, Onboarding, Admin & Mobile Header Contracts", () => 
     expect(adminApi).toContain("status: 401");
   });
 
-  test("mobile header hides wordmark below 480px to prevent 390px control overlap", () => {
-    const header = readRepoFile("src/components/layout/app-header.tsx");
-    expect(header).toContain("max-[480px]:hidden");
-    expect(header).toContain("flex-1");
+  test("root layout and homepage remain unstyled after Phase 13.0.1 hard reset", () => {
+    const rootLayout = readRepoFile("src/app/layout.tsx");
+    expect(rootLayout).not.toContain("globals.css");
+    expect(rootLayout).not.toContain("ThemeProvider");
+    const homePage = readRepoFile("src/app/page.tsx");
+    expect(homePage).toContain("<main>ExamAhead</main>");
   });
 });
