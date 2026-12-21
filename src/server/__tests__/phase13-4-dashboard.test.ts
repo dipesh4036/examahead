@@ -102,7 +102,7 @@ describe("Phase 13.4: D+++ Dashboard APIs & Detail Panel Contracts", () => {
     expect(html).toContain("42 posts");
     expect(html).toContain("5 days left");
     expect(html).toContain("7 Jan 2027");
-    expect(html).toContain("Additional details pending in official notice");
+    expect(html).toContain("Not yet specified in official source:");
     expect(html).toContain("Prelims → Mains → Interview");
     expect(html).toContain("Apply Online");
     expect(html).not.toContain("NaN");

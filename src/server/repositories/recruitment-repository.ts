@@ -235,7 +235,11 @@ function deriveIstRecruitmentStatus(
   appCloseIso: string | null | undefined,
   daysRemaining: number | null,
 ): RecruitmentStatus {
-  if (explicitStatus === "postponed" || explicitStatus === "cancelled") {
+  if (
+    explicitStatus === "postponed" ||
+    explicitStatus === "cancelled" ||
+    explicitStatus === "closed"
+  ) {
     return explicitStatus;
   }
   const todayIso = getIstTodayIso();
@@ -249,7 +253,8 @@ function deriveIstRecruitmentStatus(
     }
     return "open";
   }
-  return toRecruitmentStatus(explicitStatus);
+  // Unknown deadlines must not imply "open" status
+  return "upcoming";
 }
 
 function formatDateLabel(iso: Date | string | null | undefined): string {

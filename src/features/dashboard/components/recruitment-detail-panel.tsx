@@ -87,7 +87,8 @@ function formatUrgencyText(daysRemaining: number | null): string | null {
 }
 
 function getStatusBadgeProps(
-  status: Recruitment["status"]
+  status: Recruitment["status"],
+  hasDeadline: boolean
 ): { label: string; variant: "success-light" | "warning-light" | "destructive-light" | "outline" } {
   switch (status) {
     case "closing_soon":
@@ -99,7 +100,7 @@ function getStatusBadgeProps(
     case "postponed":
       return { label: "Postponed", variant: "outline" };
     case "upcoming":
-      return { label: "Upcoming", variant: "outline" };
+      return { label: hasDeadline ? "Upcoming" : "Deadline pending", variant: "outline" };
     default:
       return { label: "Open", variant: "success-light" };
   }
@@ -173,16 +174,15 @@ export function RecruitmentDetailPanel({
     );
   }
 
-  const statusMeta = getStatusBadgeProps(recruitment.status);
+  const deadlineFormatted =
+    formatDate30Dec2026(recruitment.dates.applicationDeadlineIso) ??
+    formatDate30Dec2026(recruitment.dates.applicationDeadline.label);
+  const statusMeta = getStatusBadgeProps(recruitment.status, Boolean(deadlineFormatted));
   const urgencyText = formatUrgencyText(recruitment.dates.daysRemaining);
   const isUrgent =
     recruitment.dates.daysRemaining !== null &&
     recruitment.dates.daysRemaining >= 0 &&
     recruitment.dates.daysRemaining <= 7;
-
-  const deadlineFormatted =
-    formatDate30Dec2026(recruitment.dates.applicationDeadlineIso) ??
-    formatDate30Dec2026(recruitment.dates.applicationDeadline.label);
   const publishedFormatted = formatDate30Dec2026(recruitment.publishedIso);
   const notificationDoc = recruitment.documents.find(
     (d) => d.kind === "notification" && isSafeHttpUrl(d.url)
@@ -245,12 +245,10 @@ export function RecruitmentDetailPanel({
   if (!feeText) missingFields.push("Application fees");
 
   const announcedDates = [
-    { label: "Published", value: publishedFormatted },
     {
       label: "Application start",
       value: formatDate30Dec2026(recruitment.dates.applicationStart.label),
     },
-    { label: "Application deadline", value: deadlineFormatted },
     {
       label: "Fee deadline",
       value: formatDate30Dec2026(recruitment.dates.feeDeadline.label),
@@ -519,16 +517,12 @@ export function RecruitmentDetailPanel({
           </section>
         ) : null}
 
-        {/* One Consolidated Missing-Information Notice */}
+        {/* One Compact Contextual Missing-Information Note */}
         {missingFields.length > 0 ? (
-          <Alert variant="info">
-            <Info className="size-4" aria-hidden="true" />
-            <AlertTitle>Additional details pending in official notice</AlertTitle>
-            <AlertDescription>
-              Not specified yet: {missingFields.join(", ")}. Check the official{" "}
-              {notificationDoc ? "PDF" : "source"} for complete rules.
-            </AlertDescription>
-          </Alert>
+          <p className="type-caption text-muted-foreground">
+            <Info className="mr-1.5 inline size-3.5 align-text-bottom" aria-hidden="true" />
+            Not yet specified in official source: {missingFields.join(", ")}.
+          </p>
         ) : null}
 
         {/* 14. View Full Recruitment Details */}

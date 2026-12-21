@@ -683,12 +683,32 @@ export async function queryDashboardRecruitments(options: {
     ...buildQualificationWhere(qualification),
     ...buildSearchWhere(q),
     ...(statusFilter === "closed"
-      ? { status: { in: ["closed", "cancelled", "postponed"] } }
+      ? {
+          OR: [
+            { status: { in: ["closed", "cancelled", "postponed"] } },
+            {
+              importantDates: {
+                some: { kind: "application_close", dateIso: { lt: todayIstIso } },
+              },
+            },
+          ],
+        }
       : statusFilter === "open"
         ? {
-            OR: [
-              { status: null },
-              { status: { notIn: ["closed", "cancelled", "postponed"] } },
+            AND: [
+              {
+                OR: [
+                  { status: null },
+                  { status: { notIn: ["closed", "cancelled", "postponed"] } },
+                ],
+              },
+              {
+                NOT: {
+                  importantDates: {
+                    some: { kind: "application_close", dateIso: { lt: todayIstIso } },
+                  },
+                },
+              },
             ],
           }
         : {}),
