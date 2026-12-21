@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
 import { extractDeterministicRecruitmentFields } from "@/server/extraction/deterministic-parser";
+import type { ExtractedPdfPage } from "@/server/extraction/pdf-reader";
 import { extractTextFromPdfBytes } from "@/server/extraction/pdf-reader";
 import { downloadOfficialPdfSafely } from "@/server/sources/http-client";
 
@@ -123,8 +124,8 @@ export async function runIdempotentRecruitmentRecovery(options?: {
     if (row.verificationState === "VERIFIED") continue;
 
     let pdfText = "";
+    let pdfPages: ExtractedPdfPage[] | undefined;
     let evidenceUrl = row.sourceUrl;
-    let sourceMethod = "html_deterministic";
 
     if (fetchPdfs && pdfStats.pdfsAttempted < pdfLimit) {
       const pdfDoc = row.documents.find(
@@ -135,7 +136,7 @@ export async function runIdempotentRecruitmentRecovery(options?: {
         try {
           const dl = await downloadOfficialPdfSafely(pdfDoc.url, {
             maxBytes: 12 * 1024 * 1024,
-            timeoutMs: 15_000,
+            timeoutMs: 25_000,
           });
           if (!dl.ok || !dl.buffer) {
             pdfStats.pdfsFailed.push({
@@ -144,13 +145,16 @@ export async function runIdempotentRecruitmentRecovery(options?: {
             });
           } else {
             pdfStats.pdfsDownloaded++;
-            const parsedPdf = await extractTextFromPdfBytes(dl.buffer);
+            const parsedPdf = await extractTextFromPdfBytes(dl.buffer, {
+              maxPages: 15,
+              batchSize: 5,
+              perPageTimeoutMs: 15_000,
+            });
             if (!parsedPdf.isScannedOrEmpty && parsedPdf.text.length >= 40) {
               pdfText = parsedPdf.text;
+              pdfPages = parsedPdf.pages;
               pdfStats.pdfsExtractedText++;
               evidenceUrl = pdfDoc.url;
-              sourceMethod =
-                parsedPdf.method === "ocr" ? "pdf_ocr_deterministic" : "pdf_deterministic";
             } else {
               pdfStats.pdfsScannedOrEmpty++;
             }
@@ -169,7 +173,7 @@ export async function runIdempotentRecruitmentRecovery(options?: {
       .join("\n");
     if (!combinedText.trim()) continue;
 
-    const extracted = extractDeterministicRecruitmentFields(combinedText);
+    const extracted = extractDeterministicRecruitmentFields(combinedText, pdfPages);
     let touched = false;
 
     // 1. Vacancy (create or fill missing subfields in partial record)
@@ -338,23 +342,60 @@ export async function runIdempotentRecruitmentRecovery(options?: {
       }
     }
 
-    // Preserve field-level source evidence without overwriting verified evidence
+    // Preserve field-level source evidence & detect conflicts without overwriting verified values
     if (touched) {
+      const isLegacyArray = Array.isArray(row.fieldEvidenceJson);
       const prevEvidence =
-        row.fieldEvidenceJson && typeof row.fieldEvidenceJson === "object"
+        !isLegacyArray &&
+        row.fieldEvidenceJson &&
+        typeof row.fieldEvidenceJson === "object"
           ? (row.fieldEvidenceJson as Record<string, unknown>)
+          : isLegacyArray
+            ? { legacyEvidence: row.fieldEvidenceJson }
+            : {};
+      const prevFields =
+        prevEvidence.fields && typeof prevEvidence.fields === "object"
+          ? (prevEvidence.fields as Record<string, unknown>)
           : {};
+
+      const nextFields: Record<string, unknown> = { ...prevFields };
+      for (const item of extracted.fieldEvidence) {
+        if (!nextFields[item.field]) {
+          nextFields[item.field] = {
+            value: item.value,
+            sourceUrl: evidenceUrl,
+            pageNumber: item.pageNumber,
+            supportingText: item.supportingText,
+            method: item.method,
+            confidence: item.confidence,
+            extractedAt: new Date().toISOString(),
+          };
+        }
+      }
+
+      const conflicts: Array<{ field: string; existing: unknown; extracted: unknown }> = [];
+      const existingClose = row.importantDates.find((d) => d.kind === "application_close")?.dateIso;
+      if (
+        existingClose &&
+        extracted.applicationDeadlineIso &&
+        existingClose !== extracted.applicationDeadlineIso
+      ) {
+        conflicts.push({
+          field: "applicationDeadline",
+          existing: existingClose,
+          extracted: extracted.applicationDeadlineIso,
+        });
+      }
+
       await prisma.recruitment.update({
         where: { id: row.id },
         data: {
+          ...(conflicts.length > 0 ? { verificationState: "NEEDS_REVIEW" } : {}),
           fieldEvidenceJson: {
             ...prevEvidence,
-            recovery: {
-              method: sourceMethod,
-              sourceUrl: evidenceUrl,
-              recoveredAt: new Date().toISOString(),
-            },
-          },
+            fields: nextFields,
+            ...(conflicts.length > 0 ? { conflicts } : {}),
+          } as Prisma.InputJsonValue,
         },
       });
       recoveredCount++;

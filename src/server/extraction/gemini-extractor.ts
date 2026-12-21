@@ -328,16 +328,28 @@ export async function extractRecruitmentFromPdfBytes(
   const parsedPdf = await extractTextFromPdfBytes(pdfBytes);
 
   if (!parsedPdf.isScannedOrEmpty && parsedPdf.text.length >= 40) {
-    const det = extractDeterministicRecruitmentFields(parsedPdf.text);
+    const det = extractDeterministicRecruitmentFields(parsedPdf.text, parsedPdf.pages);
     const hasCoreFields =
       det.vacanciesTotal !== null &&
       det.qualificationSummary !== null &&
       det.applicationDeadlineIso !== null;
+    const evidencePages = Array.from(
+      new Set(
+        det.fieldEvidence
+          .map((e) => e.pageNumber)
+          .filter((p): p is number => p !== null)
+      )
+    );
     if (hasCoreFields || !isGeminiConfigured()) {
       return {
         cached: false,
         sha256,
-        model: parsedPdf.method === "ocr" ? "ocr-deterministic" : "pdf-deterministic",
+        model:
+          parsedPdf.method === "ocr"
+            ? "ocr-deterministic"
+            : parsedPdf.method === "mixed"
+              ? "mixed-pdf-deterministic"
+              : "pdf-deterministic",
         needsReview: !hasCoreFields,
         data: {
           adNumber: null,
@@ -359,7 +371,10 @@ export async function extractRecruitmentFromPdfBytes(
           examDateIso: det.examDateIso,
           selectionStages: det.selectionStages,
           syllabusTopics: det.syllabusTopics,
-          pdfPageEvidence: `Page 1/${parsedPdf.pageCount}`,
+          pdfPageEvidence:
+            evidencePages.length > 0
+              ? `Pages ${evidencePages.join(", ")}/${parsedPdf.pageCount}`
+              : null,
           uncertainFields: hasCoreFields ? [] : ["partialDeterministicPdf"],
         },
       };
