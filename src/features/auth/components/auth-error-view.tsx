@@ -4,14 +4,8 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Languages } from "lucide-react";
 import { ExamAheadLogo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { Frame, FrameFooter, FrameHeader, FramePanel } from "@/components/reui/frame";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-} from "@/components/ui/card";
 import { useUiPreferences } from "@/features/dashboard/context/ui-preferences-context";
 
 const SAFE_ERROR_COPY = {
@@ -70,10 +64,10 @@ export function AuthErrorView({ errorCategory }: { errorCategory: string }) {
   return (
     <main
       lang={locale}
-      className="flex min-h-dvh flex-col items-center justify-center bg-background bg-architectural-grid p-4"
+      className="flex min-h-dvh flex-col items-center justify-center bg-background p-4"
     >
-      <Card className="w-full max-w-md">
-        <CardHeader>
+      <Frame className="w-full max-w-md">
+        <FrameHeader>
           <div className="flex items-center justify-between gap-2">
             <Link
               href="/jobs"
@@ -107,16 +101,16 @@ export function AuthErrorView({ errorCategory }: { errorCategory: string }) {
               {locale === "gu" ? "સાઇન-ઇન સમસ્યા" : "Authentication Issue"}
             </h1>
           </div>
-          <CardDescription>
+          <p className="mt-1 text-xs text-muted-foreground">
             {locale === "gu" ? copy.labelGu : copy.labelEn}
-          </CardDescription>
-        </CardHeader>
+          </p>
+        </FrameHeader>
 
-        <CardContent className="text-sm leading-relaxed text-muted-foreground">
+        <FramePanel className="text-sm leading-relaxed text-muted-foreground">
           {locale === "gu" ? copy.bodyGu : copy.bodyEn}
-        </CardContent>
+        </FramePanel>
 
-        <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4">
+        <FrameFooter className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/jobs"
             className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
@@ -130,8 +124,8 @@ export function AuthErrorView({ errorCategory }: { errorCategory: string }) {
             <ArrowLeft className="size-4" aria-hidden="true" />
             <span>{locale === "gu" ? "ફરી સાઇન ઇન કરો" : "Retry Sign In"}</span>
           </Link>
-        </CardFooter>
-      </Card>
+        </FrameFooter>
+      </Frame>
     </main>
   );
 }

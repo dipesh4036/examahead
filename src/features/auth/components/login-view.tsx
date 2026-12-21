@@ -11,7 +11,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ExamAheadLogo } from "@/components/brand/logo";
-import { StepwellArchMotif } from "@/components/brand/stepwell-motif";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useUiPreferences } from "@/features/dashboard/context/ui-preferences-context";
@@ -172,8 +171,6 @@ export function LoginView({
               {t.subcopy}
             </p>
           </div>
-
-          <StepwellArchMotif className="mt-8 h-24 w-full opacity-55" />
         </div>
 
         {/* Right Authentication Panel */}

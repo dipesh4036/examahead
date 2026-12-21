@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Metadata } from "next";
 import { ProtectedGate } from "@/components/shared/protected-gate";
 import { LoadingState } from "@/components/shared/state-panels";
-import { DashboardContent } from "@/features/dashboard/components/dashboard-view";
+import { DashboardPlaceholder } from "@/features/dashboard/components/dashboard-placeholder";
 import { getOptionalSessionUser } from "@/lib/dal";
 import { getDashboardHomeFeeds } from "@/server/repositories/dashboard-repository";
 
@@ -19,7 +19,7 @@ async function DashboardDataLoader() {
   ]);
 
   return (
-    <DashboardContent
+    <DashboardPlaceholder
       initialData={{
         userName: user?.name ?? null,
         feeds,
