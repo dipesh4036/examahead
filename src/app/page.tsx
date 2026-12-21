@@ -1,3 +1,9 @@
+import { ServerApplicationShell } from "@/components/layout/server-application-shell";
+
 export default function Home() {
-  return <main>ExamAhead</main>;
+  return (
+    <ServerApplicationShell>
+      <main>ExamAhead</main>
+    </ServerApplicationShell>
+  );
 }

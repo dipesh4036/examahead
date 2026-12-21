@@ -98,7 +98,7 @@ describe("Phase 13.0.2: Restored Proxy, Notice Filter & Hard Reset Baseline", ()
     expect(existsSync(path.join(root, "src/components/reui/frame.tsx"))).toBe(true);
     expect(existsSync(path.join(root, "src/components/ui"))).toBe(false);
     expect(existsSync(path.join(root, "src/components/shared"))).toBe(false);
-    expect(existsSync(path.join(root, "src/components/layout"))).toBe(false);
+    expect(existsSync(path.join(root, "src/components/layout/application-shell.tsx"))).toBe(true);
 
     // ReUI components render cleanly on SSR
     const html = renderToStaticMarkup(

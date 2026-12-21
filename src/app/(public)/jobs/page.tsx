@@ -6,5 +6,9 @@ export const metadata: Metadata = {
 };
 
 export default function JobsPage() {
-  return <main>Jobs</main>;
+  return (
+    <main>
+      <h1 className="type-page-heading text-foreground">Jobs</h1>
+    </main>
+  );
 }
