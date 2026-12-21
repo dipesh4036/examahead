@@ -61,9 +61,9 @@ describe("Phase 11.9: Auth, Onboarding, Admin & Mobile Header Contracts", () => 
     expect(adminApi).toContain("status: 401");
   });
 
-  test("root layout and homepage remain unstyled after Phase 13.0.1 hard reset", () => {
+  test("root layout imports Tailwind globals.css without ThemeProvider and homepage renders only ExamAhead", () => {
     const rootLayout = readRepoFile("src/app/layout.tsx");
-    expect(rootLayout).not.toContain("globals.css");
+    expect(rootLayout).toContain("./globals.css");
     expect(rootLayout).not.toContain("ThemeProvider");
     const homePage = readRepoFile("src/app/page.tsx");
     expect(homePage).toContain("<main>ExamAhead</main>");
