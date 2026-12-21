@@ -4,11 +4,13 @@ import Link from "next/link";
 import {
   Bookmark,
   BookmarkCheck,
+  Check,
   ChevronDown,
   Clock,
   ExternalLink,
   FileText,
   RefreshCw,
+  Share2,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Badge } from "@/components/reui/badge";
@@ -25,6 +27,20 @@ interface RecruitmentDetailPanelProps {
   saveError: string | null;
   onToggleSave: (recruitmentId: string) => void;
   onDismissSaveError: () => void;
+  hideViewFullDetails?: boolean;
+  returnQuery?: string;
+  onShare?: () => void;
+  copied?: boolean;
+}
+
+function isSafeHttpUrl(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 function formatNumber(n: number | null | undefined, suffix = ""): string {
@@ -54,6 +70,10 @@ export function RecruitmentDetailPanel({
   saveError,
   onToggleSave,
   onDismissSaveError,
+  hideViewFullDetails = false,
+  returnQuery,
+  onShare,
+  copied = false,
 }: RecruitmentDetailPanelProps) {
   if (loading) {
     return (
@@ -125,7 +145,7 @@ export function RecruitmentDetailPanel({
     <Frame>
       <FramePanel className="flex flex-col gap-5">
         {/* Identity Header */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 type-meta text-muted-foreground">
             <span className="font-semibold text-primary">
               {recruitment.authorityShort}
@@ -140,20 +160,38 @@ export function RecruitmentDetailPanel({
             ) : null}
           </div>
 
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={() => onToggleSave(recruitment.id)}
-            aria-pressed={isSaved}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-input bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active disabled:opacity-60"
-          >
-            {isSaved ? (
-              <BookmarkCheck className="size-4 text-primary" aria-hidden="true" />
-            ) : (
-              <Bookmark className="size-4" aria-hidden="true" />
-            )}
-            <span>{isSaved ? "Saved" : "Save"}</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {onShare ? (
+              <button
+                type="button"
+                onClick={onShare}
+                aria-label="Share recruitment"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-input bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
+              >
+                {copied ? (
+                  <Check className="size-4 text-primary" aria-hidden="true" />
+                ) : (
+                  <Share2 className="size-4" aria-hidden="true" />
+                )}
+                <span>{copied ? "Copied" : "Share"}</span>
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => onToggleSave(recruitment.id)}
+              aria-pressed={isSaved}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-input bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active disabled:opacity-60"
+            >
+              {isSaved ? (
+                <BookmarkCheck className="size-4 text-primary" aria-hidden="true" />
+              ) : (
+                <Bookmark className="size-4" aria-hidden="true" />
+              )}
+              <span>{isSaved ? "Saved" : "Save"}</span>
+            </button>
+          </div>
         </div>
 
         {saveError ? (
@@ -413,7 +451,10 @@ export function RecruitmentDetailPanel({
 
         {/* Actions */}
         <div className="flex flex-col gap-2 pt-1">
-          {recruitment.sourceUrl ? (
+          {isSafeHttpUrl(recruitment.sourceUrl) &&
+          recruitment.status !== "closed" &&
+          recruitment.status !== "cancelled" &&
+          recruitment.status !== "postponed" ? (
             <a
               href={recruitment.sourceUrl}
               target="_blank"
@@ -429,12 +470,18 @@ export function RecruitmentDetailPanel({
               disabled
               className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-md border border-border bg-disabled px-4 type-body font-medium text-disabled-foreground"
             >
-              Official portal link unavailable
+              {recruitment.status === "closed"
+                ? "Applications closed"
+                : recruitment.status === "cancelled"
+                  ? "Recruitment cancelled"
+                  : recruitment.status === "postponed"
+                    ? "Recruitment postponed"
+                    : "Official portal link unavailable"}
             </button>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {notificationDoc ? (
+            {notificationDoc && isSafeHttpUrl(notificationDoc.url) ? (
               <a
                 href={notificationDoc.url}
                 target="_blank"
@@ -446,12 +493,18 @@ export function RecruitmentDetailPanel({
               </a>
             ) : null}
 
-            <Link
-              href={`/jobs/${recruitment.slug}`}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-input bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
-            >
-              <span>View full details</span>
-            </Link>
+            {!hideViewFullDetails ? (
+              <Link
+                href={
+                  returnQuery
+                    ? `/jobs/${recruitment.slug}?returnTo=${encodeURIComponent(returnQuery)}`
+                    : `/jobs/${recruitment.slug}`
+                }
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-input bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
+              >
+                <span>View full details</span>
+              </Link>
+            ) : null}
           </div>
         </div>
       </FramePanel>

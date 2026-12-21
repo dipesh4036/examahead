@@ -673,6 +673,9 @@ export function RecruitmentsDashboard({
             saveError={saveError}
             onToggleSave={handleToggleSave}
             onDismissSaveError={() => setSaveError(null)}
+            returnQuery={
+              searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname
+            }
           />
         </aside>
       </div>

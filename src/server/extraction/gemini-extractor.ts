@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGeminiConfigured } from "@/lib/env";
 import { normalizeGujaratiText } from "@/server/sources/http-client";
+import { extractDeterministicRecruitmentFields } from "@/server/extraction/deterministic-parser";
 import {
   EXTRACTION_SCHEMA_VERSION,
   geminiExtractionSchema,
@@ -274,7 +275,48 @@ export async function extractRecruitmentFromPdfText(
     normalizedText.slice(0, 30000),
   ].join("\n");
 
-  return runGeminiRequest([{ text: instruction }], sha256, sourceDocumentId);
+  const res = await runGeminiRequest([{ text: instruction }], sha256, sourceDocumentId);
+  if (res.data) return res;
+
+  const det = extractDeterministicRecruitmentFields(normalizedText);
+  const hasAny =
+    det.vacanciesTotal !== null ||
+    det.qualificationSummary !== null ||
+    det.applicationDeadlineIso !== null ||
+    det.salaryDisplay !== null ||
+    det.generalFee !== null ||
+    det.minAge !== null ||
+    det.maxAgeGeneral !== null;
+
+  if (!hasAny) return res;
+
+  return {
+    cached: false,
+    sha256,
+    model: "deterministic-parser",
+    needsReview: true,
+    data: {
+      adNumber: null,
+      title: normalizedText.split("\n")[0]?.slice(0, 140) || "Untitled Recruitment",
+      qualificationSummary: det.qualificationSummary,
+      minAge: det.minAge,
+      maxAgeGeneral: det.maxAgeGeneral,
+      ageCutoffDateIso: null,
+      reservationNote: det.ageRelaxationNote,
+      vacanciesTotal: det.vacanciesTotal,
+      salaryDisplay: det.salaryDisplay,
+      generalFee: det.generalFee,
+      reservedFee: det.reservedFee,
+      applicationStartIso: det.applicationStartIso,
+      applicationDeadlineIso: det.applicationDeadlineIso,
+      feeDeadlineIso: det.feeDeadlineIso,
+      examDateIso: det.examDateIso,
+      selectionStages: det.selectionStages,
+      syllabusTopics: det.syllabusTopics,
+      pdfPageEvidence: null,
+      uncertainFields: ["deterministicFallback"],
+    },
+  };
 }
 
 export async function extractRecruitmentFromPdfBytes(

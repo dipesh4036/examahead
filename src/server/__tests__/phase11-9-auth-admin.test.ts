@@ -61,11 +61,12 @@ describe("Phase 11.9: Auth, Onboarding, Admin & Mobile Header Contracts", () => 
     expect(adminApi).toContain("status: 401");
   });
 
-  test("root layout imports Tailwind globals.css without ThemeProvider and homepage renders only ExamAhead", () => {
+  test("root layout imports Tailwind globals.css without ThemeProvider and homepage renders public dashboard shell", () => {
     const rootLayout = readRepoFile("src/app/layout.tsx");
     expect(rootLayout).toContain("./globals.css");
     expect(rootLayout).not.toContain("ThemeProvider");
     const homePage = readRepoFile("src/app/page.tsx");
-    expect(homePage).toContain("<main>ExamAhead</main>");
+    expect(homePage).toContain("ServerApplicationShell");
+    expect(homePage).toContain("RecruitmentsDashboard");
   });
 });

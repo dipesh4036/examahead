@@ -31,8 +31,8 @@ describe("Phase 11.10: Responsive & WCAG 2.2 AA Regression Guards", () => {
     expect(authErr).toContain("<main>");
 
     const home = readRepoFile("src/app/page.tsx");
-    expect(home).toContain("<main>ExamAhead</main>");
-    expect(home).not.toContain("className=");
+    expect(home).toContain("RecruitmentsDashboard");
+    expect(home).toContain("ServerApplicationShell");
   });
 
   test("calendar and applications routes use clean unstyled placeholders", () => {
