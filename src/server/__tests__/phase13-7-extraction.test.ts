@@ -1,8 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { extractDeterministicRecruitmentFields } from "@/server/extraction/deterministic-parser";
+import { classifyPdfDocument } from "@/server/extraction/pdf-classifier";
 import {
   extractTextFromPdfBytes,
   hasCorruptedLegacyGlyphs,
+  resolveBinaryPath,
+  sanitizeOcrErrorReason,
 } from "@/server/extraction/pdf-reader";
 
 const MULTI_POST_FIXTURE_PAGES = [
@@ -66,10 +69,53 @@ describe("Phase 13.7: Advanced PDF Extraction, Legacy Glyphs & Field-Level Evide
     expect(qualEv?.supportingText.length).toBeGreaterThan(0);
   });
 
-  it("handles empty/corrupt PDF bytes gracefully without throwing", async () => {
+  it("records sanitized non-silent diagnostics on corrupt PDF bytes without throwing", async () => {
     const res = await extractTextFromPdfBytes(Buffer.from("not-a-valid-pdf"));
     expect(res.isScannedOrEmpty).toBe(true);
     expect(res.method).toBe("none");
     expect(res.pages).toEqual([]);
+    expect(res.topLevelError).not.toBeNull();
+    expect(sanitizeOcrErrorReason(new Error("ENOENT: /tmp/secret/doc.pdf missing"))).toBe(
+      "ENOENT: [path] missing"
+    );
+  });
+
+  it("separates recruitment advertisements from question papers, answer keys, and notices", () => {
+    expect(
+      classifyPdfDocument({
+        title: "NMMS-2027 (Gujarati Medium) SET-A QP",
+        url: "https://sebexam.org/AdvertiseFiles/2026/nmms-2027%20set-a%20qp_122026.pdf",
+      }).category
+    ).toBe("QUESTION_PAPER");
+
+    expect(
+      classifyPdfDocument({
+        title: "Final Key (Prelim) - 6/2026-27 (Accounts Officer)",
+        url: "https://gpsc.gujarat.gov.in/Documents/AdvertismentDocument/FAK-4-6-2026.pdf",
+      }).category
+    ).toBe("ANSWER_KEY");
+
+    expect(
+      classifyPdfDocument({
+        title: "How To Apply",
+        url: "https://hc-ojas.gujarat.gov.in/AdvtDetailFiles/HOWTOAPPLY.pdf",
+      }).category
+    ).toBe("IRRELEVANT_OR_INSTRUCTION");
+
+    expect(
+      classifyPdfDocument({
+        title: "Detailed Advertisement for Recruitment to the Post of LEGAL ASSISTANT",
+        url: "https://hc-ojas.gujarat.gov.in/AdvtDetailFiles/999_999_2026_6_29_645.pdf",
+      }).isRecruitmentAdvertisement
+    ).toBe(true);
+  });
+
+  it("resolves Homebrew Poppler and Tesseract binaries when installed on macOS", async () => {
+    const pdftoppm = await resolveBinaryPath("pdftoppm");
+    const tesseract = await resolveBinaryPath("tesseract");
+    if (process.platform === "darwin") {
+      expect(pdftoppm).not.toBeNull();
+      expect(tesseract).not.toBeNull();
+    }
   });
 });
