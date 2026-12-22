@@ -26,26 +26,42 @@ function sendClamdInstream(
   payload?: Buffer
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    const socket = net.createConnection({ host: cfg.host, port: cfg.port });
+    const socket = net.createConnection({
+      host: cfg.host,
+      port: cfg.port,
+      allowHalfOpen: true,
+    });
     let response = "";
     let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
     const finish = (err?: Error) => {
       if (settled) return;
       settled = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
       socket.destroy();
       if (err) reject(err);
-      else resolve(response.trim());
+      else resolve(response.replace(/\0+$/, "").trim());
     };
 
+    timer = setTimeout(() => {
+      finish(new Error("CLAMD_TIMEOUT"));
+    }, cfg.timeoutMs);
     socket.setTimeout(cfg.timeoutMs, () => {
       finish(new Error("CLAMD_TIMEOUT"));
     });
     socket.on("error", (err) => finish(err));
     socket.on("data", (chunk) => {
       response += chunk.toString("utf8");
+      if (response.includes("\0") || response.includes("\n")) {
+        finish();
+      }
     });
     socket.on("end", () => finish());
+    socket.on("close", () => finish());
 
     socket.on("connect", () => {
       socket.write(`z${command}\0`);
@@ -61,7 +77,6 @@ function sendClamdInstream(
         const zeroBuf = Buffer.alloc(4, 0);
         socket.write(zeroBuf);
       }
-      socket.end();
     });
   });
 }
