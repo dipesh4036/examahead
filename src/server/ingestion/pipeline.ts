@@ -6,6 +6,7 @@ import { LeaseConflictError } from "@/lib/errors";
 import { logEvent } from "@/lib/logger";
 import {
   isAutomatedIngestionAllowed,
+  isGeminiProcessingAllowedForSource,
   isPdfProcessingAllowed,
 } from "@/server/compliance/source-registry";
 import {
@@ -162,7 +163,7 @@ export async function processPendingExtractionQueue(options?: {
       attempts: { lt: maxAttempts },
       OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
     },
-    include: { sourceDocument: true },
+    include: { sourceDocument: { include: { source: { select: { code: true } } } } },
     orderBy: [{ nextRetryAt: "asc" }, { createdAt: "asc" }],
     take: maxJobs,
   });
@@ -176,6 +177,23 @@ export async function processPendingExtractionQueue(options?: {
     if (options?.leaseOwner) {
       const owns = await verifyIngestionLeaseOwner(options.leaseOwner);
       if (!owns) throw new LeaseConflictError();
+    }
+
+    const sourceCode = job.sourceDocument.source?.code as SourceCode | undefined;
+    if (
+      sourceCode &&
+      (!isPdfProcessingAllowed(sourceCode) ||
+        !isGeminiProcessingAllowedForSource(sourceCode))
+    ) {
+      await prisma.extractionJob.update({
+        where: { id: job.id },
+        data: {
+          status: "failed",
+          errorMessage: `Blocked by source compliance policy for ${sourceCode}.`,
+          nextRetryAt: null,
+        },
+      });
+      continue;
     }
 
     const claimed = await prisma.extractionJob.updateMany({

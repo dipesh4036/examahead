@@ -799,7 +799,12 @@ export async function queryDashboardRecruitments(options: {
     const hasMore = rows.length > limit;
     const sliced = rows
       .slice(0, limit)
-      .filter((r) => !isNonRecruitmentNoticeTitle(r.title));
+      .filter(
+        (r) =>
+          !isNonRecruitmentNoticeTitle(r.title) &&
+          !isSourceRestrictedFromPublicApi(r.authority?.code ?? "") &&
+          !isEmergencyUnpublished(r.fieldEvidenceJson)
+      );
     const items = sliced.map((r) => toDashboardListRow(r, todayIstIso));
     return {
       status: items.length > 0 ? "ready" : "empty",
@@ -832,7 +837,12 @@ export async function queryDashboardRecruitments(options: {
     });
 
     const filtered = rows
-      .filter((r) => !isNonRecruitmentNoticeTitle(r.title))
+      .filter(
+        (r) =>
+          !isNonRecruitmentNoticeTitle(r.title) &&
+          !isSourceRestrictedFromPublicApi(r.authority?.code ?? "") &&
+          !isEmergencyUnpublished(r.fieldEvidenceJson)
+      )
       .map((r) => toDashboardListRow(r, todayIstIso))
       .filter((r) => r.daysRemaining !== null && r.daysRemaining >= 0)
       .sort((a, b) => {

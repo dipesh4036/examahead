@@ -3,6 +3,7 @@ import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGoogleOAuthConfigured } from "@/lib/env";
+import { getProductionFeatureControls } from "@/lib/feature-controls";
 
 declare module "next-auth" {
   interface Session {
@@ -50,12 +51,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     error: "/auth/error",
   },
   callbacks: {
-    async signIn() {
+    async signIn({ user }) {
       if (
         isProductionRuntime &&
         (!isDatabaseConfigured() || !process.env.AUTH_SECRET)
       ) {
         return false;
+      }
+      if (
+        isDatabaseConfigured() &&
+        !getProductionFeatureControls().publicRegistrationEnabled &&
+        user?.email
+      ) {
+        const existingUser = await prisma.user.findUnique({
+          where: { email: user.email.toLowerCase() },
+          select: { id: true },
+        });
+        if (!existingUser) {
+          return false;
+        }
       }
       return true;
     },

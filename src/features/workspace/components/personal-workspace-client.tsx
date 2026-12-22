@@ -322,7 +322,7 @@ export function PersonalWorkspaceClient({
         <button
           type="button"
           onClick={() => setLang((prev) => (prev === "en" ? "gu" : "en"))}
-          aria-label={t.switchLangAria}
+          title={t.switchLangAria}
           className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-hover active:bg-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Languages className="size-4 shrink-0 text-primary" aria-hidden="true" />

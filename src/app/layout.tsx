@@ -17,12 +17,30 @@ const notoSansGujarati = Noto_Sans_Gujarati({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    (process.env.AUTH_URL ?? "https://examahead.in").replace(/\/+$/, "")
+  ),
   title: {
     default: "ExamAhead",
     template: "%s | ExamAhead",
   },
-  description: "Gujarat Government Exam Companion.",
+  description:
+    "Independent Gujarat government recruitment summaries, exam dates, and official updates.",
   applicationName: "ExamAhead",
+  openGraph: {
+    type: "website",
+    siteName: "ExamAhead",
+    title: "ExamAhead — Gujarat Exam Companion",
+    description:
+      "Independent Gujarat government recruitment summaries, exam dates, and official updates.",
+    locale: "en_IN",
+  },
+  twitter: {
+    card: "summary",
+    title: "ExamAhead — Gujarat Exam Companion",
+    description:
+      "Independent Gujarat government recruitment summaries, exam dates, and official updates.",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { getAdminEmails, isDatabaseConfigured } from "@/lib/env";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
+import { isAutomatedIngestionAllowed } from "@/server/compliance/source-registry";
+import { logEvent } from "@/lib/logger";
 import { runIngestionBatch } from "@/server/ingestion/pipeline";
 import type { SourceCode } from "@/server/sources/types";
 
@@ -100,9 +102,27 @@ export async function POST(request: Request) {
   }
 
   if (parsed.data.action === "retry_source") {
+    const sourceCode = parsed.data.sourceCode as SourceCode;
+    if (!isAutomatedIngestionAllowed(sourceCode)) {
+      logEvent("warn", "admin.data_health.retry_blocked", {
+        sourceCode,
+        actorUserId: session.user.id,
+      });
+      return NextResponse.json(
+        {
+          error: `Automated ingestion is disabled or restricted for ${sourceCode} under Phase 13.6.1 compliance policy.`,
+        },
+        { status: 403 }
+      );
+    }
     const report = await runIngestionBatch({
-      sourceCodes: [parsed.data.sourceCode as SourceCode],
+      sourceCodes: [sourceCode],
       maxItemsPerSource: 10,
+    });
+    logEvent("info", "admin.data_health.retry_source", {
+      sourceCode,
+      actorUserId: session.user.id,
+      sourcesSucceeded: report.sourcesSucceeded,
     });
     return NextResponse.json({ ok: true, report });
   }

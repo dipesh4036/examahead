@@ -422,7 +422,7 @@ export function MaterialUploadClient({
                     ? "border-primary bg-accent"
                     : "border-border bg-muted/30",
                   uploadsBlocked || isBusy
-                    ? "cursor-not-allowed opacity-60"
+                    ? "cursor-not-allowed bg-muted/40"
                     : "cursor-pointer hover:border-primary/60 hover:bg-accent/40",
                 ].join(" ")}
                 onClick={() => {

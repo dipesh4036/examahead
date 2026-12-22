@@ -88,7 +88,14 @@ export async function listVerifiedRecruitments(params?: {
     prisma.recruitment.count({ where }),
   ]);
 
-  return { configured: true, items, total };
+  const visibleItems = items.filter(
+    (r) =>
+      !isSourceRestrictedFromPublicApi(r.authority.code) &&
+      !isEmergencyUnpublished(r.fieldEvidenceJson) &&
+      !isNonRecruitmentNoticeTitle(r.title)
+  );
+
+  return { configured: true, items: visibleItems, total };
 }
 
 export async function getDataHealthSnapshot() {

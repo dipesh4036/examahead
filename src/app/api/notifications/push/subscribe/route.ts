@@ -29,6 +29,7 @@ const subscribeSchema = z.object({
 
 const patchPrefsSchema = z.object({
   endpoint: z.string().url().max(1000),
+  auth: z.string().min(8).max(256).optional(),
   language: z.enum(["en", "gu"]).optional(),
   boards: z.array(z.string().max(32)).max(15).optional(),
   newRecruitments: z.boolean().optional(),
@@ -40,6 +41,7 @@ const patchPrefsSchema = z.object({
 
 const unsubscribeSchema = z.object({
   endpoint: z.string().url().max(1000),
+  auth: z.string().min(8).max(256).optional(),
 });
 
 function rateLimitKey(request: Request, userId?: string): string {
@@ -92,6 +94,14 @@ export async function POST(request: Request) {
       { error: ssrf.error ?? "Invalid push endpoint" },
       { status: 400 }
     );
+  }
+
+  const existingSub = await prisma.pushSubscription.findUnique({
+    where: { endpoint: parsed.data.endpoint },
+    select: { userId: true },
+  });
+  if (existingSub?.userId && existingSub.userId !== user?.id) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const saved = await prisma.pushSubscription.upsert({
@@ -158,9 +168,14 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Validation failed" }, { status: 400 });
   }
 
-  const { endpoint, ...prefs } = parsed.data;
+  const { endpoint, auth: subAuth, ...prefs } = parsed.data;
+  if (!user?.id && !subAuth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const updated = await prisma.pushSubscription.updateMany({
-    where: { endpoint, ...(user?.id ? { OR: [{ userId: user.id }, { userId: null }] } : {}) },
+    where: user?.id
+      ? { endpoint, OR: [{ userId: user.id }, { userId: null }] }
+      : { endpoint, userId: null, auth: subAuth },
     data: prefs,
   });
 
@@ -194,11 +209,14 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Validation failed" }, { status: 400 });
   }
 
+  if (!user?.id && !parsed.data.auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   await prisma.pushSubscription.deleteMany({
-    where: {
-      endpoint: parsed.data.endpoint,
-      ...(user?.id ? { OR: [{ userId: user.id }, { userId: null }] } : {}),
-    },
+    where: user?.id
+      ? { endpoint: parsed.data.endpoint, OR: [{ userId: user.id }, { userId: null }] }
+      : { endpoint: parsed.data.endpoint, userId: null, auth: parsed.data.auth },
   });
 
   return NextResponse.json({ ok: true });

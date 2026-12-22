@@ -289,6 +289,10 @@ export async function exportUserPersonalData(userId: string) {
     savedResources,
     trackedExams,
     notificationPreference,
+    userNotifications,
+    topicProgress,
+    documentChecklists,
+    pushSubscriptions,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -319,6 +323,24 @@ export async function exportUserPersonalData(userId: string) {
     prisma.savedResource.findMany({ where: { userId } }),
     prisma.trackedExam.findMany({ where: { userId } }),
     prisma.notificationPreference.findUnique({ where: { userId } }),
+    prisma.userNotification.findMany({ where: { userId } }),
+    prisma.topicProgress.findMany({ where: { userId } }),
+    prisma.documentChecklist.findMany({ where: { userId } }),
+    prisma.pushSubscription.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        language: true,
+        boards: true,
+        newRecruitments: true,
+        appDeadlines: true,
+        examReminders: true,
+        callLettersAndResults: true,
+        dateChanges: true,
+        active: true,
+        createdAt: true,
+      },
+    }),
   ]);
 
   return {
@@ -330,6 +352,10 @@ export async function exportUserPersonalData(userId: string) {
     savedResources,
     trackedExams,
     notificationPreference,
+    userNotifications,
+    topicProgress,
+    documentChecklists,
+    pushSubscriptions,
   };
 }
 
@@ -372,6 +398,10 @@ export async function deleteUserAccount(userId: string) {
   }
 
   return prisma.$transaction(async (tx) => {
+    await tx.pushSubscription.deleteMany({ where: { userId } });
+    await tx.materialReport.deleteMany({ where: { reporterId: userId } });
+    await tx.materialUploadReservation.deleteMany({ where: { ownerId: userId } });
+    await tx.communityMaterial.deleteMany({ where: { uploaderId: userId } });
     await tx.session.deleteMany({ where: { userId } });
     await tx.account.deleteMany({ where: { userId } });
     await tx.user.delete({ where: { id: userId } });
