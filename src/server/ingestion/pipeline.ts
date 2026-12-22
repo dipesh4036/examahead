@@ -1,8 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGeminiConfigured } from "@/lib/env";
+import { getProductionFeatureControls } from "@/lib/feature-controls";
 import { LeaseConflictError } from "@/lib/errors";
 import { logEvent } from "@/lib/logger";
+import {
+  isAutomatedIngestionAllowed,
+  isPdfProcessingAllowed,
+} from "@/server/compliance/source-registry";
 import {
   computeSha256,
   extractRecruitmentFromPdfBytes,
@@ -143,7 +148,8 @@ export async function processPendingExtractionQueue(options?: {
   failed: number;
   exhausted: number;
 }> {
-  if (!isDatabaseConfigured() || !isGeminiConfigured()) {
+  const controls = getProductionFeatureControls();
+  if (!isDatabaseConfigured() || !isGeminiConfigured() || !controls.pdfDownloadEnabled || !controls.geminiProcessingEnabled) {
     return { processed: 0, succeeded: 0, failed: 0, exhausted: 0 };
   }
   const maxJobs = options?.maxJobs ?? 5;
@@ -554,9 +560,43 @@ export async function runIngestionBatch(options?: {
   }
 
   try {
-    const adapters = options?.sourceCodes?.length
+    const requestedAdapters = options?.sourceCodes?.length
       ? ALL_SOURCE_ADAPTERS.filter((a) => options.sourceCodes!.includes(a.code))
       : ALL_SOURCE_ADAPTERS;
+
+    const adapters = requestedAdapters.filter((a) =>
+      isAutomatedIngestionAllowed(a.code)
+    );
+    const skippedCompliance = requestedAdapters.filter(
+      (a) => !isAutomatedIngestionAllowed(a.code)
+    );
+
+    const errors: { source: SourceCode; message: string }[] = skippedCompliance.map(
+      (a) => {
+        logEvent("info", "source.compliance.skipped", {
+          sourceCode: a.code,
+          reason: "Disabled by compliance registry or SOURCE_INGESTION_ENABLED",
+        });
+        return {
+          source: a.code,
+          message:
+            "Skipped: automated access disabled by source compliance policy or SOURCE_INGESTION_ENABLED=false",
+        };
+      }
+    );
+
+    if (adapters.length === 0) {
+      return {
+        runStartedAt: startedAt.toISOString(),
+        skippedOverlap: false,
+        sourcesAttempted: 0,
+        sourcesSucceeded: 0,
+        recordsDiscovered: 0,
+        recordsStored: 0,
+        pdfsExtracted: 0,
+        errors,
+      };
+    }
 
     const settled = await Promise.allSettled(
       adapters.map((adapter) => adapter.discover()),
@@ -566,7 +606,6 @@ export async function runIngestionBatch(options?: {
     let recordsDiscovered = 0;
     let recordsStored = 0;
     let pdfsExtracted = 0;
-    const errors: { source: SourceCode; message: string }[] = [];
 
     for (let i = 0; i < adapters.length; i++) {
       const adapter = adapters[i];
@@ -793,10 +832,11 @@ export async function runIngestionBatch(options?: {
             return rec;
           });
 
-          // Bounded Gemini PDF extraction + cross-check validation (with SSRF guard & streaming cap)
+          // Bounded Gemini PDF extraction + cross-check validation (with SSRF guard, compliance check & streaming cap)
           if (
             item.pdfUrl &&
             isAllowedOfficialUrl(item.pdfUrl) &&
+            isPdfProcessingAllowed(adapter.code) &&
             isGeminiConfigured() &&
             pdfsExtracted < maxPdfs
           ) {

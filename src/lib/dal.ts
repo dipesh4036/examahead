@@ -272,3 +272,109 @@ export async function upsertCandidateProfileForUser(
     return profile;
   });
 }
+
+/**
+ * Exports all personal data held for the authenticated user (DPDP Act Section 11).
+ */
+export async function exportUserPersonalData(userId: string) {
+  if (!isDatabaseConfigured()) {
+    throw new Error("DATABASE_NOT_CONFIGURED");
+  }
+
+  const [
+    user,
+    profile,
+    preferences,
+    applications,
+    savedResources,
+    trackedExams,
+    notificationPreference,
+  ] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        image: true,
+        role: true,
+        onboardingCompleted: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.candidateProfile.findUnique({
+      where: { userId },
+      include: {
+        educations: true,
+        workExperiences: true,
+        certifications: true,
+      },
+    }),
+    prisma.userPreferences.findUnique({ where: { userId } }),
+    prisma.userApplication.findMany({
+      where: { userId },
+      include: { history: true },
+    }),
+    prisma.savedResource.findMany({ where: { userId } }),
+    prisma.trackedExam.findMany({ where: { userId } }),
+    prisma.notificationPreference.findUnique({ where: { userId } }),
+  ]);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    user,
+    profile,
+    preferences,
+    applications,
+    savedResources,
+    trackedExams,
+    notificationPreference,
+  };
+}
+
+/**
+ * Withdraws eligibility/personalization consent and clears optional profile attributes.
+ */
+export async function withdrawUserConsent(userId: string) {
+  if (!isDatabaseConfigured()) {
+    throw new Error("DATABASE_NOT_CONFIGURED");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const profile = await tx.candidateProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+
+    if (profile) {
+      await tx.education.deleteMany({ where: { profileId: profile.id } });
+      await tx.workExperience.deleteMany({ where: { profileId: profile.id } });
+      await tx.certification.deleteMany({ where: { profileId: profile.id } });
+      await tx.candidateProfile.delete({ where: { userId } });
+    }
+
+    await tx.user.update({
+      where: { id: userId },
+      data: { onboardingCompleted: false },
+    });
+
+    return { withdrawnAt: new Date().toISOString() };
+  });
+}
+
+/**
+ * Permanently deletes the authenticated user's account and cascading personal data.
+ */
+export async function deleteUserAccount(userId: string) {
+  if (!isDatabaseConfigured()) {
+    throw new Error("DATABASE_NOT_CONFIGURED");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    await tx.session.deleteMany({ where: { userId } });
+    await tx.account.deleteMany({ where: { userId } });
+    await tx.user.delete({ where: { id: userId } });
+    return { deletedAt: new Date().toISOString() };
+  });
+}

@@ -538,6 +538,25 @@ export function RecruitmentDetailPanel({
             View full recruitment details
           </Link>
         ) : null}
+
+        {/* Source Attribution & Government Independence Disclaimer */}
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 type-caption text-muted-foreground">
+            <span>
+              Official source: {recruitment.authority || recruitment.authorityShort}
+              {publishedFormatted ? ` · Published ${publishedFormatted}` : ""}
+            </span>
+            <Link
+              href={`/report-incorrect-information?slug=${encodeURIComponent(recruitment.slug)}`}
+              className="font-medium text-primary hover:underline"
+            >
+              Report incorrect info
+            </Link>
+          </div>
+          <p className="type-caption text-muted-foreground">
+            ExamAhead is an independent educational information platform. It is not affiliated with, endorsed by, or operated by any government authority. Always verify information through official notifications before applying.
+          </p>
+        </div>
       </FramePanel>
     </Frame>
   );

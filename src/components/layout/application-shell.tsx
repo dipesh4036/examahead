@@ -7,6 +7,7 @@ import { DesktopSidebar } from "@/components/layout/desktop-sidebar";
 import { MobileDrawer } from "@/components/layout/mobile-drawer";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { PageContainer } from "@/components/layout/page-container";
+import { SiteFooter } from "@/components/layout/site-footer";
 
 interface ApplicationShellProps {
   capabilities: NavCapabilities;
@@ -48,6 +49,7 @@ export function ApplicationShell({
           />
         </React.Suspense>
         <PageContainer>{children}</PageContainer>
+        <SiteFooter />
       </div>
 
       <React.Suspense fallback={null}>
