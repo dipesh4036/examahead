@@ -42,6 +42,6 @@ describe("Phase 11.10: Responsive & WCAG 2.2 AA Regression Guards", () => {
 
     const apps = readRepoFile("src/app/(workspace)/me/applications/page.tsx");
     expect(apps).toContain("requireOnboardedUser");
-    expect(apps).not.toContain("className=");
+    expect(apps).toContain("ApplicationsTrackerClient");
   });
 });
