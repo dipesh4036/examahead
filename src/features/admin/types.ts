@@ -131,8 +131,8 @@ export interface AdminFailedExtractionRow {
 
 export interface AdminVerificationIssueRow {
   id: string;
-  recruitmentId: string;
-  recruitmentSlug: string;
+  recruitmentId: string | null;
+  recruitmentSlug: string | null;
   recruitmentTitle: string;
   authorityCode: string;
   field: string;

@@ -150,9 +150,42 @@ export async function queueNotificationEvent(
   }
 }
 
+const DEFAULT_SUBSCRIPTION_BATCH_SIZE = 100;
+const DELIVERY_CONCURRENCY = 10;
+const DEFAULT_DELIVERY_TIMEOUT_MS = 8000;
+
+async function sendWithTimeout(
+  sendFn: typeof webPush.sendNotification,
+  subscription: webPush.PushSubscription,
+  payload: string,
+  timeoutMs: number
+): Promise<webPush.SendResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      sendFn(subscription, payload),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const err = new Error(
+            `Push delivery timed out after ${timeoutMs}ms`
+          ) as Error & { statusCode?: number };
+          err.statusCode = 408;
+          reject(err);
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export async function dispatchNotificationQueueBatch(options?: {
   maxEvents?: number;
   maxSubscriptionsPerEvent?: number;
+  batchSize?: number;
+  deliveryTimeoutMs?: number;
   sendNotificationFn?: typeof webPush.sendNotification;
 }): Promise<{
   enabled: boolean;
@@ -186,9 +219,18 @@ export async function dispatchNotificationQueueBatch(options?: {
     ((sub, payload) => webPush.sendNotification(sub, payload));
 
   const maxEvents = Math.min(25, Math.max(1, options?.maxEvents ?? 10));
-  const maxSubs = Math.min(
+  const batchSize = Math.min(
     200,
-    Math.max(1, options?.maxSubscriptionsPerEvent ?? 100)
+    Math.max(
+      1,
+      options?.batchSize ??
+        options?.maxSubscriptionsPerEvent ??
+        DEFAULT_SUBSCRIPTION_BATCH_SIZE
+    )
+  );
+  const deliveryTimeoutMs = Math.max(
+    100,
+    options?.deliveryTimeoutMs ?? DEFAULT_DELIVERY_TIMEOUT_MS
   );
   const now = new Date();
 
@@ -200,11 +242,6 @@ export async function dispatchNotificationQueueBatch(options?: {
     },
     orderBy: [{ createdAt: "asc" }],
     take: maxEvents,
-  });
-
-  const activeSubs = await prisma.pushSubscription.findMany({
-    where: { active: true },
-    take: maxSubs,
   });
 
   let eventsProcessed = 0;
@@ -224,52 +261,98 @@ export async function dispatchNotificationQueueBatch(options?: {
 
     eventsProcessed += 1;
     let anyTransientFailure = false;
+    let cursor: string | undefined;
 
-    for (const sub of activeSubs) {
-      if (deletedSubIds.has(sub.id)) continue;
-      if (!matchesSubscriptionPreferences(sub, ev)) continue;
-
-      const useGu = sub.language === "gu" && ev.titleGu;
-      const payload = JSON.stringify({
-        title: useGu ? ev.titleGu : ev.title,
-        body: useGu && ev.bodyGu ? ev.bodyGu : ev.body,
-        url: ev.targetUrl,
-        tag: ev.dedupKey,
+    while (true) {
+      const cursorDeleted = cursor !== undefined && deletedSubIds.has(cursor);
+      const page = await prisma.pushSubscription.findMany({
+        where: {
+          active: true,
+          ...(cursor && cursorDeleted ? { id: { gt: cursor } } : {}),
+        },
+        ...(cursor && !cursorDeleted
+          ? { cursor: { id: cursor }, skip: 1 }
+          : {}),
+        orderBy: { id: "asc" },
+        take: batchSize,
       });
 
-      try {
-        await sendFn(
-          {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth },
-          },
-          payload
+      if (page.length === 0) {
+        break;
+      }
+
+      const lastSubId = page[page.length - 1].id;
+      const eligibleSubs = page.filter(
+        (sub) =>
+          !deletedSubIds.has(sub.id) && matchesSubscriptionPreferences(sub, ev)
+      );
+
+      for (let i = 0; i < eligibleSubs.length; i += DELIVERY_CONCURRENCY) {
+        const chunk = eligibleSubs.slice(i, i + DELIVERY_CONCURRENCY);
+        const results = await Promise.allSettled(
+          chunk.map(async (sub) => {
+            const useGu = sub.language === "gu" && ev.titleGu;
+            const payload = JSON.stringify({
+              title: useGu ? ev.titleGu : ev.title,
+              body: useGu && ev.bodyGu ? ev.bodyGu : ev.body,
+              url: ev.targetUrl,
+              tag: ev.dedupKey,
+            });
+
+            await sendWithTimeout(
+              sendFn,
+              {
+                endpoint: sub.endpoint,
+                keys: { p256dh: sub.p256dh, auth: sub.auth },
+              },
+              payload,
+              deliveryTimeoutMs
+            );
+          })
         );
-        deliveriesSucceeded += 1;
-        await prisma.pushSubscription.update({
-          where: { id: sub.id },
-          data: { lastNotifiedAt: new Date(), failureCount: 0, lastError: null },
-        });
-      } catch (err) {
-        const statusCode = (err as { statusCode?: number }).statusCode;
-        if (statusCode === 404 || statusCode === 410) {
-          deletedSubIds.add(sub.id);
-          const del = await prisma.pushSubscription.deleteMany({
-            where: { id: sub.id },
-          });
-          expiredRemoved += del.count;
-        } else {
-          deliveriesFailed += 1;
-          anyTransientFailure = true;
-          await prisma.pushSubscription.update({
-            where: { id: sub.id },
-            data: {
-              failureCount: { increment: 1 },
-              lastError: `Push status ${statusCode ?? "unknown"}`,
-            },
-          });
+
+        for (let j = 0; j < results.length; j += 1) {
+          const result = results[j];
+          const sub = chunk[j];
+          if (result.status === "fulfilled") {
+            deliveriesSucceeded += 1;
+            await prisma.pushSubscription.update({
+              where: { id: sub.id },
+              data: {
+                lastNotifiedAt: new Date(),
+                failureCount: 0,
+                lastError: null,
+              },
+            });
+          } else {
+            const statusCode = (
+              result.reason as { statusCode?: number } | null
+            )?.statusCode;
+            if (statusCode === 404 || statusCode === 410) {
+              deletedSubIds.add(sub.id);
+              const del = await prisma.pushSubscription.deleteMany({
+                where: { id: sub.id },
+              });
+              expiredRemoved += del.count;
+            } else {
+              deliveriesFailed += 1;
+              anyTransientFailure = true;
+              await prisma.pushSubscription.update({
+                where: { id: sub.id },
+                data: {
+                  failureCount: { increment: 1 },
+                  lastError: `Push status ${statusCode ?? "unknown"}`,
+                },
+              });
+            }
+          }
         }
       }
+
+      if (page.length < batchSize) {
+        break;
+      }
+      cursor = lastSubId;
     }
 
     const nextAttempts = ev.attempts + 1;

@@ -238,5 +238,5 @@ export function isSourceRestrictedFromPublicApi(
   const controls = getProductionFeatureControls(env);
   if (controls.restrictedSourcePublicationEnabled) return false;
   const entry = getSourceComplianceEntry(authorityOrSourceCode);
-  return entry?.reproductionPermission === "RESTRICTED";
+  return entry === null || entry.reproductionPermission !== "ALLOWED";
 }

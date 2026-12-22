@@ -694,14 +694,14 @@ model ApiRateLimitBucket {
 
 model VerificationIssue {
   id            String   @id @default(cuid())
-  recruitmentId String
+  recruitmentId String?
   field         String
   severity      String   @default("warning")
   message       String
   resolved      Boolean  @default(false)
   createdAt     DateTime @default(now())
 
-  recruitment Recruitment @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
+  recruitment Recruitment? @relation(fields: [recruitmentId], references: [id], onDelete: Cascade)
 
   @@index([resolved])
 }

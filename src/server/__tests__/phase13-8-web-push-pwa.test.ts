@@ -95,6 +95,9 @@ describe.skipIf(!DB_AVAILABLE)(
       process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
       process.env.VAPID_PRIVATE_KEY = vapid.privateKey;
 
+      const prevRestrictedFlag = process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED;
+      process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED = "true";
+
       const dedupKey = `test-push-${Date.now()}`;
       const first = await queueNotificationEvent({
         dedupKey,
@@ -119,6 +122,7 @@ describe.skipIf(!DB_AVAILABLE)(
       expect(dup.queued).toBe(false);
       expect(dup.duplicate).toBe(true);
 
+      delete process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED;
       const restricted = await queueNotificationEvent({
         dedupKey: `${dedupKey}-gpsc`,
         category: "new_recruitment",
@@ -128,6 +132,7 @@ describe.skipIf(!DB_AVAILABLE)(
         targetUrl: "/jobs",
       });
       expect(restricted.suppressed).toBe(true);
+      process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED = "true";
 
       const guSub = await prisma.pushSubscription.create({
         data: {
@@ -177,6 +182,11 @@ describe.skipIf(!DB_AVAILABLE)(
       delete process.env.WEB_PUSH_ENABLED;
       delete process.env.VAPID_PUBLIC_KEY;
       delete process.env.VAPID_PRIVATE_KEY;
+      if (prevRestrictedFlag === undefined) {
+        delete process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED;
+      } else {
+        process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED = prevRestrictedFlag;
+      }
     });
   }
 );

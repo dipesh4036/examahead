@@ -187,16 +187,18 @@ export async function GET(request: NextRequest) {
     message: row.message,
     resolved: row.resolved,
     createdAt: row.createdAt.toISOString(),
-    recruitment: {
-      id: row.recruitment.id,
-      slug: row.recruitment.slug,
-      title: row.recruitment.title,
-      adNumber: row.recruitment.adNumber,
-      authorityCode: row.recruitment.authority.code,
-      unpublishStatus: extractUnpublishStatus(
-        row.recruitment.fieldEvidenceJson
-      ),
-    },
+    recruitment: row.recruitment
+      ? {
+          id: row.recruitment.id,
+          slug: row.recruitment.slug,
+          title: row.recruitment.title,
+          adNumber: row.recruitment.adNumber,
+          authorityCode: row.recruitment.authority.code,
+          unpublishStatus: extractUnpublishStatus(
+            row.recruitment.fieldEvidenceJson
+          ),
+        }
+      : null,
   }));
 
   return jsonResponse({ issues }, 200);
@@ -258,7 +260,7 @@ export async function PATCH(request: Request) {
 
     let unpublishStatus: ReturnType<typeof extractUnpublishStatus> = null;
 
-    if (unpublishAction) {
+    if (unpublishAction && existingIssue.recruitment) {
       const existingEvidence =
         existingIssue.recruitment.fieldEvidenceJson &&
         typeof existingIssue.recruitment.fieldEvidenceJson === "object" &&

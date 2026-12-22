@@ -356,13 +356,13 @@ describe.skipIf(!DB_AVAILABLE)(
       });
 
       const first = await queueWorkspaceRemindersForUser(user.id);
-      expect(first.queuedCount).toBe(1);
-      expect(first.suppressedCount).toBeGreaterThanOrEqual(1);
-      expect(first.createdUserNotifications).toBe(1);
+      expect(first.queuedCount).toBe(0);
+      expect(first.suppressedCount).toBeGreaterThanOrEqual(2);
+      expect(first.createdUserNotifications).toBe(0);
 
       const second = await queueWorkspaceRemindersForUser(user.id);
       expect(second.queuedCount).toBe(0);
-      expect(second.duplicateCount).toBe(1);
+      expect(second.suppressedCount).toBeGreaterThanOrEqual(2);
       expect(second.createdUserNotifications).toBe(0);
     });
   }

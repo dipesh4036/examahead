@@ -531,9 +531,9 @@ export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapsho
     issues: combinedIssues.map((issue) => ({
       id: issue.id,
       recruitmentId: issue.recruitmentId,
-      recruitmentSlug: issue.recruitment.slug,
-      recruitmentTitle: issue.recruitment.title,
-      authorityCode: issue.recruitment.authority.code,
+      recruitmentSlug: issue.recruitment?.slug ?? null,
+      recruitmentTitle: issue.recruitment?.title ?? "General Compliance Report",
+      authorityCode: issue.recruitment?.authority.code ?? "GENERAL",
       field: issue.field,
       severity: issue.severity,
       message: issue.message,

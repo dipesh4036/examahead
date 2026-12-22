@@ -34,8 +34,9 @@ describe("Phase 13.9: Compliance Enforcement in recruitment-repository.ts", () =
   it("enforces isSourceRestrictedFromPublicApi and isEmergencyUnpublished helpers accurately", () => {
     expect(isSourceRestrictedFromPublicApi("GPSC", {})).toBe(true);
     expect(isSourceRestrictedFromPublicApi("GPSC_OJAS", {})).toBe(true);
-    expect(isSourceRestrictedFromPublicApi("GSSSB", {})).toBe(false);
-    expect(isSourceRestrictedFromPublicApi("GPSSB", {})).toBe(false);
+    expect(isSourceRestrictedFromPublicApi("GSSSB", {})).toBe(true);
+    expect(isSourceRestrictedFromPublicApi("GPSSB", {})).toBe(true);
+    expect(isSourceRestrictedFromPublicApi("UNKNOWN_BOARD", {})).toBe(true);
     expect(
       isSourceRestrictedFromPublicApi("GPSC", {
         RESTRICTED_SOURCE_PUBLICATION_ENABLED: "true",
@@ -247,34 +248,44 @@ describe("Phase 13.9: Push Notification Producer (queueNotificationEvent)", () =
   it.skipIf(!isDatabaseConfigured())(
     "prevents duplicate events on P2002 and sanitizes external/protocol-relative targetUrl",
     async () => {
-      const dedupKey = `gsssb-dedup-${Date.now()}`;
-      createdKeys.push(dedupKey);
+      const prevFlag = process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED;
+      process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED = "true";
+      try {
+        const dedupKey = `gsssb-dedup-${Date.now()}`;
+        createdKeys.push(dedupKey);
 
-      const first = await queueNotificationEvent({
-        dedupKey,
-        category: "new_recruitment",
-        authorityCode: "GSSSB",
-        title: "GSSSB Clerk 2026",
-        body: "Official notification released",
-        targetUrl: "https://evil.example.com/phish",
-      });
-      expect(first).toEqual({ queued: true });
+        const first = await queueNotificationEvent({
+          dedupKey,
+          category: "new_recruitment",
+          authorityCode: "GSSSB",
+          title: "GSSSB Clerk 2026",
+          body: "Official notification released",
+          targetUrl: "https://evil.example.com/phish",
+        });
+        expect(first).toEqual({ queued: true });
 
-      const stored = await prisma.notificationDispatchQueue.findUnique({
-        where: { dedupKey },
-        select: { targetUrl: true },
-      });
-      expect(stored?.targetUrl).toBe("/updates");
+        const stored = await prisma.notificationDispatchQueue.findUnique({
+          where: { dedupKey },
+          select: { targetUrl: true },
+        });
+        expect(stored?.targetUrl).toBe("/updates");
 
-      const duplicate = await queueNotificationEvent({
-        dedupKey,
-        category: "new_recruitment",
-        authorityCode: "GSSSB",
-        title: "GSSSB Clerk 2026",
-        body: "Official notification released",
-        targetUrl: "//evil.example.com/phish",
-      });
-      expect(duplicate).toEqual({ queued: false, duplicate: true });
+        const duplicate = await queueNotificationEvent({
+          dedupKey,
+          category: "new_recruitment",
+          authorityCode: "GSSSB",
+          title: "GSSSB Clerk 2026",
+          body: "Official notification released",
+          targetUrl: "//evil.example.com/phish",
+        });
+        expect(duplicate).toEqual({ queued: false, duplicate: true });
+      } finally {
+        if (prevFlag === undefined) {
+          delete process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED;
+        } else {
+          process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED = prevFlag;
+        }
+      }
     }
   );
 });

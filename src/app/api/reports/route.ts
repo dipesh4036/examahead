@@ -77,30 +77,30 @@ export async function POST(request: Request) {
   const { category, recruitmentSlug, targetUrl, description } = parsed.data;
   const referenceId = `REQ-${Date.now().toString(36).toUpperCase()}`;
 
-  if (isDatabaseConfigured() && recruitmentSlug) {
-    const recruitment = await prisma.recruitment.findUnique({
-      where: { slug: recruitmentSlug },
-      select: { id: true },
+  if (isDatabaseConfigured()) {
+    const recruitment = recruitmentSlug
+      ? await prisma.recruitment.findUnique({
+          where: { slug: recruitmentSlug },
+          select: { id: true },
+        })
+      : null;
+
+    const severity =
+      category === "COPYRIGHT_COMPLAINT" ||
+      category === "CONTENT_REMOVAL" ||
+      category === "PRIVACY_COMPLAINT"
+        ? "critical"
+        : "warning";
+
+    // Store non-PII issue summary only; complainant email is never exposed publicly.
+    await prisma.verificationIssue.create({
+      data: {
+        recruitmentId: recruitment?.id ?? null,
+        field: category,
+        severity,
+        message: `[${referenceId}] ${description.slice(0, 400)}${targetUrl ? ` (URL: ${targetUrl.slice(0, 120)})` : ""}`,
+      },
     });
-
-    if (recruitment) {
-      const severity =
-        category === "COPYRIGHT_COMPLAINT" ||
-        category === "CONTENT_REMOVAL" ||
-        category === "PRIVACY_COMPLAINT"
-          ? "critical"
-          : "warning";
-
-      // Store non-PII issue summary only; complainant email is never exposed publicly.
-      await prisma.verificationIssue.create({
-        data: {
-          recruitmentId: recruitment.id,
-          field: category,
-          severity,
-          message: `[${referenceId}] ${description.slice(0, 400)}${targetUrl ? ` (URL: ${targetUrl.slice(0, 120)})` : ""}`,
-        },
-      });
-    }
   }
 
   logEvent("info", "compliance.report.received", {

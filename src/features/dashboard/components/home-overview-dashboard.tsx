@@ -308,9 +308,30 @@ export function HomeOverviewDashboard({
                 {newRecruitments.length > 0 ? (
                   renderDiscoveryRows(newRecruitments)
                 ) : (
-                  <p className="p-4 type-meta text-muted-foreground">
-                    No active recruitments available right now.
-                  </p>
+                  <div className="space-y-3 p-4">
+                    <p className="type-body font-medium text-foreground">
+                      No verified public recruitments are currently published.
+                    </p>
+                    <p className="type-meta text-muted-foreground">
+                      ExamAhead only publishes recruitment notices after verifying
+                      source permissions and official details. Check the{" "}
+                      <Link href="/exams/calendar" className="text-primary underline">
+                        Exam Calendar
+                      </Link>
+                      ,{" "}
+                      <Link href="/preparation" className="text-primary underline">
+                        Study &amp; Preparation Hub
+                      </Link>
+                      , or{" "}
+                      <Link
+                        href="/report-incorrect-information"
+                        className="text-primary underline"
+                      >
+                        submit a source update
+                      </Link>
+                      .
+                    </p>
+                  </div>
                 )}
               </FramePanel>
             </Frame>

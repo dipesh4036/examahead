@@ -110,7 +110,10 @@ describe.skipIf(!DB_AVAILABLE)(
   "Phase 12.2.5 Isolated DB Repository Completeness",
   () => {
     it("surfaces newer discovered undated notice past >210 older dated rows and finds closing-soon via indexed date", async () => {
-      const auth = await prisma.recruitingAuthority.upsert({
+      const prevFlag = process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED;
+      process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED = "true";
+      try {
+        const auth = await prisma.recruitingAuthority.upsert({
         where: { code: "GSSSB" },
         update: {},
         create: {
@@ -186,6 +189,13 @@ describe.skipIf(!DB_AVAILABLE)(
         await prisma.recruitment.deleteMany({
           where: { adNumber: { startsWith: prefix } },
         });
+      }
+      } finally {
+        if (prevFlag === undefined) {
+          delete process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED;
+        } else {
+          process.env.RESTRICTED_SOURCE_PUBLICATION_ENABLED = prevFlag;
+        }
       }
     });
   }
