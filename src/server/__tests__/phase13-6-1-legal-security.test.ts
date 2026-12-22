@@ -22,7 +22,11 @@ describe("Phase 13.6.1: Legal Compliance, Privacy & Security Hardening", () => {
     expect(controls.geminiProcessingEnabled).toBe(false);
     expect(controls.communityUploadsEnabled).toBe(false);
     expect(controls.communityDownloadsEnabled).toBe(false);
-    expect(controls.publicRegistrationEnabled).toBe(true);
+    expect(controls.publicRegistrationEnabled).toBe(false);
+    expect(
+      getProductionFeatureControls({ PUBLIC_REGISTRATION_ENABLED: "true" })
+        .publicRegistrationEnabled
+    ).toBe(true);
   });
 
   it("classifies GPSC and TLS-failing sources accurately and blocks restricted automated processing", () => {
