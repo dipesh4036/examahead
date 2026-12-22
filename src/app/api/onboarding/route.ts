@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { upsertCandidateProfileForUser } from "@/lib/dal";
 import { isDatabaseConfigured } from "@/lib/env";
-import { getProductionFeatureControls } from "@/lib/feature-controls";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
-import { enforceSameOrigin, readJsonWithLimit } from "@/lib/security";
+import { enforceSameOrigin, readJsonWithLimit, sanitizeCallbackUrl } from "@/lib/security";
 import { onboardingSchema } from "@/features/onboarding/schema";
 
 export async function POST(request: Request) {
@@ -28,12 +27,8 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!getProductionFeatureControls().publicRegistrationEnabled) {
-    return NextResponse.json(
-      { error: "Public registration is currently disabled." },
-      { status: 503 }
-    );
-  }
+  // NOTE: publicRegistrationEnabled is intentionally NOT checked here.
+  // Onboarding is profile completion for an already-authenticated account.
 
   const bodyResult = await readJsonWithLimit(request, 65_536);
   if (!bodyResult.ok) {
@@ -43,7 +38,21 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = onboardingSchema.safeParse(bodyResult.data);
+  const payload =
+    bodyResult.data && typeof bodyResult.data === "object" && !Array.isArray(bodyResult.data)
+      ? (bodyResult.data as Record<string, unknown>)
+      : null;
+  if (!payload) {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  const rawCallbackUrl =
+    typeof payload.callbackUrl === "string" ? payload.callbackUrl : undefined;
+  const candidate = Object.fromEntries(
+    Object.entries(payload).filter(([key]) => key !== "callbackUrl")
+  );
+
+  const parsed = onboardingSchema.safeParse(candidate);
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Validation failed", details: parsed.error.flatten() },
@@ -52,5 +61,8 @@ export async function POST(request: Request) {
   }
 
   await upsertCandidateProfileForUser(session.user.id, parsed.data);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    redirectTo: sanitizeCallbackUrl(rawCallbackUrl, "/dashboard"),
+  });
 }

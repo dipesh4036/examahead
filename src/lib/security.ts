@@ -16,11 +16,11 @@ export function sanitizeCallbackUrl(
   const trimmed = rawUrl.trim();
   if (!trimmed || trimmed.length > 1024) return fallback;
 
-  // Reject backslashes, control chars, and encoded backslash/slash tricks
+  // Reject backslashes, control chars, encoded tricks, and non-local paths.
   if (
     trimmed.includes("\\") ||
     /[\x00-\x1f\x7f]/.test(trimmed) ||
-    /%5c/i.test(trimmed) ||
+    /%5c|%2f%2f|%2f%5c|%5c%2f/i.test(trimmed) ||
     !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
     trimmed.startsWith("/\\")
@@ -34,16 +34,25 @@ export function sanitizeCallbackUrl(
     if (!parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) {
       return fallback;
     }
-    if (
-      parsed.pathname === "/login" ||
-      parsed.pathname === "/auth/error"
-    ) {
+    // Never redirect back into auth entry/error loops.
+    if (parsed.pathname === "/login" || parsed.pathname === "/auth/error") {
       return fallback;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return fallback;
   }
+}
+
+/**
+ * Explicit alias for login callback sanitization. Kept separate for auditability;
+ * behavior is identical to sanitizeCallbackUrl and remains fail-closed.
+ */
+export function sanitizeLoginCallbackUrl(
+  rawUrl: string | null | undefined,
+  fallback: string = SAFE_DEFAULT_REDIRECT
+): string {
+  return sanitizeCallbackUrl(rawUrl, fallback);
 }
 
 /**

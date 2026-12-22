@@ -548,7 +548,7 @@ export function RecruitmentDetailPanel({
             </span>
             <Link
               href={`/report-incorrect-information?slug=${encodeURIComponent(recruitment.slug)}`}
-              className="font-medium text-primary hover:underline"
+              className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
             >
               Report incorrect info
             </Link>

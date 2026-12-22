@@ -261,6 +261,9 @@ const BREADCRUMB_RULES: Array<{
 }> = [
   { match: (p) => p === "/", label: "Home" },
   { match: (p) => p === "/dashboard", label: "Home" },
+  { match: (p) => p === "/login", label: "Sign In" },
+  { match: (p) => p === "/onboarding", label: "Onboarding" },
+  { match: (p) => p.startsWith("/auth/error"), label: "Sign In Error" },
   { match: (p) => p.startsWith("/jobs/"), label: "Job Details" },
   { match: (p) => p === "/jobs", label: "Jobs" },
   { match: (p) => p.startsWith("/exams/calendar"), label: "Calendar" },

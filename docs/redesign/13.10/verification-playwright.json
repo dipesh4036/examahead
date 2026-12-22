@@ -1,0 +1,2677 @@
+{
+  "generatedAt": "2026-12-22T16:59:23.812Z",
+  "baseUrl": "http://127.0.0.1:3100",
+  "executablePath": "/Users/dipesh/Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+  "axeAvailable": true,
+  "viewports": [
+    260,
+    320,
+    390,
+    768,
+    1024,
+    1440,
+    2560
+  ],
+  "pages": [
+    "/login",
+    "/auth/error?error=OAuthCallback",
+    "/",
+    "/jobs",
+    "/onboarding",
+    "/me/profile",
+    "/settings"
+  ],
+  "results": [
+    {
+      "viewport": {
+        "width": 260,
+        "height": 900
+      },
+      "page": "login",
+      "path": "/login",
+      "url": "http://127.0.0.1:3100/login",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 260,
+        "clientWidth": 260,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 236,
+        "viewportWidth": 260
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/login-260.png"
+    },
+    {
+      "viewport": {
+        "width": 260,
+        "height": 900
+      },
+      "page": "auth-error",
+      "path": "/auth/error?error=OAuthCallback",
+      "url": "http://127.0.0.1:3100/auth/error?error=OAuthCallback",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/auth/error?error=OAuthCallback"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 260,
+        "clientWidth": 260,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 236,
+        "viewportWidth": 260
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 260,
+        "height": 900
+      },
+      "page": "home",
+      "path": "/",
+      "url": "http://127.0.0.1:3100/",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 260,
+        "clientWidth": 260,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 236,
+        "viewportWidth": 260
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 260,
+        "height": 900
+      },
+      "page": "jobs",
+      "path": "/jobs",
+      "url": "http://127.0.0.1:3100/jobs",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/jobs"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 260,
+        "clientWidth": 260,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 236,
+        "viewportWidth": 260
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 260,
+        "height": 900
+      },
+      "page": "onboarding-unauth",
+      "path": "/onboarding",
+      "url": "http://127.0.0.1:3100/onboarding",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fonboarding"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 260,
+        "clientWidth": 260,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 236,
+        "viewportWidth": 260
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 260,
+        "height": 900
+      },
+      "page": "me-profile-unauth",
+      "path": "/me/profile",
+      "url": "http://127.0.0.1:3100/me/profile",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fme%2Fprofile"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 260,
+        "clientWidth": 260,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 236,
+        "viewportWidth": 260
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 260,
+        "height": 900
+      },
+      "page": "settings-unauth",
+      "path": "/settings",
+      "url": "http://127.0.0.1:3100/settings",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fsettings"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 260,
+        "clientWidth": 260,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 236,
+        "viewportWidth": 260
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "page": "login",
+      "path": "/login",
+      "url": "http://127.0.0.1:3100/login",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 296,
+        "viewportWidth": 320
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/login-320.png"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "page": "auth-error",
+      "path": "/auth/error?error=OAuthCallback",
+      "url": "http://127.0.0.1:3100/auth/error?error=OAuthCallback",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/auth/error?error=OAuthCallback"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 296,
+        "viewportWidth": 320
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/auth-error-320.png"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "page": "home",
+      "path": "/",
+      "url": "http://127.0.0.1:3100/",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 296,
+        "viewportWidth": 320
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/home-320.png"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "page": "jobs",
+      "path": "/jobs",
+      "url": "http://127.0.0.1:3100/jobs",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/jobs"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 296,
+        "viewportWidth": 320
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/jobs-320.png"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "page": "onboarding-unauth",
+      "path": "/onboarding",
+      "url": "http://127.0.0.1:3100/onboarding",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fonboarding"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 296,
+        "viewportWidth": 320
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/onboarding-unauth-320.png"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "page": "me-profile-unauth",
+      "path": "/me/profile",
+      "url": "http://127.0.0.1:3100/me/profile",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fme%2Fprofile"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 296,
+        "viewportWidth": 320
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/me-profile-unauth-320.png"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "page": "settings-unauth",
+      "path": "/settings",
+      "url": "http://127.0.0.1:3100/settings",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fsettings"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 296,
+        "viewportWidth": 320
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/settings-unauth-320.png"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "page": "login",
+      "path": "/login",
+      "url": "http://127.0.0.1:3100/login",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 366,
+        "viewportWidth": 390
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/login-390.png"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "page": "auth-error",
+      "path": "/auth/error?error=OAuthCallback",
+      "url": "http://127.0.0.1:3100/auth/error?error=OAuthCallback",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/auth/error?error=OAuthCallback"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 366,
+        "viewportWidth": 390
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "page": "home",
+      "path": "/",
+      "url": "http://127.0.0.1:3100/",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 366,
+        "viewportWidth": 390
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "page": "jobs",
+      "path": "/jobs",
+      "url": "http://127.0.0.1:3100/jobs",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/jobs"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 366,
+        "viewportWidth": 390
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "page": "onboarding-unauth",
+      "path": "/onboarding",
+      "url": "http://127.0.0.1:3100/onboarding",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fonboarding"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 366,
+        "viewportWidth": 390
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "page": "me-profile-unauth",
+      "path": "/me/profile",
+      "url": "http://127.0.0.1:3100/me/profile",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fme%2Fprofile"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 366,
+        "viewportWidth": 390
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "page": "settings-unauth",
+      "path": "/settings",
+      "url": "http://127.0.0.1:3100/settings",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fsettings"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 366,
+        "viewportWidth": 390
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1000
+      },
+      "page": "login",
+      "path": "/login",
+      "url": "http://127.0.0.1:3100/login",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 525,
+        "viewportWidth": 768
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/login-768.png"
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1000
+      },
+      "page": "auth-error",
+      "path": "/auth/error?error=OAuthCallback",
+      "url": "http://127.0.0.1:3100/auth/error?error=OAuthCallback",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/auth/error?error=OAuthCallback"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 525,
+        "viewportWidth": 768
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/auth-error-768.png"
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1000
+      },
+      "page": "home",
+      "path": "/",
+      "url": "http://127.0.0.1:3100/",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 525,
+        "viewportWidth": 768
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/home-768.png"
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1000
+      },
+      "page": "jobs",
+      "path": "/jobs",
+      "url": "http://127.0.0.1:3100/jobs",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/jobs"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 525,
+        "viewportWidth": 768
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/jobs-768.png"
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1000
+      },
+      "page": "onboarding-unauth",
+      "path": "/onboarding",
+      "url": "http://127.0.0.1:3100/onboarding",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fonboarding"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 525,
+        "viewportWidth": 768
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/onboarding-unauth-768.png"
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1000
+      },
+      "page": "me-profile-unauth",
+      "path": "/me/profile",
+      "url": "http://127.0.0.1:3100/me/profile",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fme%2Fprofile"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 525,
+        "viewportWidth": 768
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/me-profile-unauth-768.png"
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1000
+      },
+      "page": "settings-unauth",
+      "path": "/settings",
+      "url": "http://127.0.0.1:3100/settings",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fsettings"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 525,
+        "viewportWidth": 768
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/settings-unauth-768.png"
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "page": "login",
+      "path": "/login",
+      "url": "http://127.0.0.1:3100/login",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1024
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/login-1024.png"
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "page": "auth-error",
+      "path": "/auth/error?error=OAuthCallback",
+      "url": "http://127.0.0.1:3100/auth/error?error=OAuthCallback",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/auth/error?error=OAuthCallback"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 748,
+        "viewportWidth": 1024
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "page": "home",
+      "path": "/",
+      "url": "http://127.0.0.1:3100/",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 748,
+        "viewportWidth": 1024
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "page": "jobs",
+      "path": "/jobs",
+      "url": "http://127.0.0.1:3100/jobs",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/jobs"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 748,
+        "viewportWidth": 1024
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "page": "onboarding-unauth",
+      "path": "/onboarding",
+      "url": "http://127.0.0.1:3100/onboarding",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fonboarding"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1024
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "page": "me-profile-unauth",
+      "path": "/me/profile",
+      "url": "http://127.0.0.1:3100/me/profile",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fme%2Fprofile"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1024
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 1000
+      },
+      "page": "settings-unauth",
+      "path": "/settings",
+      "url": "http://127.0.0.1:3100/settings",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fsettings"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1024
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": null
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "page": "login",
+      "path": "/login",
+      "url": "http://127.0.0.1:3100/login",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1440
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/login-1440.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "page": "auth-error",
+      "path": "/auth/error?error=OAuthCallback",
+      "url": "http://127.0.0.1:3100/auth/error?error=OAuthCallback",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/auth/error?error=OAuthCallback"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 976,
+        "viewportWidth": 1440
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/auth-error-1440.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "page": "home",
+      "path": "/",
+      "url": "http://127.0.0.1:3100/",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 976,
+        "viewportWidth": 1440
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/home-1440.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "page": "jobs",
+      "path": "/jobs",
+      "url": "http://127.0.0.1:3100/jobs",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/jobs"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 976,
+        "viewportWidth": 1440
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/jobs-1440.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "page": "onboarding-unauth",
+      "path": "/onboarding",
+      "url": "http://127.0.0.1:3100/onboarding",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fonboarding"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1440
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/onboarding-unauth-1440.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "page": "me-profile-unauth",
+      "path": "/me/profile",
+      "url": "http://127.0.0.1:3100/me/profile",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fme%2Fprofile"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1440
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/me-profile-unauth-1440.png"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "page": "settings-unauth",
+      "path": "/settings",
+      "url": "http://127.0.0.1:3100/settings",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fsettings"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 1440
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/settings-unauth-1440.png"
+    },
+    {
+      "viewport": {
+        "width": 2560,
+        "height": 1000
+      },
+      "page": "login",
+      "path": "/login",
+      "url": "http://127.0.0.1:3100/login",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 2560,
+        "clientWidth": 2560,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 2560
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/login-2560.png"
+    },
+    {
+      "viewport": {
+        "width": 2560,
+        "height": 1000
+      },
+      "page": "auth-error",
+      "path": "/auth/error?error=OAuthCallback",
+      "url": "http://127.0.0.1:3100/auth/error?error=OAuthCallback",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/auth/error?error=OAuthCallback"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 2560,
+        "clientWidth": 2560,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 976,
+        "viewportWidth": 2560
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/auth-error-2560.png"
+    },
+    {
+      "viewport": {
+        "width": 2560,
+        "height": 1000
+      },
+      "page": "home",
+      "path": "/",
+      "url": "http://127.0.0.1:3100/",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 2560,
+        "clientWidth": 2560,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 976,
+        "viewportWidth": 2560
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/home-2560.png"
+    },
+    {
+      "viewport": {
+        "width": 2560,
+        "height": 1000
+      },
+      "page": "jobs",
+      "path": "/jobs",
+      "url": "http://127.0.0.1:3100/jobs",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/jobs"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 2560,
+        "clientWidth": 2560,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 976,
+        "viewportWidth": 2560
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/jobs-2560.png"
+    },
+    {
+      "viewport": {
+        "width": 2560,
+        "height": 1000
+      },
+      "page": "onboarding-unauth",
+      "path": "/onboarding",
+      "url": "http://127.0.0.1:3100/onboarding",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fonboarding"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 2560,
+        "clientWidth": 2560,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 2560
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/onboarding-unauth-2560.png"
+    },
+    {
+      "viewport": {
+        "width": 2560,
+        "height": 1000
+      },
+      "page": "me-profile-unauth",
+      "path": "/me/profile",
+      "url": "http://127.0.0.1:3100/me/profile",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fme%2Fprofile"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 2560,
+        "clientWidth": 2560,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 2560
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/me-profile-unauth-2560.png"
+    },
+    {
+      "viewport": {
+        "width": 2560,
+        "height": 1000
+      },
+      "page": "settings-unauth",
+      "path": "/settings",
+      "url": "http://127.0.0.1:3100/settings",
+      "navigation": {
+        "ok": true,
+        "status": 200,
+        "finalUrl": "http://127.0.0.1:3100/login?callbackUrl=%2Fsettings"
+      },
+      "checks": {
+        "navigationOk": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noHorizontalOverflow": true,
+        "noClippedText": true,
+        "noOverlappingControls": true,
+        "touchTargetsOk": true,
+        "axeSeriousCriticalZero": true,
+        "hasLatinText": true,
+        "authRedirectOk": true,
+        "maxWidthContainerAt2560": true
+      },
+      "failedChecks": [],
+      "metrics": {
+        "scrollWidth": 2560,
+        "clientWidth": 2560,
+        "horizontalOverflowPx": 0,
+        "hasHorizontalOverflow": false,
+        "clippedTextCount": 0,
+        "clippedSamples": [],
+        "overlapCount": 0,
+        "overlaps": [],
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "hasLatinText": true,
+        "hasGujaratiText": true,
+        "mainWidth": 576,
+        "viewportWidth": 2560
+      },
+      "axe": {
+        "skipped": false,
+        "reason": null,
+        "seriousOrCriticalCount": 0,
+        "seriousOrCritical": [],
+        "violationCount": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "docs/redesign/screenshots/phase-13.10/settings-unauth-2560.png"
+    }
+  ],
+  "summary": {
+    "totalChecks": 539,
+    "passed": 539,
+    "failed": 0
+  }
+}

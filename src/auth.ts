@@ -3,6 +3,7 @@ import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured, isGoogleOAuthConfigured } from "@/lib/env";
+import { getProductionFeatureControls } from "@/lib/feature-controls";
 
 declare module "next-auth" {
   interface Session {
@@ -50,13 +51,34 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     error: "/auth/error",
   },
   callbacks: {
-    async signIn() {
+    async signIn({ user }) {
       if (
         isProductionRuntime &&
         (!isDatabaseConfigured() || !process.env.AUTH_SECRET)
       ) {
         return false;
       }
+
+      const { publicRegistrationEnabled } = getProductionFeatureControls();
+      if (!publicRegistrationEnabled) {
+        const email = user.email?.trim();
+        if (!email || !isDatabaseConfigured()) {
+          return "/auth/error?error=RegistrationDisabled";
+        }
+
+        try {
+          const existingUser = await prisma.user.findFirst({
+            where: { email: { equals: email, mode: "insensitive" } },
+            select: { id: true },
+          });
+          if (!existingUser) {
+            return "/auth/error?error=RegistrationDisabled";
+          }
+        } catch {
+          return "/auth/error?error=RegistrationDisabled";
+        }
+      }
+
       return true;
     },
     async session({ session, user, token }) {

@@ -94,39 +94,54 @@ export async function POST(request: Request) {
     );
   }
 
-  const saved = await prisma.pushSubscription.upsert({
+  const existing = await prisma.pushSubscription.findUnique({
     where: { endpoint: parsed.data.endpoint },
-    create: {
-      userId: user?.id ?? null,
-      endpoint: parsed.data.endpoint,
-      p256dh: parsed.data.keys.p256dh,
-      auth: parsed.data.keys.auth,
-      language: parsed.data.language,
-      boards: parsed.data.boards,
-      newRecruitments: parsed.data.newRecruitments,
-      appDeadlines: parsed.data.appDeadlines,
-      examReminders: parsed.data.examReminders,
-      callLettersAndResults: parsed.data.callLettersAndResults,
-      dateChanges: parsed.data.dateChanges,
-      active: true,
-    },
-    update: {
-      userId: user?.id ?? undefined,
-      p256dh: parsed.data.keys.p256dh,
-      auth: parsed.data.keys.auth,
-      language: parsed.data.language,
-      boards: parsed.data.boards,
-      newRecruitments: parsed.data.newRecruitments,
-      appDeadlines: parsed.data.appDeadlines,
-      examReminders: parsed.data.examReminders,
-      callLettersAndResults: parsed.data.callLettersAndResults,
-      dateChanges: parsed.data.dateChanges,
-      active: true,
-      failureCount: 0,
-      lastError: null,
-    },
-    select: { id: true, language: true, boards: true, active: true },
+    select: { id: true, userId: true },
   });
+
+  // Never allow claiming or mutating another user's subscription endpoint.
+  if (existing?.userId && existing.userId !== user?.id) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const saved = existing
+    ? await prisma.pushSubscription.update({
+        where: { endpoint: parsed.data.endpoint },
+        data: {
+          // Bind anonymous subscription to the authenticated owner; never change owner otherwise.
+          ...(user?.id && !existing.userId ? { userId: user.id } : {}),
+          p256dh: parsed.data.keys.p256dh,
+          auth: parsed.data.keys.auth,
+          language: parsed.data.language,
+          boards: parsed.data.boards,
+          newRecruitments: parsed.data.newRecruitments,
+          appDeadlines: parsed.data.appDeadlines,
+          examReminders: parsed.data.examReminders,
+          callLettersAndResults: parsed.data.callLettersAndResults,
+          dateChanges: parsed.data.dateChanges,
+          active: true,
+          failureCount: 0,
+          lastError: null,
+        },
+        select: { id: true, language: true, boards: true, active: true },
+      })
+    : await prisma.pushSubscription.create({
+        data: {
+          userId: user?.id ?? null,
+          endpoint: parsed.data.endpoint,
+          p256dh: parsed.data.keys.p256dh,
+          auth: parsed.data.keys.auth,
+          language: parsed.data.language,
+          boards: parsed.data.boards,
+          newRecruitments: parsed.data.newRecruitments,
+          appDeadlines: parsed.data.appDeadlines,
+          examReminders: parsed.data.examReminders,
+          callLettersAndResults: parsed.data.callLettersAndResults,
+          dateChanges: parsed.data.dateChanges,
+          active: true,
+        },
+        select: { id: true, language: true, boards: true, active: true },
+      });
 
   return NextResponse.json({ ok: true, subscription: saved }, { status: 201 });
 }
@@ -160,7 +175,12 @@ export async function PATCH(request: Request) {
 
   const { endpoint, ...prefs } = parsed.data;
   const updated = await prisma.pushSubscription.updateMany({
-    where: { endpoint, ...(user?.id ? { OR: [{ userId: user.id }, { userId: null }] } : {}) },
+    where: {
+      endpoint,
+      // Authenticated callers may manage their own or anonymous rows;
+      // anonymous callers may only manage anonymous rows. Never another user's row.
+      ...(user?.id ? { OR: [{ userId: user.id }, { userId: null }] } : { userId: null }),
+    },
     data: prefs,
   });
 
@@ -197,7 +217,9 @@ export async function DELETE(request: Request) {
   await prisma.pushSubscription.deleteMany({
     where: {
       endpoint: parsed.data.endpoint,
-      ...(user?.id ? { OR: [{ userId: user.id }, { userId: null }] } : {}),
+      // Authenticated callers may unsubscribe their own or anonymous rows;
+      // anonymous callers may only unsubscribe anonymous rows. Never another user's row.
+      ...(user?.id ? { OR: [{ userId: user.id }, { userId: null }] } : { userId: null }),
     },
   });
 

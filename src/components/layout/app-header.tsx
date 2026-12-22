@@ -46,7 +46,7 @@ export function AppHeader({
 
         <Link
           href={homeHref}
-          className="truncate type-body font-bold tracking-tight text-primary md:hidden"
+          className="inline-flex min-h-11 min-w-0 items-center truncate type-body font-bold tracking-tight text-primary"
         >
           ExamAhead
         </Link>
@@ -57,7 +57,7 @@ export function AppHeader({
         >
           <Link
             href={homeHref}
-            className="shrink-0 type-meta font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-11 shrink-0 items-center type-meta font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             ExamAhead
           </Link>
@@ -81,7 +81,7 @@ export function AppHeader({
             type="button"
             aria-label="Sign out"
             onClick={() => void signOut({ callbackUrl: "/login" })}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
+            className="inline-flex min-h-11 min-w-11 items-center gap-2 rounded-md border border-border bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
           >
             <LogOut className="size-4 shrink-0" aria-hidden="true" />
             <span className="hidden min-[340px]:inline">Sign out</span>
@@ -90,7 +90,7 @@ export function AppHeader({
           <Link
             href={loginHref}
             aria-label="Sign in"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
+            className="inline-flex min-h-11 min-w-11 items-center gap-2 rounded-md border border-border bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
           >
             <LogIn className="size-4 shrink-0" aria-hidden="true" />
             <span className="hidden min-[340px]:inline">Sign in</span>

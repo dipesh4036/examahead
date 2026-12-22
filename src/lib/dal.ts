@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
@@ -22,11 +23,22 @@ export interface AuthenticatedSessionUser {
   onboardingCompleted: boolean;
 }
 
+type ProfileUpsertPayload = (OnboardingPayload | ProfileUpdatePayload) & {
+  language?: "en" | "gu";
+};
+
+function normalizeUiLanguage(value: unknown): "en" | "gu" {
+  return value === "gu" ? "gu" : "en";
+}
+
 /**
  * Safely returns the current session user or null if unauthenticated.
  */
 export async function getOptionalSessionUser(): Promise<AuthenticatedSessionUser | null> {
   try {
+    // Auth.js initializes a fresh CSRF nonce when no cookie is present; mark
+    // that request-time work so Cache Components does not capture it in a prerender.
+    await io();
     const session = await auth();
     if (!session?.user?.id) return null;
     return {
@@ -168,7 +180,7 @@ export async function getCurrentCandidateProfile(userId: string) {
  */
 export async function upsertCandidateProfileForUser(
   userId: string,
-  data: OnboardingPayload | ProfileUpdatePayload
+  data: ProfileUpsertPayload
 ) {
   if (!isDatabaseConfigured()) {
     throw new Error("DATABASE_NOT_CONFIGURED");
@@ -179,15 +191,23 @@ export async function upsertCandidateProfileForUser(
       where: { userId },
       select: { id: true },
     });
+    const existingUser = await tx.user.findUnique({
+      where: { id: userId },
+      select: { name: true },
+    });
+    const safeFullName = data.fullName?.trim() || existingUser?.name || "";
+    const safeReservationCategory = data.reservationCategory || "General";
+    const safeLanguage =
+      data.language !== undefined ? normalizeUiLanguage(data.language) : undefined;
 
     const profile = existing
       ? await tx.candidateProfile.update({
           where: { userId },
           data: {
-            fullName: data.fullName,
+            fullName: safeFullName,
             dateOfBirth: data.dateOfBirth || null,
             gender: data.gender || null,
-            reservationCategory: data.reservationCategory,
+            reservationCategory: safeReservationCategory,
             gujaratDomicile: data.gujaratDomicile,
             computerQualification: data.computerQualification || null,
             languages: data.languages || null,
@@ -196,10 +216,10 @@ export async function upsertCandidateProfileForUser(
       : await tx.candidateProfile.create({
           data: {
             userId,
-            fullName: data.fullName,
+            fullName: safeFullName,
             dateOfBirth: data.dateOfBirth || null,
             gender: data.gender || null,
-            reservationCategory: data.reservationCategory,
+            reservationCategory: safeReservationCategory,
             gujaratDomicile: data.gujaratDomicile,
             computerQualification: data.computerQualification || null,
             languages: data.languages || null,
@@ -248,12 +268,14 @@ export async function upsertCandidateProfileForUser(
       where: { userId },
       create: {
         userId,
+        language: safeLanguage ?? "en",
         preferredAuthorities: data.preferredAuthorities,
         examCategories: data.examCategories,
         jobClasses: data.jobClasses,
         preferredLocations: data.preferredLocations,
       },
       update: {
+        ...(safeLanguage !== undefined ? { language: safeLanguage } : {}),
         preferredAuthorities: data.preferredAuthorities,
         examCategories: data.examCategories,
         jobClasses: data.jobClasses,
@@ -264,7 +286,8 @@ export async function upsertCandidateProfileForUser(
     await tx.user.update({
       where: { id: userId },
       data: {
-        name: data.fullName,
+        // Preserve existing account name when fullName is omitted by callers.
+        ...(safeFullName ? { name: safeFullName } : {}),
         onboardingCompleted: true,
       },
     });
@@ -354,12 +377,61 @@ export async function withdrawUserConsent(userId: string) {
       await tx.candidateProfile.delete({ where: { userId } });
     }
 
+    // Consent withdrawal must stop personalized/push behavior immediately.
+    await tx.pushSubscription.deleteMany({ where: { userId } });
+    await tx.userPreferences.upsert({
+      where: { userId },
+      create: { userId, language: "en" },
+      update: {
+        language: "en",
+        examCategories: [],
+        preferredLocations: [],
+        preferredAuthorities: [],
+        jobClasses: [],
+      },
+    });
+    await tx.notificationPreference.upsert({
+      where: { userId },
+      create: {
+        userId,
+        appDeadlines: false,
+        feeDeadlines: false,
+        admitCards: false,
+        results: false,
+        corrigenda: false,
+        examSchedules: false,
+      },
+      update: {
+        appDeadlines: false,
+        feeDeadlines: false,
+        admitCards: false,
+        results: false,
+        corrigenda: false,
+        examSchedules: false,
+      },
+    });
+
     await tx.user.update({
       where: { id: userId },
       data: { onboardingCompleted: false },
     });
 
     return { withdrawnAt: new Date().toISOString() };
+  });
+}
+
+/**
+ * Deletes all push subscriptions owned by the authenticated user.
+ * Caller must pass only the current session's user id.
+ */
+export async function unsubscribeAllPushForUser(userId: string) {
+  if (!isDatabaseConfigured()) {
+    throw new Error("DATABASE_NOT_CONFIGURED");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const deleted = await tx.pushSubscription.deleteMany({ where: { userId } });
+    return { deletedCount: deleted.count };
   });
 }
 
@@ -372,8 +444,34 @@ export async function deleteUserAccount(userId: string) {
   }
 
   return prisma.$transaction(async (tx) => {
+    // Remove notification delivery targets first (push endpoints are personal data).
+    await tx.pushSubscription.deleteMany({ where: { userId } });
+    await tx.notificationPreference.deleteMany({ where: { userId } });
+    await tx.userNotification.deleteMany({ where: { userId } });
+
+    // User-owned workspace/app data.
+    await tx.savedResource.deleteMany({ where: { userId } });
+    await tx.userApplication.deleteMany({ where: { userId } });
+    await tx.trackedExam.deleteMany({ where: { userId } });
+    await tx.documentChecklist.deleteMany({ where: { userId } });
+    await tx.topicProgress.deleteMany({ where: { userId } });
+
+    // Profile/preferences and auth/session records.
+    const profile = await tx.candidateProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+    if (profile) {
+      await tx.education.deleteMany({ where: { profileId: profile.id } });
+      await tx.workExperience.deleteMany({ where: { profileId: profile.id } });
+      await tx.certification.deleteMany({ where: { profileId: profile.id } });
+      await tx.candidateProfile.delete({ where: { userId } });
+    }
+    await tx.userPreferences.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId } });
     await tx.account.deleteMany({ where: { userId } });
+
+    // Final owner row. userId is always the authenticated session id from caller.
     await tx.user.delete({ where: { id: userId } });
     return { deletedAt: new Date().toISOString() };
   });

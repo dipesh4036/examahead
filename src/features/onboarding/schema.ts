@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const educationEntrySchema = z.object({
-  level: z.string().min(1, "Qualification level is required").max(80),
-  degree: z.string().min(1, "Degree or certificate is required").max(120),
+  level: z.string().max(80).optional().default(""),
+  degree: z.string().max(120).optional().default(""),
   specialization: z.string().max(120).optional().default(""),
   passingYear: z
     .string()
@@ -40,7 +40,15 @@ export function isAtLeast18YearsOld(dobIso: string, now: Date = new Date()): boo
 
 export const onboardingSchema = z.object({
   // Step 1 — Personal
-  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(120),
+  fullName: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((val) => val.length === 0 || val.length >= 2, {
+      message: "Full name must be at least 2 characters",
+    })
+    .optional()
+    .default(""),
   dateOfBirth: z
     .string()
     .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Use YYYY-MM-DD format")
@@ -55,14 +63,13 @@ export const onboardingSchema = z.object({
     .optional()
     .default(""),
   reservationCategory: z
-    .enum(["General", "EWS", "SEBC", "SC", "ST"])
-    .default("General"),
-  gujaratDomicile: z.boolean().default(true),
+    .enum(["General", "EWS", "SEBC", "SC", "ST", ""])
+    .optional()
+    .default(""),
+  gujaratDomicile: z.boolean().optional().default(true),
 
   // Step 2 — Education
-  educations: z
-    .array(educationEntrySchema)
-    .min(1, "Add at least one educational qualification"),
+  educations: z.array(educationEntrySchema).optional().default([]),
 
   // Step 3 — Experience & Skills
   workExperiences: z.array(workExperienceEntrySchema).optional().default([]),
@@ -76,7 +83,10 @@ export const onboardingSchema = z.object({
   jobClasses: z.array(z.string().max(20)).optional().default([]),
   preferredLocations: z.array(z.string().max(60)).optional().default([]),
 
-  // Step 5 — Consent
+  // Preferred UI language for notifications/personalization
+  language: z.enum(["en", "gu"]).optional().default("en"),
+
+  // Step 5 — Consent (required)
   privacyConsent: z.literal(true, {
     message: "Please accept the privacy notice to complete onboarding.",
   }),

@@ -1,4 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
+
+// Mock server-only so source-level imports that include it remain safe in bun:test.
+mock.module("server-only", () => ({}));
 import { getProductionFeatureControls } from "@/lib/feature-controls";
 import {
   GOVERNMENT_SOURCE_COMPLIANCE_REGISTRY,
@@ -13,7 +16,7 @@ import { reportSubmissionSchema } from "@/app/api/reports/route";
 import { EXAMAHEAD_INDEPENDENCE_DISCLAIMER } from "@/components/layout/site-footer";
 
 describe("Phase 13.6.1: Legal Compliance, Privacy & Security Hardening", () => {
-  it("enforces fail-closed production feature controls by default", () => {
+  it("enforces fail-closed production feature controls by default (registration closed by default)", () => {
     const controls = getProductionFeatureControls({});
     expect(controls.sourceIngestionEnabled).toBe(false);
     expect(controls.restrictedSourcePublicationEnabled).toBe(false);
@@ -22,7 +25,7 @@ describe("Phase 13.6.1: Legal Compliance, Privacy & Security Hardening", () => {
     expect(controls.geminiProcessingEnabled).toBe(false);
     expect(controls.communityUploadsEnabled).toBe(false);
     expect(controls.communityDownloadsEnabled).toBe(false);
-    expect(controls.publicRegistrationEnabled).toBe(true);
+    expect(controls.publicRegistrationEnabled).toBe(false);
   });
 
   it("classifies GPSC and TLS-failing sources accurately and blocks restricted automated processing", () => {

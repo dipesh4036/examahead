@@ -12,4 +12,4 @@ All high-risk features default to **fail-closed (`false`)** in `src/lib/feature-
 | `MATERIALS_ENABLED` | `false` | Master switch for community study materials |
 | `MATERIALS_UPLOADS_ENABLED` | `false` | Community file upload APIs |
 | `MATERIALS_DOWNLOADS_ENABLED` | `false` | Community file download APIs |
-| `PUBLIC_REGISTRATION_ENABLED` | `true` | Set to `"false"` to disable new user onboarding (`POST /api/onboarding`) |
+| `PUBLIC_REGISTRATION_ENABLED` | `false` (Phase 13.10) | Set to `"true"` explicitly to allow **new** Google OAuth account registration (existing accounts can still sign in and complete optional profile onboarding via `POST /api/onboarding`) |

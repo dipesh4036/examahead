@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { sanitizeCallbackUrl } from "@/lib/security";
+import { sanitizeLoginCallbackUrl } from "@/lib/security";
 
 /**
  * Next.js 16 Proxy (lightweight pre-filtering only).
  * Does NOT perform database queries or treat cookie presence as authentication;
  * server-side DAL guards (`requireAuthenticatedUser`, `requireOnboardedUser`, `requireAdminUser`)
- * remain authoritative on every protected page and API route.
+ * remain authoritative on every protected page and API route:
+ * /dashboard, /me/*, /settings, /admin/*, /preparation/materials/*.
+ * Public browsing (/jobs, /exams, /updates, /preparation, /privacy-policy,
+ * /terms-and-conditions, /login, /auth/error, /api/auth/*) stays unobstructed.
  */
 export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
@@ -21,7 +24,7 @@ export function proxy(request: NextRequest) {
   // 2. Sanitize callbackUrl on /login to prevent open redirects & malformed callbacks
   if (pathname === "/login" && searchParams.has("callbackUrl")) {
     const rawCallback = searchParams.get("callbackUrl");
-    const safeCallback = sanitizeCallbackUrl(rawCallback, "/dashboard");
+    const safeCallback = sanitizeLoginCallbackUrl(rawCallback, "/dashboard");
     if (rawCallback !== safeCallback) {
       const cleanLogin = new URL("/login", request.url);
       cleanLogin.searchParams.set("callbackUrl", safeCallback);

@@ -297,7 +297,7 @@ export function HomeOverviewDashboard({
               </h2>
               <Link
                 href="/jobs"
-                className="inline-flex min-h-9 items-center gap-1 type-meta font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 min-w-11 items-center gap-1 type-meta font-medium text-primary hover:underline"
               >
                 <span>View all</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -327,7 +327,7 @@ export function HomeOverviewDashboard({
               </h2>
               <Link
                 href="/jobs?tab=closing_soon"
-                className="inline-flex min-h-9 items-center gap-1 type-meta font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 min-w-11 items-center gap-1 type-meta font-medium text-primary hover:underline"
               >
                 <span>View all</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -357,7 +357,7 @@ export function HomeOverviewDashboard({
               </h2>
               <Link
                 href="/exams/calendar"
-                className="inline-flex min-h-9 items-center gap-1 type-meta font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 min-w-11 items-center gap-1 type-meta font-medium text-primary hover:underline"
               >
                 <span>View all</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -406,7 +406,7 @@ export function HomeOverviewDashboard({
               </h2>
               <Link
                 href="/updates"
-                className="inline-flex min-h-9 items-center gap-1 type-meta font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 min-w-11 items-center gap-1 type-meta font-medium text-primary hover:underline"
               >
                 <span>View all</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
