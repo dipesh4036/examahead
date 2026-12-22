@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { getProductionFeatureControls } from "@/lib/feature-controls";
 
 export async function GET() {
+  await connection();
   const controls = getProductionFeatureControls();
   return NextResponse.json(
     {
@@ -12,7 +13,7 @@ export async function GET() {
     },
     {
       headers: {
-        "Cache-Control": "no-store",
+        "Cache-Control": "private, no-store",
       },
     }
   );
