@@ -2,6 +2,7 @@ import * as React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { UpdateDetailClient } from "@/features/updates/components/update-detail-client";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { getFrontendUpdateBySlug } from "@/server/repositories/recruitment-repository";
 
 export async function generateMetadata({
@@ -10,6 +11,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  await requireAuthenticatedUser(`/updates/${slug}`);
   const update = await getFrontendUpdateBySlug(slug);
   if (!update) {
     return { title: "Update Not Found — ExamAhead" };
@@ -26,6 +28,7 @@ async function UpdateDetailsContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  await requireAuthenticatedUser(`/updates/${slug}`);
   const update = await getFrontendUpdateBySlug(slug);
   if (!update) {
     notFound();

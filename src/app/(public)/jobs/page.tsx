@@ -2,7 +2,7 @@ import * as React from "react";
 import type { Metadata } from "next";
 import type { DashboardFeedTab } from "@/features/dashboard/types";
 import { JobsDirectoryClient } from "@/features/jobs/components/jobs-directory-client";
-import { getOptionalSessionUser } from "@/lib/dal";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { queryDashboardRecruitments } from "@/server/repositories/dashboard-repository";
 
 export const metadata: Metadata = {
@@ -15,7 +15,7 @@ async function JobsDirectoryContent({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await getOptionalSessionUser();
+  const user = await requireAuthenticatedUser("/jobs");
   const sp = await searchParams;
   const rawTab = typeof sp.tab === "string" ? sp.tab : "latest";
   const tab: DashboardFeedTab =

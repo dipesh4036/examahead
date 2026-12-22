@@ -2,6 +2,7 @@ import * as React from "react";
 import type { Metadata } from "next";
 import { Frame, FramePanel } from "@/components/reui/frame";
 import { ExamsDirectoryClient } from "@/features/preparation/components/exams-directory-client";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { listFrontendExamHubsPaginated } from "@/server/repositories/recruitment-repository";
 
 export const metadata: Metadata = {
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 async function ExamsDirectoryContent() {
+  await requireAuthenticatedUser("/exams");
   const result = await listFrontendExamHubsPaginated({}, 50);
 
   return <ExamsDirectoryClient items={result.items} total={result.total} />;

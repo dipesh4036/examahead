@@ -2,17 +2,19 @@ import * as React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, LogIn, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowLeft, ShieldCheck } from "lucide-react";
 import { signIn } from "@/auth";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Badge } from "@/components/reui/badge";
 import {
   Frame,
   FrameDescription,
+  FrameFooter,
   FrameHeader,
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame";
+import { AuthSubmitButton } from "@/features/auth/components/auth-submit-button";
 import { getOptionalSessionUser } from "@/lib/dal";
 import { isGoogleOAuthConfigured } from "@/lib/env";
 import { getProductionFeatureControls } from "@/lib/feature-controls";
@@ -49,9 +51,9 @@ async function LoginContent({
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-4 py-8">
       <Link
         href="/"
-        className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
         <span>Back to ExamAhead / હોમ પર જાઓ</span>
       </Link>
 
@@ -59,7 +61,7 @@ async function LoginContent({
         <FrameHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge variant="primary-light">ExamAhead</Badge>
-            <Badge variant="outline">Google OAuth</Badge>
+            <Badge variant="outline">Google Sign-In</Badge>
           </div>
           <FrameTitle>Sign in to ExamAhead</FrameTitle>
           <FrameDescription>
@@ -67,9 +69,11 @@ async function LoginContent({
             manage exam reminders. / ભરતીઓ સાચવો અને અરજી ટ્રેક કરો.
           </FrameDescription>
         </FrameHeader>
-        <FramePanel className="space-y-4">
+
+        <FramePanel className="flex flex-col gap-4">
           {sp.error ? (
             <Alert variant="destructive">
+              <AlertCircle className="size-4" aria-hidden="true" />
               <AlertTitle>Sign-in could not be completed</AlertTitle>
               <AlertDescription>
                 Authentication failed ({sp.error}). Please try again or contact
@@ -80,6 +84,7 @@ async function LoginContent({
 
           {!registrationEnabled ? (
             <Alert variant="warning">
+              <AlertCircle className="size-4" aria-hidden="true" />
               <AlertTitle>Existing accounts only</AlertTitle>
               <AlertDescription>
                 New public registration is currently paused. Existing registered
@@ -89,18 +94,16 @@ async function LoginContent({
           ) : null}
 
           {googleConfigured ? (
-            <form action={handleGoogleSignIn}>
-              <button
-                type="submit"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>Continue with Google / Google વડે સાઇન ઇન કરો</span>
-              </button>
+            <form action={handleGoogleSignIn} className="flex flex-col gap-3">
+              <AuthSubmitButton
+                label="Continue with Google / Google વડે સાઇન ઇન કરો"
+                pendingLabel="Signing in... / સાઇન ઇન થઈ રહ્યું છે..."
+              />
             </form>
           ) : (
             <Alert variant="warning">
-              <AlertTitle>Google OAuth not configured</AlertTitle>
+              <AlertCircle className="size-4" aria-hidden="true" />
+              <AlertTitle>Google sign-in unavailable</AlertTitle>
               <AlertDescription>
                 Google sign-in is currently unavailable in this environment.
                 Please try again later or browse public recruitments.
@@ -108,23 +111,46 @@ async function LoginContent({
             </Alert>
           )}
 
-          <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <p className="min-w-0 break-words">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
+            <span className="text-muted-foreground">
+              New to ExamAhead? / નવું એકાઉન્ટ બનાવો
+            </span>
+            <Link
+              href="/register"
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Create an account
+            </Link>
+          </div>
+        </FramePanel>
+
+        <FrameFooter>
+          <div className="flex items-start gap-2 text-xs text-muted-foreground">
+            <ShieldCheck
+              className="mt-0.5 size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <p className="min-w-0 leading-relaxed break-words">
               ExamAhead is an independent educational information platform. It is
               not affiliated with, endorsed by, or operated by any government
               authority. By signing in, you agree to our{" "}
-              <Link href="/privacy-policy" className="text-primary underline">
+              <Link
+                href="/privacy-policy"
+                className="font-medium text-primary underline underline-offset-2"
+              >
                 Privacy Policy
               </Link>{" "}
               and{" "}
-              <Link href="/terms-and-conditions" className="text-primary underline">
-                Terms
+              <Link
+                href="/terms-and-conditions"
+                className="font-medium text-primary underline underline-offset-2"
+              >
+                Terms &amp; Conditions
               </Link>
               .
             </p>
           </div>
-        </FramePanel>
+        </FrameFooter>
       </Frame>
     </main>
   );
@@ -136,8 +162,10 @@ export default function LoginPage(props: {
   return (
     <React.Suspense
       fallback={
-        <main className="mx-auto flex min-h-screen w-full max-w-md items-center justify-center px-4 py-8">
-          <div className="h-64 w-full animate-pulse rounded-lg border border-border bg-muted/40" />
+        <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-4 py-8">
+          <Frame>
+            <FramePanel className="h-64 animate-pulse motion-reduce:animate-none" />
+          </Frame>
         </main>
       }
     >

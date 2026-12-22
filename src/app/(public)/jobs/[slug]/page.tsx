@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { toCandidateEligibilityInput } from "@/features/eligibility/engine";
 import { JobDetailPageClient } from "@/features/jobs/components/job-detail-page-client";
-import { getCurrentCandidateProfile, getOptionalSessionUser } from "@/lib/dal";
+import { getCurrentCandidateProfile, requireAuthenticatedUser } from "@/lib/dal";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
 import { getFrontendRecruitmentBySlug } from "@/server/repositories/recruitment-repository";
@@ -30,7 +30,7 @@ async function JobDetailsContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const user = await getOptionalSessionUser();
+  const user = await requireAuthenticatedUser(`/jobs/${slug}`);
   const profile = user?.id ? await getCurrentCandidateProfile(user.id) : null;
   const candidateInput = profile ? toCandidateEligibilityInput(profile) : null;
 

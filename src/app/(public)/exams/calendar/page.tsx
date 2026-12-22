@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Metadata } from "next";
 import { ExamCalendarClient } from "@/features/calendar/components/exam-calendar-client";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { getTodayIstIso } from "@/lib/dates";
 import { listFrontendCalendarEventsFiltered } from "@/server/repositories/recruitment-repository";
 
@@ -21,6 +22,7 @@ async function CalendarContent({
     view?: string;
   }>;
 }) {
+  await requireAuthenticatedUser("/exams/calendar");
   const sp = await searchParams;
   const todayIstIso = getTodayIstIso();
   const initialMonth =

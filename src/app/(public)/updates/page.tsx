@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Metadata } from "next";
 import { UpdatesFeedClient } from "@/features/updates/components/updates-feed-client";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { listFrontendUpdatesPaginated } from "@/server/repositories/recruitment-repository";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ async function UpdatesContent({
 }: {
   searchParams: Promise<{ category?: string; q?: string; authority?: string }>;
 }) {
+  await requireAuthenticatedUser("/updates");
   const sp = await searchParams;
   const result = await listFrontendUpdatesPaginated({
     pageSize: 100,

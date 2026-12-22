@@ -75,6 +75,7 @@ export function getNavigationItems(caps: NavCapabilities): NavItem[] {
       href: "/jobs",
       icon: Briefcase,
       section: "primary",
+      requiresAuth: true,
     },
     {
       id: "updates",
@@ -83,6 +84,7 @@ export function getNavigationItems(caps: NavCapabilities): NavItem[] {
       href: "/updates",
       icon: Newspaper,
       section: "primary",
+      requiresAuth: true,
     },
     {
       id: "calendar",
@@ -91,6 +93,7 @@ export function getNavigationItems(caps: NavCapabilities): NavItem[] {
       href: "/exams/calendar",
       icon: CalendarDays,
       section: "primary",
+      requiresAuth: true,
     },
     {
       id: "study",
@@ -99,9 +102,10 @@ export function getNavigationItems(caps: NavCapabilities): NavItem[] {
       href: "/preparation",
       icon: BookOpen,
       section: "primary",
+      requiresAuth: true,
     },
 
-    // Preserved essential public routes
+    // Preserved essential authenticated exploration routes
     {
       id: "exams",
       label: "Exams",
@@ -109,6 +113,7 @@ export function getNavigationItems(caps: NavCapabilities): NavItem[] {
       href: "/exams",
       icon: GraduationCap,
       section: "explore",
+      requiresAuth: true,
     },
     {
       id: "syllabus",
@@ -117,6 +122,7 @@ export function getNavigationItems(caps: NavCapabilities): NavItem[] {
       href: "/preparation/syllabus",
       icon: FileText,
       section: "explore",
+      requiresAuth: true,
     },
     {
       id: "papers",
@@ -125,6 +131,7 @@ export function getNavigationItems(caps: NavCapabilities): NavItem[] {
       href: "/preparation/papers",
       icon: Calendar,
       section: "explore",
+      requiresAuth: true,
     },
     {
       id: "materials",

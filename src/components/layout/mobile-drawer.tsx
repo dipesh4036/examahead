@@ -157,14 +157,24 @@ export function MobileDrawer({
                 <span>Sign out</span>
               </button>
             ) : (
-              <Link
-                href={loginHref}
-                onClick={() => onOpenChange(false)}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 type-body font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active"
-              >
-                <LogIn className="size-[18px] shrink-0" aria-hidden="true" />
-                <span>Sign in</span>
-              </Link>
+              <div className="flex flex-col gap-2">
+                <Link
+                  href={loginHref}
+                  onClick={() => onOpenChange(false)}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-3 type-body font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
+                >
+                  <LogIn className="size-[18px] shrink-0" aria-hidden="true" />
+                  <span>Login</span>
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => onOpenChange(false)}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 type-body font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active"
+                >
+                  <UserPlus className="size-[18px] shrink-0" aria-hidden="true" />
+                  <span>Register</span>
+                </Link>
+              </div>
             )}
           </div>
         </Dialog.Popup>

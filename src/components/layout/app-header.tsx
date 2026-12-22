@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { ChevronRight, LogIn, LogOut, Menu } from "lucide-react";
+import { ChevronRight, LogIn, LogOut, Menu, UserPlus } from "lucide-react";
 import {
   getHomeHref,
   resolveBreadcrumbLabel,
@@ -87,14 +87,24 @@ export function AppHeader({
             <span className="hidden min-[340px]:inline">Sign out</span>
           </button>
         ) : (
-          <Link
-            href={loginHref}
-            aria-label="Sign in"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
-          >
-            <LogIn className="size-4 shrink-0" aria-hidden="true" />
-            <span className="hidden min-[340px]:inline">Sign in</span>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Link
+              href={loginHref}
+              aria-label="Login"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-card px-3 type-meta font-medium text-foreground transition-colors hover:bg-hover active:bg-active"
+            >
+              <LogIn className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden min-[340px]:inline">Login</span>
+            </Link>
+            <Link
+              href="/register"
+              aria-label="Register"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 type-meta font-semibold text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active"
+            >
+              <UserPlus className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden min-[340px]:inline">Register</span>
+            </Link>
+          </div>
         )}
       </div>
     </header>

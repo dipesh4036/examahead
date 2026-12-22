@@ -11,6 +11,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { getFrontendSyllabusBySlug } from "@/server/repositories/recruitment-repository";
 
 function getSafeReturnHref(raw: string | undefined): string {
@@ -44,6 +45,7 @@ async function SyllabusDetailContent({
   searchParams: Promise<{ returnTo?: string }>;
 }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
+  await requireAuthenticatedUser(`/preparation/syllabus/${slug}`);
   const syllabus = await getFrontendSyllabusBySlug(slug);
 
   if (!syllabus || syllabus.verificationStatus === "needs_review") {

@@ -12,8 +12,29 @@ import {
 import { NavigationItem } from "@/components/layout/navigation-item";
 
 describe("Phase 13.3: Shared Navigation, Security Boundaries & Shell Contracts", () => {
-  it("exposes only public routes to unauthenticated users and hides workspace/admin/materials", () => {
+  const onboardedCaps: NavCapabilities = {
+    authenticated: true,
+    onboardingCompleted: true,
+    isAdmin: false,
+    userName: "Asha Patel",
+    userEmail: "asha@example.com",
+    materialsEnabled: false,
+  };
+
+  it("exposes only Home (/) to unauthenticated users and hides app/workspace/admin/materials routes", () => {
     const items = getNavigationItems(GUEST_SHELL_CAPABILITIES);
+    const ids = items.map((i) => i.id);
+    expect(ids).toEqual(["home"]);
+    expect(items.find((i) => i.id === "home")?.href).toBe("/");
+    expect(ids).not.toContain("jobs");
+    expect(ids).not.toContain("saved-jobs");
+    expect(ids).not.toContain("applications");
+    expect(ids).not.toContain("admin-data-health");
+    expect(ids).not.toContain("materials");
+  });
+
+  it("exposes full app and MY WORKSPACE navigation for authenticated onboarded users while hiding admin and disabled materials", () => {
+    const items = getNavigationItems(onboardedCaps);
     const ids = items.map((i) => i.id);
     expect(ids).toEqual([
       "home",
@@ -24,30 +45,16 @@ describe("Phase 13.3: Shared Navigation, Security Boundaries & Shell Contracts",
       "exams",
       "syllabus",
       "papers",
+      "saved-jobs",
+      "applications",
+      "documents",
+      "notifications",
+      "profile",
+      "settings",
     ]);
-    expect(ids).not.toContain("saved-jobs");
-    expect(ids).not.toContain("applications");
-    expect(ids).not.toContain("admin-data-health");
-    expect(ids).not.toContain("materials");
-    expect(items.find((i) => i.id === "home")?.href).toBe("/");
-  });
-
-  it("exposes MY WORKSPACE for onboarded users while hiding admin and disabled materials", () => {
-    const caps: NavCapabilities = {
-      authenticated: true,
-      onboardingCompleted: true,
-      isAdmin: false,
-      userName: "Asha Patel",
-      userEmail: "asha@example.com",
-      materialsEnabled: false,
-    };
-    const items = getNavigationItems(caps);
-    const ids = items.map((i) => i.id);
     expect(items.find((i) => i.id === "home")?.href).toBe("/dashboard");
-    expect(ids).toContain("saved-jobs");
-    expect(ids).toContain("applications");
-    expect(ids).toContain("settings");
     expect(ids).not.toContain("admin-data-health");
+    expect(ids).not.toContain("admin-materials");
     expect(ids).not.toContain("materials");
   });
 
@@ -67,7 +74,7 @@ describe("Phase 13.3: Shared Navigation, Security Boundaries & Shell Contracts",
   });
 
   it("computes active state and breadcrumbs accurately without /exams vs /exams/calendar collision", () => {
-    const items = getNavigationItems(GUEST_SHELL_CAPABILITIES);
+    const items = getNavigationItems(onboardedCaps);
     const examsItem = items.find((i) => i.id === "exams")!;
     const calItem = items.find((i) => i.id === "calendar")!;
 
@@ -78,11 +85,14 @@ describe("Phase 13.3: Shared Navigation, Security Boundaries & Shell Contracts",
     expect(resolveBreadcrumbLabel("/jobs/gpsc-ae-2026")).toBe("Job Details");
   });
 
-  it("preserves 4 primary mobile bottom nav destinations and renders aria-current=page on active item", () => {
-    const bottom = getMobileBottomNavItems(GUEST_SHELL_CAPABILITIES);
-    expect(bottom.map((i) => i.id)).toEqual(["home", "jobs", "updates", "calendar"]);
+  it("returns only home for guest mobile bottom nav, preserves 4 items when authenticated, and renders aria-current=page on active item", () => {
+    const guestBottom = getMobileBottomNavItems(GUEST_SHELL_CAPABILITIES);
+    expect(guestBottom.map((i) => i.id)).toEqual(["home"]);
 
-    const jobsItem = bottom.find((i) => i.id === "jobs")!;
+    const authBottom = getMobileBottomNavItems(onboardedCaps);
+    expect(authBottom.map((i) => i.id)).toEqual(["home", "jobs", "updates", "calendar"]);
+
+    const jobsItem = authBottom.find((i) => i.id === "jobs")!;
     const activeHtml = renderToStaticMarkup(
       createElement(NavigationItem, { item: jobsItem, active: true })
     );

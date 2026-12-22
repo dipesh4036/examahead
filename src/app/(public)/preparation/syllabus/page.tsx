@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { Metadata } from "next";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { SyllabusDirectoryClient } from "@/features/preparation/components/syllabus-directory-client";
 import { listFrontendSyllabiPaginated } from "@/server/repositories/recruitment-repository";
 
@@ -14,6 +15,7 @@ async function SyllabusDirectoryContent({
 }: {
   searchParams: Promise<{ q?: string; authority?: string }>;
 }) {
+  await requireAuthenticatedUser("/preparation/syllabus");
   const sp = await searchParams;
   const result = await listFrontendSyllabiPaginated({}, 50);
 

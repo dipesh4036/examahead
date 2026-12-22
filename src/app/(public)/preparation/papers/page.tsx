@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Metadata } from "next";
 import { Frame, FramePanel } from "@/components/reui/frame";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { PapersDirectoryClient } from "@/features/preparation/components/papers-directory-client";
 import { listFrontendQuestionPapersPaginated } from "@/server/repositories/recruitment-repository";
 
@@ -20,6 +21,7 @@ async function PreviousPapersContent({
     lang?: string;
   }>;
 }) {
+  await requireAuthenticatedUser("/preparation/papers");
   const sp = await searchParams;
   const result = await listFrontendQuestionPapersPaginated({}, 100);
 

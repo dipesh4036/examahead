@@ -137,13 +137,22 @@ export function DesktopSidebar({ capabilities }: DesktopSidebarProps) {
             ) : null}
           </Link>
         ) : (
-          <Link
-            href={loginHref}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-3 type-body font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <LogIn className="size-[18px] shrink-0" aria-hidden="true" />
-            <span>Sign in</span>
-          </Link>
+          <div className="flex flex-col gap-2">
+            <Link
+              href={loginHref}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 type-body font-medium text-foreground transition-colors hover:bg-hover active:bg-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <LogIn className="size-[18px] shrink-0" aria-hidden="true" />
+              <span>Login</span>
+            </Link>
+            <Link
+              href="/register"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-3 type-body font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <UserPlus className="size-[18px] shrink-0" aria-hidden="true" />
+              <span>Register</span>
+            </Link>
+          </div>
         )}
       </div>
     </aside>

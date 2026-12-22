@@ -1,5 +1,7 @@
+import * as React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import {
   BookOpen,
   Calendar,
@@ -61,7 +63,8 @@ const STUDY_LINKS = [
   },
 ] as const;
 
-export default function PreparationPage() {
+async function PreparationContent() {
+  await requireAuthenticatedUser("/preparation");
   return (
     <PageContainer>
       <div className="space-y-6 py-6">
@@ -106,5 +109,21 @@ export default function PreparationPage() {
         </div>
       </div>
     </PageContainer>
+  );
+}
+
+export default function PreparationPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <PageContainer>
+          <div className="py-6">
+            <div className="h-64 animate-pulse rounded-lg border border-border bg-muted/40" />
+          </div>
+        </PageContainer>
+      }
+    >
+      <PreparationContent />
+    </React.Suspense>
   );
 }

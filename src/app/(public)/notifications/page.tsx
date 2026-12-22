@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { Metadata } from "next";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { NotificationPreferencesClient } from "@/features/notifications/components/notification-preferences-client";
 
 export const metadata: Metadata = {
@@ -7,6 +8,11 @@ export const metadata: Metadata = {
   description:
     "Manage Web Push notification preferences for Gujarat exam updates in English and Gujarati.",
 };
+
+async function NotificationsContent() {
+  await requireAuthenticatedUser("/notifications");
+  return <NotificationPreferencesClient />;
+}
 
 export default function PublicNotificationsPage() {
   return (
@@ -19,7 +25,7 @@ export default function PublicNotificationsPage() {
           </div>
         }
       >
-        <NotificationPreferencesClient />
+        <NotificationsContent />
       </React.Suspense>
     </main>
   );

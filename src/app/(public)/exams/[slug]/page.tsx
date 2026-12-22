@@ -12,6 +12,7 @@ import {
   FramePanel,
   FrameTitle,
 } from "@/components/reui/frame";
+import { requireAuthenticatedUser } from "@/lib/dal";
 import { prisma } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
 import { isSourceRestrictedFromPublicApi } from "@/server/compliance/source-registry";
@@ -34,6 +35,7 @@ async function ExamHubContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  await requireAuthenticatedUser(`/exams/${slug}`);
   if (!isDatabaseConfigured()) {
     notFound();
   }
