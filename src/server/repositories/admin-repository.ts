@@ -412,13 +412,17 @@ export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapsho
         },
       },
     }),
-    prisma.notificationDispatchQueue.groupBy({
-      by: ["status"],
-      _count: { status: true },
-    }),
-    prisma.pushSubscription.count({
-      where: { active: true },
-    }),
+    typeof prisma.notificationDispatchQueue?.groupBy === "function"
+      ? prisma.notificationDispatchQueue.groupBy({
+          by: ["status"],
+          _count: { status: true },
+        })
+      : Promise.resolve([]),
+    typeof prisma.pushSubscription?.count === "function"
+      ? prisma.pushSubscription.count({
+          where: { active: true },
+        })
+      : Promise.resolve(0),
   ]);
 
   // Compute duplicate groups by normalized authority + title or adNumber
