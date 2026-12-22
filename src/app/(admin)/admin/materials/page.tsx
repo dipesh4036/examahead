@@ -25,46 +25,62 @@ async function AdminMaterialsContent() {
   let initialReports: AdminMaterialReportItem[] = [];
 
   if (dbConfigured) {
+    const isMissingTable = (err: unknown) =>
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2021";
+
     const [materialRows, reportRows] = await Promise.all([
-      prisma.communityMaterial.findMany({
-        orderBy: [{ createdAt: "desc" }],
-        take: 30,
-        select: {
-          publicId: true,
-          examId: true,
-          title: true,
-          category: true,
-          language: true,
-          actualBytes: true,
-          declaredBytes: true,
-          status: true,
-          scanVerdict: true,
-          retentionState: true,
-          moderationReasonCode: true,
-          createdAt: true,
-          accessExpiresAt: true,
-          exam: { select: { title: true } },
-          _count: { select: { reports: true } },
-        },
-      }),
-      prisma.materialReport.findMany({
-        orderBy: [{ createdAt: "desc" }],
-        take: 30,
-        select: {
-          id: true,
-          reason: true,
-          note: true,
-          status: true,
-          createdAt: true,
-          material: {
-            select: {
-              publicId: true,
-              title: true,
-              status: true,
+      prisma.communityMaterial
+        .findMany({
+          orderBy: [{ createdAt: "desc" }],
+          take: 30,
+          select: {
+            publicId: true,
+            examId: true,
+            title: true,
+            category: true,
+            language: true,
+            actualBytes: true,
+            declaredBytes: true,
+            status: true,
+            scanVerdict: true,
+            retentionState: true,
+            moderationReasonCode: true,
+            createdAt: true,
+            accessExpiresAt: true,
+            exam: { select: { title: true } },
+            _count: { select: { reports: true } },
+          },
+        })
+        .catch((err) => {
+          if (isMissingTable(err)) return [];
+          throw err;
+        }),
+      prisma.materialReport
+        .findMany({
+          orderBy: [{ createdAt: "desc" }],
+          take: 30,
+          select: {
+            id: true,
+            reason: true,
+            note: true,
+            status: true,
+            createdAt: true,
+            material: {
+              select: {
+                publicId: true,
+                title: true,
+                status: true,
+              },
             },
           },
-        },
-      }),
+        })
+        .catch((err) => {
+          if (isMissingTable(err)) return [];
+          throw err;
+        }),
     ]);
 
     initialMaterials = materialRows.map((row) => ({

@@ -413,15 +413,39 @@ export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapsho
       },
     }),
     typeof prisma.notificationDispatchQueue?.groupBy === "function"
-      ? prisma.notificationDispatchQueue.groupBy({
-          by: ["status"],
-          _count: { status: true },
-        })
+      ? prisma.notificationDispatchQueue
+          .groupBy({
+            by: ["status"],
+            _count: { status: true },
+          })
+          .catch((err: unknown) => {
+            if (
+              typeof err === "object" &&
+              err !== null &&
+              "code" in err &&
+              (err as { code?: string }).code === "P2021"
+            ) {
+              return [];
+            }
+            throw err;
+          })
       : Promise.resolve([]),
     typeof prisma.pushSubscription?.count === "function"
-      ? prisma.pushSubscription.count({
-          where: { active: true },
-        })
+      ? prisma.pushSubscription
+          .count({
+            where: { active: true },
+          })
+          .catch((err: unknown) => {
+            if (
+              typeof err === "object" &&
+              err !== null &&
+              "code" in err &&
+              (err as { code?: string }).code === "P2021"
+            ) {
+              return 0;
+            }
+            throw err;
+          })
       : Promise.resolve(0),
   ]);
 
