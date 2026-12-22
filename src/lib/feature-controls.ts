@@ -9,6 +9,7 @@ export interface ProductionFeatureControls {
   communityUploadsEnabled: boolean;
   communityDownloadsEnabled: boolean;
   publicRegistrationEnabled: boolean;
+  webPushEnabled: boolean;
 }
 
 /**
@@ -35,5 +36,8 @@ export function getProductionFeatureControls(
     communityUploadsEnabled: materials.uploadsEnabled,
     communityDownloadsEnabled: materials.downloadsEnabled,
     publicRegistrationEnabled: env.PUBLIC_REGISTRATION_ENABLED !== "false",
+    webPushEnabled:
+      env.WEB_PUSH_ENABLED === "true" &&
+      Boolean(env.VAPID_PUBLIC_KEY?.trim() && env.VAPID_PRIVATE_KEY?.trim()),
   };
 }

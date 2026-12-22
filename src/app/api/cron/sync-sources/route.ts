@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runIngestionBatch } from "@/server/ingestion/pipeline";
+import { dispatchNotificationQueueBatch } from "@/server/notifications/web-push";
 
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
   }
 
   const report = await runIngestionBatch({ maxItemsPerSource: 10 });
+  const pushReport = await dispatchNotificationQueueBatch({ maxEvents: 10 });
   const healthy =
     !report.skippedOverlap &&
     report.sourcesSucceeded > 0 &&
@@ -17,5 +19,5 @@ export async function GET(request: Request) {
   const status =
     report.sourcesAttempted > 0 && report.sourcesSucceeded === 0 ? 503 : 200;
 
-  return NextResponse.json({ ok: healthy, report }, { status });
+  return NextResponse.json({ ok: healthy, report, pushReport }, { status });
 }

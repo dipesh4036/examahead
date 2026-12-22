@@ -9,6 +9,7 @@ import {
   resolveBreadcrumbLabel,
   type NavCapabilities,
 } from "@/config/navigation";
+import { NotificationBell } from "@/components/layout/notification-bell";
 
 interface AppHeaderProps {
   capabilities: NavCapabilities;
@@ -74,6 +75,7 @@ export function AppHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <NotificationBell authenticated={capabilities.authenticated} />
         {capabilities.authenticated ? (
           <button
             type="button"

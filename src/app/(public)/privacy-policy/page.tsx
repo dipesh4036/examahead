@@ -52,6 +52,9 @@ export default function PrivacyPolicyPage() {
             <strong>Optional Candidate Profile:</strong> If you complete onboarding, we collect your name, date of birth, gender, reservation category, Gujarat domicile status, educational qualifications, and exam preferences strictly to compute local eligibility guidance and manage your saved jobs and applications.
           </p>
           <p>
+            <strong>Web Push Subscriptions (Opt-In Only):</strong> If you explicitly opt in to browser notifications, we store your browser push endpoint, encryption keys (<code>p256dh</code>, <code>auth</code>), selected boards, alert categories, and preferred language (English or Gujarati). Notification payloads never contain sensitive personal data and can be unsubscribed anytime.
+          </p>
+          <p>
             <strong>Technical &amp; Security Logs:</strong> Server logs record hashed IP identifiers for distributed rate limiting, abuse prevention, and security monitoring. Personal identifiers are redacted from structured application logs.
           </p>
         </FramePanel>

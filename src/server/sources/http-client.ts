@@ -263,7 +263,7 @@ const ALLOWED_OFFICIAL_EXACT_HOSTS = new Set([
   "www.lrdgujarat2021.in",
 ]);
 
-function isPrivateOrInternalHost(host: string): boolean {
+export function isPrivateOrInternalHost(host: string): boolean {
   let h = host.toLowerCase().replace(/^\[|\]$/g, "");
   if (h.startsWith("::ffff:")) {
     h = h.slice(7);
@@ -275,9 +275,8 @@ function isPrivateOrInternalHost(host: string): boolean {
     h === "0.0.0.0" ||
     h === "::" ||
     h === "::1" ||
-    h.startsWith("fe80:") ||
-    h.startsWith("fc") ||
-    h.startsWith("fd")
+    (h.includes(":") &&
+      (h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")))
   ) {
     return true;
   }

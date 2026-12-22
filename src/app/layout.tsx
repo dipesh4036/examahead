@@ -22,6 +22,16 @@ export const metadata: Metadata = {
     template: "%s | ExamAhead",
   },
   description: "Gujarat Government Exam Companion.",
+  applicationName: "ExamAhead",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "ExamAhead",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

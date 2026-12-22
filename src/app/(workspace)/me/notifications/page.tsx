@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Metadata } from "next";
 import { requireOnboardedUser } from "@/lib/dal";
+import { NotificationPreferencesClient } from "@/features/notifications/components/notification-preferences-client";
 
 export const metadata: Metadata = {
   title: "Notifications",
@@ -9,7 +10,11 @@ export const metadata: Metadata = {
 
 async function NotificationsContent() {
   await requireOnboardedUser("/me/notifications");
-  return <main>Notifications</main>;
+  return (
+    <main className="w-full">
+      <NotificationPreferencesClient />
+    </main>
+  );
 }
 
 export default function NotificationsPage() {
