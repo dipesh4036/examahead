@@ -94,5 +94,13 @@ export interface ExamHub {
   overviewGu: string;
   nextExamDateLabel: string | null;
   daysRemaining: number | null;
+  nextExamStatus?: "confirmed" | "tentative" | "completed" | "unannounced";
+  officialUrl?: string | null;
+  stages?: Array<{
+    name: string;
+    totalMarks: number | null;
+    duration: string | null;
+    negativeMarking: string | null;
+  }>;
   historicalCutoffs: HistoricalCutoffRecord[];
 }

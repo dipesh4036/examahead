@@ -211,6 +211,7 @@ export async function dispatchNotificationQueueBatch(options?: {
   let deliveriesSucceeded = 0;
   let deliveriesFailed = 0;
   let expiredRemoved = 0;
+  const deletedSubIds = new Set<string>();
 
   for (const ev of events) {
     if (isSourceRestrictedFromPublicApi(ev.authorityCode)) {
@@ -225,6 +226,7 @@ export async function dispatchNotificationQueueBatch(options?: {
     let anyTransientFailure = false;
 
     for (const sub of activeSubs) {
+      if (deletedSubIds.has(sub.id)) continue;
       if (!matchesSubscriptionPreferences(sub, ev)) continue;
 
       const useGu = sub.language === "gu" && ev.titleGu;
@@ -251,8 +253,11 @@ export async function dispatchNotificationQueueBatch(options?: {
       } catch (err) {
         const statusCode = (err as { statusCode?: number }).statusCode;
         if (statusCode === 404 || statusCode === 410) {
-          expiredRemoved += 1;
-          await prisma.pushSubscription.delete({ where: { id: sub.id } });
+          deletedSubIds.add(sub.id);
+          const del = await prisma.pushSubscription.deleteMany({
+            where: { id: sub.id },
+          });
+          expiredRemoved += del.count;
         } else {
           deliveriesFailed += 1;
           anyTransientFailure = true;

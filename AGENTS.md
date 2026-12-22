@@ -38,3 +38,14 @@ This project uses an existing design system: ReUI on shadcn/ui. Keep its look. G
 
 Managed by the ReUI installer. Edits between the markers are replaced on the next run.
 <!-- END:reui-agent-rules -->
+
+<!-- BEGIN:parallel-subagent-workflow -->
+## Parallel Subagent Execution
+
+For multi-surface phases with independent modules (pages, repositories, tests, documentation):
+- Main agent coordinates shared contracts, prevents file conflicts, and performs final integration, build, and browser verification.
+- Independent subagents may be invoked in parallel with disjoint file ownership:
+  - Agent 1: Research and architecture.
+  - Agent 2+: Dedicated feature pages/components with strict non-overlapping file paths.
+  - Final Agent: Security, compliance, and regression testing.
+<!-- END:parallel-subagent-workflow -->

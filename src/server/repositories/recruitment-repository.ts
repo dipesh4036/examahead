@@ -1185,11 +1185,10 @@ export async function listFrontendExamHubsPaginated(
     include: {
       authority: true,
       recruitment: true,
+      stages: true,
       syllabi: { select: { slug: true }, take: 1 },
       calendarEvents: {
-        where: { dateIso: { gte: todayIso } },
         orderBy: { dateIso: "asc" },
-        take: 1,
       },
       historicalCutoffs: { orderBy: { year: "desc" } },
     },
@@ -1198,8 +1197,25 @@ export async function listFrontendExamHubsPaginated(
     take: pageSize,
   });
 
-  const items: FrontendExamHub[] = rows.map((row) => {
-    const nextEvent = row.calendarEvents[0];
+  const visibleRows = rows.filter(
+    (row) =>
+      !isSourceRestrictedFromPublicApi(row.authority.code) &&
+      !isEmergencyUnpublished(row.recruitment?.fieldEvidenceJson)
+  );
+
+  const items: FrontendExamHub[] = visibleRows.map((row) => {
+    const nextEvent = row.calendarEvents.find((e) => e.dateIso >= todayIso);
+    const pastEvent = !nextEvent
+      ? row.calendarEvents[row.calendarEvents.length - 1]
+      : undefined;
+    const displayEvent = nextEvent ?? pastEvent;
+    const nextExamStatus: FrontendExamHub["nextExamStatus"] = nextEvent
+      ? nextEvent.status === "tentative"
+        ? "tentative"
+        : "confirmed"
+      : pastEvent
+        ? "completed"
+        : "unannounced";
     return {
       id: row.id,
       slug: row.slug,
@@ -1212,8 +1228,16 @@ export async function listFrontendExamHubsPaginated(
       authorityFull: row.authority.name,
       overview: row.overview ?? `${row.title} (${row.authority.name}).`,
       overviewGu: row.titleGu ?? row.title,
-      nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
+      nextExamDateLabel: displayEvent ? formatDateLabel(displayEvent.dateIso) : null,
       daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
+      nextExamStatus,
+      officialUrl: nextEvent?.officialUrl ?? row.recruitment?.sourceUrl ?? null,
+      stages: row.stages.map((s) => ({
+        name: s.name,
+        totalMarks: s.totalMarks,
+        duration: s.duration,
+        negativeMarking: s.negativeMarking,
+      })),
       historicalCutoffs: row.historicalCutoffs.map((c) => ({
         year: c.year,
         stage: c.stage,
@@ -1229,7 +1253,13 @@ export async function listFrontendExamHubsPaginated(
     };
   });
 
-  return { items, total, page: effectivePage, pageSize, totalPages };
+  return {
+    items,
+    total: visibleRows.length === rows.length ? total : visibleRows.length,
+    page: effectivePage,
+    pageSize,
+    totalPages,
+  };
 }
 
 export async function listFrontendExamHubs(): Promise<FrontendExamHub[]> {
@@ -1246,6 +1276,7 @@ export async function getFrontendExamHubBySlug(
     include: {
       authority: true,
       recruitment: true,
+      stages: true,
       syllabi: { select: { slug: true }, take: 1 },
       calendarEvents: {
         orderBy: { dateIso: "asc" },
@@ -1253,9 +1284,26 @@ export async function getFrontendExamHubBySlug(
       historicalCutoffs: { orderBy: { year: "desc" } },
     },
   });
-  if (!row) return null;
+  if (
+    !row ||
+    isSourceRestrictedFromPublicApi(row.authority.code) ||
+    isEmergencyUnpublished(row.recruitment?.fieldEvidenceJson)
+  ) {
+    return null;
+  }
   const todayIso = getTodayIstIso();
   const nextEvent = row.calendarEvents.find((e) => e.dateIso >= todayIso);
+  const pastEvent = !nextEvent
+    ? row.calendarEvents[row.calendarEvents.length - 1]
+    : undefined;
+  const displayEvent = nextEvent ?? pastEvent;
+  const nextExamStatus: FrontendExamHub["nextExamStatus"] = nextEvent
+    ? nextEvent.status === "tentative"
+      ? "tentative"
+      : "confirmed"
+    : pastEvent
+      ? "completed"
+      : "unannounced";
   return {
     id: row.id,
     slug: row.slug,
@@ -1268,8 +1316,16 @@ export async function getFrontendExamHubBySlug(
     authorityFull: row.authority.name,
     overview: row.overview ?? `${row.title} (${row.authority.name}).`,
     overviewGu: row.titleGu ?? row.title,
-    nextExamDateLabel: nextEvent ? formatDateLabel(nextEvent.dateIso) : null,
+    nextExamDateLabel: displayEvent ? formatDateLabel(displayEvent.dateIso) : null,
     daysRemaining: nextEvent ? computeDaysRemaining(nextEvent.dateIso) : null,
+    nextExamStatus,
+    officialUrl: nextEvent?.officialUrl ?? row.recruitment?.sourceUrl ?? null,
+    stages: row.stages.map((s) => ({
+      name: s.name,
+      totalMarks: s.totalMarks,
+      duration: s.duration,
+      negativeMarking: s.negativeMarking,
+    })),
     historicalCutoffs: row.historicalCutoffs.map((c) => ({
       year: c.year,
       stage: c.stage,
@@ -1380,7 +1436,7 @@ export async function listFrontendSyllabiPaginated(
       exam: {
         include: {
           authority: true,
-          recruitment: { select: { id: true, adNumber: true } },
+          recruitment: { select: { id: true, adNumber: true, fieldEvidenceJson: true } },
           stages: true,
         },
       },
@@ -1393,9 +1449,15 @@ export async function listFrontendSyllabiPaginated(
     take: pageSize,
   });
 
+  const visibleRows = rows.filter(
+    (row) =>
+      !isSourceRestrictedFromPublicApi(row.exam.authority.code) &&
+      !isEmergencyUnpublished(row.exam.recruitment?.fieldEvidenceJson)
+  );
+
   return {
-    items: rows.map(mapDbSyllabusToFrontend),
-    total,
+    items: visibleRows.map(mapDbSyllabusToFrontend),
+    total: visibleRows.length === rows.length ? total : visibleRows.length,
     page: effectivePage,
     pageSize,
     totalPages,
@@ -1417,7 +1479,7 @@ export async function getFrontendSyllabusBySlug(
       exam: {
         include: {
           authority: true,
-          recruitment: { select: { id: true, adNumber: true } },
+          recruitment: { select: { id: true, adNumber: true, fieldEvidenceJson: true } },
           stages: true,
         },
       },
@@ -1426,7 +1488,13 @@ export async function getFrontendSyllabusBySlug(
       },
     },
   });
-  if (!row) return null;
+  if (
+    !row ||
+    isSourceRestrictedFromPublicApi(row.exam.authority.code) ||
+    isEmergencyUnpublished(row.exam.recruitment?.fieldEvidenceJson)
+  ) {
+    return null;
+  }
   return mapDbSyllabusToFrontend(row);
 }
 
@@ -1488,7 +1556,10 @@ export async function listFrontendQuestionPapersPaginated(
     where,
     include: {
       exam: {
-        include: { authority: true },
+        include: {
+          authority: true,
+          recruitment: { select: { fieldEvidenceJson: true } },
+        },
       },
     },
     orderBy: [{ year: "desc" }, { id: "asc" }],
@@ -1496,8 +1567,19 @@ export async function listFrontendQuestionPapersPaginated(
     take: pageSize,
   });
 
+  const visibleRows = rows.filter(
+    (row) =>
+      !isSourceRestrictedFromPublicApi(row.exam.authority.code) &&
+      !isEmergencyUnpublished(row.exam.recruitment?.fieldEvidenceJson)
+  );
+
+  const visibleYears = Array.from(
+    new Set(visibleRows.map((row) => row.year))
+  ).sort((a, b) => b - a);
+  void yearGroups;
+
   return {
-    items: rows.map((row) => ({
+    items: visibleRows.map((row) => ({
       id: row.id,
       recruitmentId: row.exam.recruitmentId ?? "",
       examName: row.exam.title,
@@ -1511,11 +1593,11 @@ export async function listFrontendQuestionPapersPaginated(
       answerKeyStatus: row.answerKeyUrl ? "Available" : "Not published",
       verificationStatus: toVerificationStatus(row.verificationState),
     })),
-    total,
+    total: visibleRows.length === rows.length ? total : visibleRows.length,
     page: effectivePage,
     pageSize,
     totalPages,
-    availableYears: yearGroups.map((g) => g.year),
+    availableYears: visibleYears,
   };
 }
 
