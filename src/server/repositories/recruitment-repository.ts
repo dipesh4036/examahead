@@ -6,6 +6,7 @@ import {
   NON_RECRUITMENT_TITLE_TERMS,
 } from "@/server/validation/notice-filter";
 import { isDatabaseConfigured } from "@/lib/env";
+import { isSourceRestrictedFromPublicApi } from "@/server/compliance/source-registry";
 import {
   DEFAULT_JOB_FILTERS,
   JOBS_PAGE_SIZE,
@@ -203,20 +204,6 @@ function toVerificationStatus(state: string): VerificationStatus {
   if (state === "VERIFIED") return "verified";
   if (state === "NEEDS_REVIEW") return "needs_review";
   return "extracted";
-}
-
-function toRecruitmentStatus(status: string | null | undefined): RecruitmentStatus {
-  const allowed: RecruitmentStatus[] = [
-    "upcoming",
-    "open",
-    "closing_soon",
-    "closed",
-    "postponed",
-    "cancelled",
-  ];
-  return status && allowed.includes(status as RecruitmentStatus)
-    ? (status as RecruitmentStatus)
-    : "open";
 }
 
 function toDateCertainty(c?: string | null): DateCertainty {
@@ -704,7 +691,8 @@ export async function listFrontendRecruitmentsPaginated(options?: {
     .filter(
       (row) =>
         !isNonRecruitmentNoticeTitle(row.title) &&
-        !isEmergencyUnpublished(row.fieldEvidenceJson)
+        !isEmergencyUnpublished(row.fieldEvidenceJson) &&
+        !isSourceRestrictedFromPublicApi(row.authority?.code ?? "")
     )
     .map((row) => mapDbRecruitmentToFrontend(row, options?.candidateInput));
 
@@ -762,7 +750,8 @@ export async function getFrontendRecruitmentBySlug(
   if (
     !row ||
     isNonRecruitmentNoticeTitle(row.title) ||
-    isEmergencyUnpublished(row.fieldEvidenceJson)
+    isEmergencyUnpublished(row.fieldEvidenceJson) ||
+    isSourceRestrictedFromPublicApi(row.authority?.code ?? "")
   ) {
     return null;
   }
@@ -942,16 +931,26 @@ export async function listFrontendUpdatesPaginated(options?: {
     where,
     include: {
       authority: true,
-      recruitment: { select: { slug: true, adNumber: true, title: true } },
+      recruitment: {
+        select: { slug: true, adNumber: true, title: true, fieldEvidenceJson: true },
+      },
     },
     orderBy,
     skip: (effectivePage - 1) * pageSize,
     take: pageSize,
   });
 
+  const visibleItems = rows
+    .filter(
+      (row) =>
+        !isSourceRestrictedFromPublicApi(row.authority?.code ?? "") &&
+        !isEmergencyUnpublished(row.recruitment?.fieldEvidenceJson)
+    )
+    .map(mapDbUpdateToFrontend);
+
   return {
-    items: rows.map(mapDbUpdateToFrontend),
-    total,
+    items: visibleItems,
+    total: visibleItems.length === rows.length ? total : visibleItems.length,
     page: effectivePage,
     pageSize,
     totalPages,
@@ -976,10 +975,18 @@ export async function getFrontendUpdateBySlug(
     where: { slug },
     include: {
       authority: true,
-      recruitment: { select: { slug: true, adNumber: true, title: true } },
+      recruitment: {
+        select: { slug: true, adNumber: true, title: true, fieldEvidenceJson: true },
+      },
     },
   });
-  if (!row) return null;
+  if (
+    !row ||
+    isSourceRestrictedFromPublicApi(row.authority?.code ?? "") ||
+    isEmergencyUnpublished(row.recruitment?.fieldEvidenceJson)
+  ) {
+    return null;
+  }
   return mapDbUpdateToFrontend(row);
 }
 
@@ -1082,10 +1089,25 @@ export async function listFrontendCalendarEventsFiltered(options?: {
     "cancelled",
   ];
 
-  const events: FrontendCalendarEvent[] = rows.map((row) => {
+  const seenEventKeys = new Set<string>();
+  const events: FrontendCalendarEvent[] = [];
+  for (const row of rows) {
     const authCode =
       row.recruitment?.authority?.code ?? row.exam?.authority?.code ?? "OTHER";
-    return {
+    if (
+      isSourceRestrictedFromPublicApi(authCode) ||
+      isEmergencyUnpublished(row.recruitment?.fieldEvidenceJson)
+    ) {
+      continue;
+    }
+    const eventType = validType.includes(row.eventType as CalendarEventType)
+      ? (row.eventType as CalendarEventType)
+      : "exam";
+    const dedupKey = `${row.recruitmentId ?? row.examId ?? row.id}::${eventType}::${row.dateIso}`;
+    if (seenEventKeys.has(dedupKey)) continue;
+    seenEventKeys.add(dedupKey);
+
+    events.push({
       id: row.id,
       recruitmentId: row.recruitmentId ?? "",
       recruitmentSlug: row.recruitment?.slug ?? "",
@@ -1096,9 +1118,7 @@ export async function listFrontendCalendarEventsFiltered(options?: {
       dateIso: row.dateIso,
       startTimeIst: row.startTimeIst,
       endTimeIst: row.endTimeIst,
-      type: validType.includes(row.eventType as CalendarEventType)
-        ? (row.eventType as CalendarEventType)
-        : "exam",
+      type: eventType,
       status: validStatus.includes(row.status as CalendarEventStatus)
         ? (row.status as CalendarEventStatus)
         : "confirmed",
@@ -1106,10 +1126,10 @@ export async function listFrontendCalendarEventsFiltered(options?: {
       summaryGu: row.titleGu ?? row.title,
       officialUrl: row.officialUrl,
       verificationStatus: toVerificationStatus(row.verificationState),
-    };
-  });
+    });
+  }
 
-  return { events, total };
+  return { events, total: events.length === rows.length ? total : events.length };
 }
 
 export async function listFrontendCalendarEvents(): Promise<FrontendCalendarEvent[]> {

@@ -33,9 +33,9 @@ describe("Phase 11.11: Final Design, Admin Evidence & Dashboard Contracts", () =
     expect(dashPage).not.toContain("dashboard-view");
   });
 
-  test("calendar route is unstyled and free of legacy calendar view imports", () => {
+  test("calendar route uses Phase 13.8 ExamCalendarClient and is free of legacy calendar view imports", () => {
     const calPage = readRepoFile("src/app/(public)/exams/calendar/page.tsx");
-    expect(calPage).toContain("<main>");
+    expect(calPage).toContain("ExamCalendarClient");
     expect(calPage).not.toContain("exam-calendar-view");
   });
 });

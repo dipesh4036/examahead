@@ -207,16 +207,36 @@ export function isGeminiProcessingAllowedForSource(
   );
 }
 
-export function isSourceAllowedForPublicPublication(
+export function isSourceHyperlinkAllowed(
+  authorityOrSourceCode: string
+): boolean {
+  const entry = getSourceComplianceEntry(authorityOrSourceCode);
+  return entry?.hyperlinkingPermission === "ALLOWED";
+}
+
+export function isSourceContentReproductionAllowed(
   authorityOrSourceCode: string,
   env: Record<string, string | undefined> = process.env
 ): boolean {
   const controls = getProductionFeatureControls(env);
   if (controls.restrictedSourcePublicationEnabled) return true;
   const entry = getSourceComplianceEntry(authorityOrSourceCode);
-  if (!entry) return false;
-  return (
-    entry.reproductionPermission === "ALLOWED" ||
-    entry.hyperlinkingPermission === "ALLOWED"
-  );
+  return entry?.reproductionPermission === "ALLOWED";
+}
+
+export function isSourceAllowedForPublicPublication(
+  authorityOrSourceCode: string,
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return isSourceContentReproductionAllowed(authorityOrSourceCode, env);
+}
+
+export function isSourceRestrictedFromPublicApi(
+  authorityOrSourceCode: string,
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  const controls = getProductionFeatureControls(env);
+  if (controls.restrictedSourcePublicationEnabled) return false;
+  const entry = getSourceComplianceEntry(authorityOrSourceCode);
+  return entry?.reproductionPermission === "RESTRICTED";
 }

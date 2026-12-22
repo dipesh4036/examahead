@@ -35,10 +35,10 @@ describe("Phase 11.10: Responsive & WCAG 2.2 AA Regression Guards", () => {
     expect(home).toContain("ServerApplicationShell");
   });
 
-  test("calendar and applications routes use clean unstyled placeholders", () => {
+  test("calendar uses Phase 13.8 ExamCalendarClient and applications route uses clean unstyled placeholder", () => {
     const cal = readRepoFile("src/app/(public)/exams/calendar/page.tsx");
-    expect(cal).toContain("<main>");
-    expect(cal).not.toContain("className=");
+    expect(cal).toContain("ExamCalendarClient");
+    expect(cal).not.toContain("exam-calendar-view");
 
     const apps = readRepoFile("src/app/(workspace)/me/applications/page.tsx");
     expect(apps).toContain("requireOnboardedUser");

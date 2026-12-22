@@ -307,7 +307,7 @@ describe("Phase 11.6: Notice Classification & Regression Contracts", () => {
       "utf8",
     );
     expect(updatesPage).not.toContain("mock-updates");
-    expect(updatesPage).not.toContain("className=");
+    expect(updatesPage).toContain("listFrontendUpdatesPaginated");
 
     const jobDetailsPage = readFileSync(
       path.join(root, "src/app/(public)/jobs/[slug]/page.tsx"),

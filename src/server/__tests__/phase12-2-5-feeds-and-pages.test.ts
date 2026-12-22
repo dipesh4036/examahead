@@ -111,12 +111,12 @@ describe.skipIf(!DB_AVAILABLE)(
   () => {
     it("surfaces newer discovered undated notice past >210 older dated rows and finds closing-soon via indexed date", async () => {
       const auth = await prisma.recruitingAuthority.upsert({
-        where: { code: "GPSC" },
+        where: { code: "GSSSB" },
         update: {},
         create: {
-          code: "GPSC",
-          name: "Gujarat Public Service Commission",
-          portalUrl: "https://gpsc.gujarat.gov.in",
+          code: "GSSSB",
+          name: "Gujarat Subordinate Service Selection Board",
+          portalUrl: "https://gsssb.gujarat.gov.in",
         },
       });
 

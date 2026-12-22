@@ -24,6 +24,7 @@ import {
   NON_RECRUITMENT_TITLE_TERMS,
 } from "@/server/validation/notice-filter";
 import { isEmergencyUnpublished } from "@/server/repositories/recruitment-repository";
+import { isSourceRestrictedFromPublicApi } from "@/server/compliance/source-registry";
 
 function addDaysToIsoDay(isoDay: string, days: number): string {
   const dt = new Date(`${isoDay}T00:00:00Z`);
@@ -204,7 +205,11 @@ export async function getDashboardHomeFeeds(
       });
       if (rows.length === 0) break;
       for (const r of rows) {
-        if (!isNonRecruitmentNoticeTitle(r.title) && !isEmergencyUnpublished(r.fieldEvidenceJson)) {
+        if (
+          !isNonRecruitmentNoticeTitle(r.title) &&
+          !isEmergencyUnpublished(r.fieldEvidenceJson) &&
+          !isSourceRestrictedFromPublicApi(r.authority?.code ?? "")
+        ) {
           collected.push(mapRowToCandidate(r));
         }
       }
@@ -250,7 +255,11 @@ export async function getDashboardHomeFeeds(
       });
       if (rows.length === 0) break;
       for (const r of rows) {
-        if (!isNonRecruitmentNoticeTitle(r.title) && !isEmergencyUnpublished(r.fieldEvidenceJson)) {
+        if (
+          !isNonRecruitmentNoticeTitle(r.title) &&
+          !isEmergencyUnpublished(r.fieldEvidenceJson) &&
+          !isSourceRestrictedFromPublicApi(r.authority?.code ?? "")
+        ) {
           collected.push(mapRowToCandidate(r));
         }
       }
@@ -307,7 +316,11 @@ export async function getDashboardHomeFeeds(
       });
       if (rows.length === 0) break;
       for (const d of rows) {
-        if (!isNonRecruitmentNoticeTitle(d.recruitment.title)) {
+        if (
+          !isNonRecruitmentNoticeTitle(d.recruitment.title) &&
+          !isEmergencyUnpublished(d.recruitment.fieldEvidenceJson) &&
+          !isSourceRestrictedFromPublicApi(d.recruitment.authority?.code ?? "")
+        ) {
           collected.push(mapRowToCandidate(d.recruitment));
         }
       }
@@ -397,7 +410,9 @@ export async function getDashboardHomeFeeds(
 
   let latestUpdates: DashboardHomeFeeds["latestUpdates"];
   if (updatesRes.status === "fulfilled") {
-    const mapped = updatesRes.value.map((u) => {
+    const mapped = updatesRes.value
+      .filter((u) => !isSourceRestrictedFromPublicApi(u.authority.code))
+      .map((u) => {
       const labels = mapCategoryLabels(u.category);
       const auth =
         u.authority.code === "GPSC_OJAS" ? "GPSC" : u.authority.code;
@@ -449,7 +464,13 @@ export async function getDashboardHomeFeeds(
 
   let upcomingExams: DashboardHomeFeeds["upcomingExams"];
   if (eventsRes.status === "fulfilled") {
-    const items = eventsRes.value.map((e) => ({
+    const items = eventsRes.value
+      .filter((e) => {
+        const auth =
+          e.exam?.authority.code ?? e.recruitment?.authority.code ?? "OTHER";
+        return !isSourceRestrictedFromPublicApi(auth);
+      })
+      .map((e) => ({
       id: e.id,
       dateIso: e.dateIso,
       dateLabel: formatIstDisplayDate(e.dateIso, "en"),
@@ -890,7 +911,13 @@ export async function queryDashboardRecruitments(options: {
       });
       if (rows.length === 0) break;
       for (const r of rows) {
-        if (isNonRecruitmentNoticeTitle(r.title) || isEmergencyUnpublished(r.fieldEvidenceJson)) continue;
+        if (
+          isNonRecruitmentNoticeTitle(r.title) ||
+          isEmergencyUnpublished(r.fieldEvidenceJson) ||
+          isSourceRestrictedFromPublicApi(r.authority?.code ?? "")
+        ) {
+          continue;
+        }
         const dedupKey = `${(r.authority?.code ?? "OTHER").toUpperCase()}::${r.adNumber.trim().toLowerCase()}`;
         if (seenKeys.has(dedupKey)) continue;
         seenKeys.add(dedupKey);
